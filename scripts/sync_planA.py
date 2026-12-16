@@ -38,7 +38,9 @@ TWSE_LIST_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2"
 TPEX_LIST_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4"
 TDCC_CSV_URL = "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5"
 
-TWSE_DAY_ALL_URL = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json"
+TWSE_DAY_ALL_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
+TWSE_QFII_URL = "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?response=json&selectType=ALLBUT0999"
+TPEX_QFII_URL = "https://www.tpex.org.tw/web/stock/3insti/qfii/qfii_result.php?l=zh-tw&o=json"
 TPEX_DAY_ALL_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
 
 TWSE_T86_URL = "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999"
@@ -142,33 +144,35 @@ def fetch_common_stock_universe(session: requests.Session) -> list[dict[str, str
 def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, Any]]:
     """一次抓取全市場上市＋上櫃最新交易日收盤 OHLCV。"""
     out: dict[str, dict[str, Any]] = {}
-    # TWSE STOCK_DAY_ALL
+    # TWSE STOCK_DAY_ALL (OpenAPI JSON)
     try:
-        r = session.get(TWSE_DAY_ALL_URL, timeout=25).json()
-        iso_date = roc_date_to_iso(r.get("date", ""))
-        for row in r.get("data", []):
-            code = str(row[0]).strip()
-            if not re.fullmatch(r"\d{4}", code):
-                continue
-            c = to_float(row[7])
-            if c <= 0:
-                continue
-            o = to_float(row[4], c) or c
-            h = to_float(row[5], c) or c
-            l = to_float(row[6], c) or c
-            vol = int(round(to_float(row[2]) / 1000.0))
-            out[code] = {
-                "date": iso_date,
-                "open": o,
-                "high": h,
-                "low": l,
-                "close": c,
-                "rawOpen": o,
-                "rawHigh": h,
-                "rawLow": l,
-                "rawClose": c,
-                "volume": vol,
-            }
+        rows = session.get(TWSE_DAY_ALL_URL, timeout=25).json()
+        iso_date = ""
+        if isinstance(rows, list):
+            for row in rows:
+                code = str(row.get("Code", "")).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                c = to_float(row.get("ClosingPrice"))
+                if c <= 0:
+                    continue
+                iso_date = roc_date_to_iso(row.get("Date", ""))
+                o = to_float(row.get("OpeningPrice"), c) or c
+                h = to_float(row.get("HighestPrice"), c) or c
+                l = to_float(row.get("LowestPrice"), c) or c
+                vol = int(round(to_float(row.get("TradeVolume")) / 1000.0))
+                out[code] = {
+                    "date": iso_date,
+                    "open": o,
+                    "high": h,
+                    "low": l,
+                    "close": c,
+                    "rawOpen": o,
+                    "rawHigh": h,
+                    "rawLow": l,
+                    "rawClose": c,
+                    "volume": vol,
+                }
         print(f"[TWSE] 全市場收盤行情：{len(out)} 檔（{iso_date}）")
     except Exception as exc:
         print(f"[警告] TWSE 全市場行情抓取失敗：{exc}")
@@ -368,6 +372,108 @@ def fetch_bulk_news(session: requests.Session) -> dict[str, list[dict[str, Any]]
     return out
 
 
+
+def fetch_bulk_qfii(session: requests.Session) -> dict[str, dict[str, float]]:
+    """抓取全市場發行股數與外資持股比例%。"""
+    out: dict[str, dict[str, float]] = {}
+    try:
+        r = session.get(TWSE_QFII_URL, timeout=25).json()
+        for row in r.get("data", []):
+            code = str(row[0]).strip()
+            if not re.fullmatch(r"\d{4}", code):
+                continue
+            out[code] = {"issued": to_float(row[3]), "foreignPct": round(to_float(row[7]), 2)}
+    except Exception as exc:
+        print(f"[警告] TWSE 外資持股比例抓取失敗：{exc}")
+    try:
+        r = session.get(TPEX_QFII_URL, timeout=25).json()
+        for row in (r.get("tables") or [{}])[0].get("data", []):
+            code = str(row[1]).strip()
+            if not re.fullmatch(r"\d{4}", code):
+                continue
+            out[code] = {"issued": to_float(row[3]), "foreignPct": round(to_float(row[7]), 2)}
+    except Exception as exc:
+        print(f"[警告] TPEx 外資持股比例抓取失敗：{exc}")
+    print(f"[QFII] 已載入 {len(out)} 檔外資持股比例與發行股數。")
+    return out
+
+
+def fetch_hist_institutional(session: requests.Session, dates_iso: list[str]) -> dict[str, dict[str, dict[str, int]]]:
+    """抓取近 20 個交易日全市場三大法人買賣超（依日期對應）。"""
+    by_code: dict[str, dict[str, dict[str, int]]] = {}
+    for d_iso in dates_iso[-20:]:
+        ymd = d_iso.replace("-", "")
+        y, m, d = d_iso.split("-")
+        roc_d = f"{int(y)-1911}/{m}/{d}"
+        try:
+            r = session.get(f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={ymd}&selectType=ALLBUT0999", timeout=15).json()
+            for row in r.get("data", []):
+                code = str(row[0]).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                foreign = int(round((to_float(row[4]) + to_float(row[7])) / 1000.0))
+                trust = int(round(to_float(row[10]) / 1000.0))
+                dealer = int(round(to_float(row[11]) / 1000.0))
+                inst = int(round(to_float(row[-1]) / 1000.0))
+                by_code.setdefault(code, {})[d_iso] = {"foreign": foreign, "trust": trust, "dealer": dealer, "inst": inst, "mainNet": inst}
+        except Exception:
+            pass
+        try:
+            r2 = session.get(f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D&d={roc_d}", timeout=15).json()
+            for row in (r2.get("tables") or [{}])[0].get("data", []):
+                code = str(row[0]).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                foreign = int(round(to_float(row[10]) / 1000.0))
+                trust = int(round(to_float(row[13]) / 1000.0))
+                dealer = int(round(to_float(row[22]) / 1000.0)) if len(row) > 22 else 0
+                inst = int(round(to_float(row[-1]) / 1000.0))
+                by_code.setdefault(code, {})[d_iso] = {"foreign": foreign, "trust": trust, "dealer": dealer, "inst": inst, "mainNet": inst}
+        except Exception:
+            pass
+        time.sleep(0.15)
+    print(f"[歷史籌碼] 已回補 {len(by_code)} 檔近 20 日三大法人資料。")
+    return by_code
+
+
+def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """透過 FinMind 免費公開端點取得近 5 年月營收與季度 EPS。"""
+    revs: list[dict[str, Any]] = []
+    qtrs: list[dict[str, Any]] = []
+    try:
+        r = session.get(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={code}&start_date=2021-01-01", timeout=15).json()
+        rows = r.get("data") or []
+        by_ym: dict[str, float] = {}
+        for row in rows:
+            ym = f"{int(row['revenue_year']):04d}-{int(row['revenue_month']):02d}"
+            by_ym[ym] = float(row["revenue"])
+        sorted_yms = sorted(by_ym.keys())
+        for idx_y, ym in enumerate(sorted_yms):
+            rv = by_ym[ym]
+            prev_rv = by_ym.get(sorted_yms[idx_y - 1]) if idx_y > 0 else None
+            y, m = ym.split("-")
+            yoy_rv = by_ym.get(f"{int(y)-1:04d}-{m}")
+            mom = round((rv - prev_rv) / prev_rv * 100.0, 2) if prev_rv else 0.0
+            yoy = round((rv - yoy_rv) / yoy_rv * 100.0, 2) if yoy_rv else 0.0
+            revs.append({"m": ym, "rev": f"{rv / 1e8:.2f} 億", "revNum": round(rv / 1e8, 3), "mom": mom, "yoy": yoy})
+        revs.sort(key=lambda x: x["m"], reverse=True)
+    except Exception:
+        pass
+    try:
+        r2 = session.get(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={code}&start_date=2021-01-01", timeout=15).json()
+        q_eps: dict[str, float] = {}
+        for row in (r2.get("data") or []):
+            if row.get("type") == "EPS":
+                d = str(row.get("date", ""))
+                y, mo = d[:4], int(d[5:7]) if len(d) >= 7 else 12
+                q = f"{y}Q{(mo - 1)//3 + 1}"
+                q_eps[q] = round(float(row["value"]), 2)
+        for q in sorted(q_eps.keys(), reverse=True)[:20]:
+            qtrs.append({"q": q, "eps": q_eps[q], "gm": None, "om": None, "roe": None})
+    except Exception:
+        pass
+    return revs[:60], qtrs
+
 def fetch_tdcc_latest(session: requests.Session) -> dict[str, list[float]]:
     """抓取集保結算所最新一週全市場 15 級距持股比例（%）。"""
     out: dict[str, list[float]] = {}
@@ -503,6 +609,23 @@ def main() -> None:
 
     bulk_quotes = fetch_bulk_daily_quotes(session)
     inst_map = fetch_bulk_institutional(session)
+    qfii_map = fetch_bulk_qfii(session)
+    ref_dates = sorted({v["date"] for v in bulk_quotes.values()})
+    # 嘗試從現有 2330 或任意檔取得最近 20 個交易日
+    sample_dates = []
+    for spath in STOCKS_DIR.glob("*.json"):
+        try:
+            sd = json.loads(spath.read_text(encoding="utf-8")).get("dailyBars") or []
+            if len(sd) >= 20:
+                sample_dates = [b["date"] for b in sd[-20:]]
+                break
+        except Exception:
+            pass
+    for d in ref_dates:
+        if d not in sample_dates:
+            sample_dates.append(d)
+    hist_inst_map = fetch_hist_institutional(session, sorted(sample_dates)[-20:])
+    finmind_budget = 140
     val_map = fetch_bulk_valuation(session)
     rev_map = fetch_bulk_revenues(session)
     news_map = fetch_bulk_news(session)
@@ -568,15 +691,42 @@ def main() -> None:
                 print(f"[建庫進度] 已完成歷史建庫 {backfilled}/{batch_limit} 檔...")
             time.sleep(0.15)
 
-        # 合併最新三大法人、集保、估值、營收、新聞
+        # 合併近 20 日三大法人、持股比例、集保、估值、5年財報營收、新聞
         bars = payload["dailyBars"]
         if bars:
+            c_hist = hist_inst_map.get(code, {})
+            for b in bars[-25:]:
+                if b["date"] in c_hist:
+                    b.update(c_hist[b["date"]])
             inst = inst_map.get(code)
             if inst:
                 bars[-1].update(inst)
+            qf = qfii_map.get(code)
+            if qf and qf.get("issued", 0) > 0:
+                issued_lots = qf["issued"] / 1000.0
+                cur_fp = qf["foreignPct"]
+                cur_tp, cur_dp = 0.0, 0.0
+                # 由最新日往前反推近 20 日三大法人持股比例變化
+                for b in reversed(bars[-20:]):
+                    b["foreignPct"] = round(max(0.0, cur_fp), 2)
+                    b["trustPct"] = round(cur_tp, 2)
+                    b["dealerPct"] = round(cur_dp, 2)
+                    if issued_lots > 0:
+                        cur_fp -= (b.get("foreign", 0) / issued_lots) * 100.0
+                        cur_tp -= (b.get("trust", 0) / issued_lots) * 100.0
+                        cur_dp -= (b.get("dealer", 0) / issued_lots) * 100.0
             tdcc = tdcc_map.get(code)
             if tdcc:
                 bars[-1]["tdcc"] = tdcc
+
+        if finmind_budget > 0 and (len(payload.get("revenues") or []) < 24 or len(payload.get("quarters") or []) < 12):
+            fm_revs, fm_qtrs = fetch_finmind_5y(session, code)
+            if fm_revs:
+                payload["revenues"] = fm_revs
+            if fm_qtrs:
+                payload["quarters"] = fm_qtrs
+                payload["eps"] = round(sum(x["eps"] for x in fm_qtrs[:4]), 2)
+            finmind_budget -= 1
 
         val = val_map.get(code)
         if val:

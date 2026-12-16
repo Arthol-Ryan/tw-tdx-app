@@ -341,13 +341,6 @@
     <main class="main-view">
       <!-- 1. K線頁面：主圖＋三個副圖皆可各自獨立點擊切換 -->
       <section class="panel active" id="panelChart">
-        <div class="ind-picker-bar">
-          <label class="ind-slot">主圖<select id="mainIndSelect"></select></label>
-          <label class="ind-slot">副1<select id="sub1Select"></select></label>
-          <label class="ind-slot">副2<select id="sub2Select"></select></label>
-          <label class="ind-slot">副3<select id="sub3Select"></select></label>
-        </div>
-
         <div class="chart-aux-row">
           <div class="ema-strip" id="emaStrip"></div>
           <div class="chip-cfg" id="chartChipCfg">
@@ -377,7 +370,7 @@
         </div>
         <div class="foot-meta">
           <span id="footRange">-</span>
-          <span>點上方主圖／副1~3可獨立切換指標</span>
+          <span>點各圖左上角指標名稱可獨立切換</span>
         </div>
       </section>
 
@@ -442,7 +435,17 @@
 
   <!-- CSV Import Modal -->
   <div class="modal-bg" id="importModal">
-    <div class="modal">
+      <div class="modal" id="indModal">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span id="indModalTitle">切換指標</span>
+        <button class="icon-btn" id="closeIndModalBtn">關閉</button>
+      </div>
+      <div id="indModalList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:55vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+<div class="modal">
       <h3>匯入台股歷史資料（CSV）</h3>
       <p>貼上 <code>date,open,high,low,close,volume</code> 格式 CSV，即可新增或覆蓋個股 K 線。</p>
       <div class="form-row">
@@ -1031,94 +1034,47 @@
     // 4. 動態同步主圖／副圖／選股方案下拉選單
     // =====================================================
     function refreshAllPickers() {
-      const mainSel = document.getElementById('mainIndSelect');
-      mainSel.innerHTML = [
-        '<option value="builtin_vegas">維加斯8EMA</option>',
-        '<option value="builtin_boll">BOLL布林</option>',
-        '<option value="builtin_ma">MA(5/10/20/60)</option>',
-        ...formulaLib.main.map(f => `<option value="${f.id}">★ ${f.name}</option>`)
-      ].join('');
-      if ([...mainSel.options].some(o => o.value === mainIndId)) mainSel.value = mainIndId;
-      else { mainIndId = 'builtin_vegas'; mainSel.value = mainIndId; }
-
-      const subOptions = [
-        '<option value="VOL">VOL成交量</option>',
-        '<option value="MACD">MACD</option>',
-        '<option value="KDJ">KDJ(超買賣)</option>',
-        '<option value="RSI">RSI(6/12/24)</option>',
-        '<option value="BIG">大戶持股</option>',
-        '<option value="SMALL">散戶持股</option>',
-        '<option value="INST">三大法人</option>',
-        ...formulaLib.sub.map(f => `<option value="${f.id}">★ ${f.name}</option>`)
-      ].join('');
-
-      ['sub1Select', 'sub2Select', 'sub3Select'].forEach((id, idx) => {
-        const sel = document.getElementById(id);
-        sel.innerHTML = subOptions;
-        if ([...sel.options].some(o => o.value === subSlots[idx])) sel.value = subSlots[idx];
-        else { subSlots[idx] = ['VOL', 'MACD', 'KDJ'][idx]; sel.value = subSlots[idx]; }
-      });
-
-      const showChipCfg = subSlots.includes('BIG') || subSlots.includes('SMALL');
-      document.getElementById('chartChipCfg').classList.toggle('show', showChipCfg);
-      document.getElementById('emaStrip').style.display = mainIndId === 'builtin_vegas' ? 'flex' : 'none';
-
-      // 選股方案下拉選單
-      const scSel = document.getElementById('screenSchemeSelect');
-      scSel.innerHTML = formulaLib.screen.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
-      if ([...scSel.options].some(o => o.value === selectedScreenId)) scSel.value = selectedScreenId;
-      else if (formulaLib.screen.length) { selectedScreenId = formulaLib.screen[0].id; scSel.value = selectedScreenId; }
-      const curSc = formulaLib.screen.find(f => f.id === selectedScreenId);
-      document.getElementById('schemePreview').textContent = curSc ? curSc.code : '';
+      const sel = document.getElementById('screenSchemeSelect');
+      if (sel) {
+        sel.innerHTML = formulaLib.screen.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+        if (!formulaLib.screen.some(f => f.id === selectedScreenId)) selectedScreenId = formulaLib.screen[0]?.id || '';
+        sel.value = selectedScreenId;
+      }
     }
 
-    function renderHeaderAndQuote() {
-      const s = stockDB[currentCode];
-      const bars = getBarsForTimeframe(s, '1d', isAdjusted);
-      const last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
-      const diff = last.close - prev.close, pct = prev.close ? (diff / prev.close * 100) : 0;
-      const cls = diff >= 0 ? 'up' : 'down', sign = diff >= 0 ? '+' : '';
-      const volMa5 = bars.slice(-5).reduce((a, b) => a + b.volume, 0) / 5 || 1;
-
-      document.getElementById('headerTitle').innerHTML = `
-        <span class="nm">${s.name}</span><span class="cd">${s.code}</span>
-        <span class="mkt-tag">${s.market}</span><span class="demo-tag">${s.source}</span>`;
-      document.getElementById('quoteGrid').innerHTML = `
-        <div><div class="q-big ${cls}">${last.close}</div><div class="q-diff ${cls}">${sign}${diff.toFixed(2)} ${sign}${pct.toFixed(2)}%</div></div>
-        <div class="q-right">
-          <span>今開<b>${last.open}</b></span><span>量比<b>${(last.volume / volMa5).toFixed(2)}</b></span><span>量<b>${last.volume.toLocaleString()}張</b></span>
-          <span>最高<b class="up">${last.high}</b></span><span>本益比<b>${s.pe || '-'}</b></span><span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
-          <span>最低<b class="down">${last.low}</b></span><span>淨值比<b>${s.pb || '-'}</b></span><span>類股<b>${s.sector}</b></span>
-        </div>`;
-    }
-
-    function renderSearchDropdown() {
-      const dd = document.getElementById('searchDropdown');
-      const q = document.getElementById('stockSearchInput').value.trim().toLowerCase();
-      const mkt = document.getElementById('marketFilter').value;
-      if (!q && mkt === 'ALL') { dd.classList.remove('open'); return; }
-      const matches = Object.values(stockDB).filter(s => {
-        if (mkt !== 'ALL' && s.market !== mkt) return false;
-        if (!q) return true;
-        return s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
-      });
-      dd.innerHTML = matches.length ? matches.map(s => {
-        const b = s.dailyBars[s.dailyBars.length - 1], p = s.dailyBars[s.dailyBars.length - 2] || b;
-        const pct = p.close ? ((b.close - p.close) / p.close * 100) : 0;
-        return `<div class="sd-item" data-code="${s.code}">
-          <div><b>${s.code} ${s.name}</b> <span class="mkt-tag">${s.market}</span> <span style="color:var(--muted);font-size:0.73rem;">${s.sector}</span></div>
-          <div class="${pct >= 0 ? 'up' : 'down'}"><b>${b.close}</b> (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)</div>
-        </div>`;
-      }).join('') : '<div class="sd-item" style="color:var(--muted);">查無符合的台股標的</div>';
-      dd.querySelectorAll('.sd-item[data-code]').forEach(el => {
-        el.addEventListener('click', () => {
-          selectStock(el.dataset.code);
-          document.getElementById('stockSearchInput').value = '';
-          document.getElementById('marketFilter').value = 'ALL';
-          dd.classList.remove('open');
+    function openIndicatorModal(target) {
+      const modal = document.getElementById('indModal');
+      const title = document.getElementById('indModalTitle');
+      const list = document.getElementById('indModalList');
+      const isMain = target === 'main';
+      title.textContent = isMain ? '切換主圖指標' : `切換副圖 ${Number(target.replace('sub', '')) + 1} 指標`;
+      const items = isMain
+        ? [
+            { id: 'builtin_vegas', name: '維加斯 8EMA' },
+            { id: 'builtin_boll', name: 'BOLL 布林通道' },
+            { id: 'builtin_ma', name: '經典均線 MA5/10/20/60' },
+            ...formulaLib.main.map(f => ({ id: f.id, name: '★ ' + f.name }))
+          ]
+        : [
+            { id: 'VOL', name: 'VOL 成交量' },
+            { id: 'MACD', name: 'MACD' },
+            { id: 'KDJ', name: 'KDJ (超買賣)' },
+            { id: 'RSI', name: 'RSI (6/12)' },
+            { id: 'HOLDING', name: '大戶散戶持股%' },
+            ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
+          ];
+      const curVal = isMain ? mainIndId : subSlots[Number(target.replace('sub', ''))];
+      list.innerHTML = items.map(it => `<button class="tri-btn ${it.id === curVal ? 'active' : ''}" data-ind="${it.id}">${it.name}</button>`).join('');
+      list.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (isMain) mainIndId = btn.dataset.ind;
+          else subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
+          modal.classList.remove('open');
+          renderEmaStrip();
+          drawChart();
         });
       });
-      dd.classList.add('open');
+      modal.classList.add('open');
     }
 
     function renderEmaStrip() {
@@ -1263,16 +1219,30 @@
       ctx.fillStyle = '#f23645'; ctx.fillText(hiVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(hiBarIdx) - 14)), Math.max(padT + 9, yP(hiVal) - 3));
       ctx.fillStyle = '#00d2d3'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
 
+      // 主圖左上角可點擊切換指標標籤
+      window._indHitboxes = [];
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? 'BOLL布林' : (mainIndId === 'builtin_ma' ? '經典MA' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標')))) + ' ▾';
+      ctx.font = 'bold 10px sans-serif';
+      const mw = ctx.measureText(mainLbl).width + 12;
+      ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 0.8; ctx.strokeRect(padL + 2, padT + 2, mw, 16);
+      ctx.fillStyle = '#ffffff'; ctx.fillText(mainLbl, padL + 7, padT + 13);
+      window._indHitboxes.push({ x: padL, y: padT, w: mw + 10, h: 22, target: 'main' });
+
       // 獨立繪製 3 個副圖
+      let _curSlotIdx = 0;
       const drawSubHeader = (top, badge, text) => {
+        const lbl = badge.slice(0, 5) + '▾';
         ctx.strokeStyle = 'rgba(139,148,158,0.24)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(padL, top - 11); ctx.lineTo(W - padR, top - 11); ctx.stroke();
-        ctx.fillStyle = '#1c5f8c'; ctx.fillRect(padL, top - 10, 48, 11);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(badge.slice(0, 5), padL + 3, top - 2);
-        ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace'; ctx.fillText(text, padL + 54, top - 2);
+        ctx.fillStyle = '#1c5f8c'; ctx.fillRect(padL, top - 11, 56, 13);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(lbl, padL + 3, top - 1.5);
+        window._indHitboxes.push({ x: padL, y: top - 14, w: 64, h: 18, target: 'sub' + _curSlotIdx });
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace'; ctx.fillText(text, padL + 60, top - 1.5);
       };
 
-      const renderSubSlot = (slotType, top, h) => {
+      const renderSubSlot = (slotType, top, h, slotIdx) => {
+        _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
           drawSubHeader(top, '成交量', `${Math.round(hb.volume)}張  MA5:${bi.volMa5[gIdx] ? Math.round(bi.volMa5[gIdx]) : '-'}  MA10:${bi.volMa10[gIdx] ? Math.round(bi.volMa10[gIdx]) : '-'}`);
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
@@ -1344,7 +1314,7 @@
         }
       };
 
-      for (let i = 0; i < 3; i++) renderSubSlot(subSlots[i], subTops[i], subHs[i]);
+      for (let i = 0; i < 3; i++) renderSubSlot(subSlots[i], subTops[i], subHs[i], i);
 
       if (hoverIdx >= 0 && hoverIdx < bars.length) {
         const x = xB(hoverIdx);
@@ -1386,6 +1356,9 @@
             <select class="line-sel" id="chipLineSel">
               <option value="big" ${activeChipLineKey === 'big' ? 'selected' : ''}>折線：大戶≥${bigMin}張%</option>
               <option value="small" ${activeChipLineKey === 'small' ? 'selected' : ''}>折線：散戶≤${smallMax}張%</option>
+              <option value="foreignPct" ${activeChipLineKey === 'foreignPct' ? 'selected' : ''}>折線：外資持股%</option>
+              <option value="trustPct" ${activeChipLineKey === 'trustPct' ? 'selected' : ''}>折線：投信持股%</option>
+              <option value="dealerPct" ${activeChipLineKey === 'dealerPct' ? 'selected' : ''}>折線：自營持股%</option>
             </select>
           </div>
           <div class="chip-bar-ctrl" style="margin-top:-2px;">
@@ -1400,10 +1373,11 @@
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>大戶%</th><th>散戶%</th></tr></thead>
+            <thead><tr><th>日期</th><th>收盤</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>大戶%</th><th>散戶%</th></tr></thead>
             <tbody>${rev.map(b => {
               const td = calcTdccPct(b.tdcc, bigMin, smallMax);
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(b.mainNet)}</td><td class="up">${td.big}%</td><td class="down">${td.small}%</td></tr>`;
+              const fp = Number.isFinite(Number(b.foreignPct)) ? Number(b.foreignPct).toFixed(2) + '%' : '-';
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(b.mainNet)}</td><td>${fp}</td><td class="up">${td.big}%</td><td class="down">${td.small}%</td></tr>`;
             }).join('')}</tbody>
           </table></div>`;
 
@@ -1433,12 +1407,20 @@
           </div>`;
 
       } else if (infoTab === 'fin') {
-        const qRows = (s.quarters || []).map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm}</td><td>${q.om}</td><td>${q.roe}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
-        const rRows = (s.revenues || []).map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${r.mom >= 0 ? 'up' : 'down'}">${r.mom >= 0 ? '+' : ''}${r.mom}%</td><td class="${r.yoy >= 0 ? 'up' : 'down'}">${r.yoy >= 0 ? '+' : ''}${r.yoy}%</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
+        const qList = (s.quarters || []).slice(0, 20);
+        const rList = (s.revenues || []).slice(0, 60);
+        const qRows = qList.map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm ?? '-'}</td><td>${q.om ?? '-'}</td><td>${q.roe ?? '-'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
+        const rRows = rList.map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${(r.mom || 0) >= 0 ? 'up' : 'down'}">${r.mom !== undefined ? ((r.mom >= 0 ? '+' : '') + r.mom + '%') : '-'}</td><td class="${(r.yoy || 0) >= 0 ? 'up' : 'down'}">${r.yoy !== undefined ? ((r.yoy >= 0 ? '+' : '') + r.yoy + '%') : '-'}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
         box.innerHTML = `
           <div class="kpi-grid" style="margin-bottom:8px;">
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
-            <div class="kpi"><div class="lbl">毛利率 / ROE</div><div class="val">${s.gm ? s.gm + '%' : '-'} / ${s.roe ? s.roe + '%' : '-'}</div></div>
+            <div class="kpi"><div class="lbl">資料期間</div><div class="val">${qList.length} 季 / ${rList.length} 月</div></div>
+          </div>
+          <div class="chip-chart-box" style="height:150px;margin-bottom:8px;">
+            <canvas id="epsBarCanvas"></canvas>
+          </div>
+          <div class="chip-chart-box" style="height:150px;margin-bottom:8px;">
+            <canvas id="revBarCanvas"></canvas>
           </div>
           <div class="tbl-wrap" style="margin-bottom:8px;"><table>
             <thead><tr><th>季度</th><th>EPS(元)</th><th>毛利率%</th><th>營益率%</th><th>ROE%</th></tr></thead>
@@ -1448,6 +1430,48 @@
             <thead><tr><th>月營收</th><th>單月營收</th><th>月增 MoM</th><th>年增 YoY</th></tr></thead>
             <tbody>${rRows}</tbody>
           </table></div>`;
+
+        const drawMiniBar = (canvasId, title, items, valFn, unit) => {
+          const cv = document.getElementById(canvasId);
+          if (!cv || !items.length) return;
+          const rect = cv.getBoundingClientRect();
+          if (rect.width < 40) return;
+          const dpr = window.devicePixelRatio || 1;
+          cv.width = rect.width * dpr; cv.height = rect.height * dpr;
+          const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+          const W = rect.width, H = rect.height, padL = 8, padR = 38, padT = 22, padB = 18;
+          const pW = W - padL - padR, pH = H - padT - padB;
+          const ordered = [...items].reverse();
+          const vals = ordered.map(valFn);
+          const maxV = Math.max(0.01, ...vals), minV = Math.min(0, ...vals), span = maxV - minV || 1;
+          const yZ = padT + (maxV / span) * pH;
+          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,sans-serif';
+          ctx.fillText(title, padL, 14);
+          ctx.fillStyle = '#8b949e'; ctx.font = '10px monospace';
+          ctx.fillText(maxV.toFixed(2) + unit, W - padR + 4, padT + 8);
+          ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+          const step = pW / ordered.length, bw = Math.max(2, step * 0.68);
+          ordered.forEach((it, i) => {
+            const v = vals[i], x = padL + i * step + (step - bw) / 2;
+            const yV = padT + ((maxV - v) / span) * pH;
+            ctx.fillStyle = v >= 0 ? '#ef5350' : '#26a69a';
+            ctx.fillRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
+            if (i === 0 || i === ordered.length - 1 || i === Math.floor(ordered.length / 2)) {
+              ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
+              ctx.fillText(String(it.q || it.m || '').slice(0, 7), Math.min(W - padR - 34, x), H - 4);
+            }
+          });
+        };
+        requestAnimationFrame(() => {
+          drawMiniBar('epsBarCanvas', '近5年季度 EPS 趨勢 (元)', qList, q => Number(q.eps || 0), '');
+          drawMiniBar('revBarCanvas', '近5年月營收趨勢 (億元)', rList, r => {
+            if (typeof r.revNum === 'number') return r.revNum;
+            const m = String(r.rev || '').match(/[0-9.]+/);
+            const num = m ? Number(m[0]) : 0;
+            return String(r.rev || '').includes('千') ? num / 100000 : num;
+          }, '億');
+        });
 
       } else {
         const list = s.news || [];
@@ -1492,7 +1516,11 @@
       const { bigMin, smallMax } = getThresholds();
 
       const barVals = bars.map(b => b[activeChipBarKey] || 0);
-      const lineVals = bars.map(b => activeChipLineKey === 'big' ? calcTdccPct(b.tdcc, bigMin, smallMax).big : calcTdccPct(b.tdcc, bigMin, smallMax).small);
+      const lineVals = bars.map(b => {
+        if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
+        if (activeChipLineKey === 'small') return calcTdccPct(b.tdcc, bigMin, smallMax).small;
+        return Number(b[activeChipLineKey] || 0);
+      });
 
       const mAbs = Math.max(10, ...barVals.map(Math.abs)) * 1.15;
       const yBar = v => padT + (mAbs - v) / (2 * mAbs) * plotH;
@@ -1548,7 +1576,8 @@
       ctx.fillStyle = '#e6edf3';
       ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(張)`, padL, 13);
       ctx.fillStyle = '#facc15';
-      ctx.fillText(`折線：${activeChipLineKey === 'big' ? '大戶' : '散戶'}持股 ${lineVals[lineVals.length - 1].toFixed(2)}%`, W - 155, 13);
+      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股' })[activeChipLineKey] || '持股';
+      ctx.fillText(`折線：${lName} ${lineVals[lineVals.length - 1].toFixed(2)}%`, W - 165, 13);
     }
 
     // =====================================================
@@ -1663,14 +1692,7 @@
       });
 
       // 主圖與三個副圖各自獨立切換
-      document.getElementById('mainIndSelect').addEventListener('change', e => {
-        mainIndId = e.target.value; refreshAllPickers(); drawChart();
-      });
-      ['sub1Select', 'sub2Select', 'sub3Select'].forEach((id, idx) => {
-        document.getElementById(id).addEventListener('change', e => {
-          subSlots[idx] = e.target.value; refreshAllPickers(); drawChart();
-        });
-      });
+      document.getElementById('closeIndModalBtn').addEventListener('click', () => document.getElementById('indModal').classList.remove('open'));
       ['bigThresh', 'smallThresh'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
       });
@@ -1848,14 +1870,29 @@
         }
       }, { passive: false });
 
+      const checkIndHit = (clientX, clientY) => {
+        const rect = canvas.getBoundingClientRect();
+        const lx = clientX - rect.left, ly = clientY - rect.top;
+        for (const hb of (window._indHitboxes || [])) {
+          if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
+            openIndicatorModal(hb.target);
+            return true;
+          }
+        }
+        return false;
+      };
       canvas.addEventListener('touchend', e => {
         if (gLongTimer) { clearTimeout(gLongTimer); gLongTimer = null; }
         if (!gMoved && gMode === null) {
+          if (checkIndHit(gStartX, gStartY)) { if (e.touches.length === 0) gMode = null; return; }
           if (hoverIdx >= 0) { hoverIdx = -1; drawChart(); }
           else { handlePointer(gStartX); }
         }
         if (e.touches.length === 0) gMode = null;
       }, { passive: true });
+      canvas.addEventListener('click', e => {
+        if (!gMoved) checkIndHit(e.clientX, e.clientY);
+      });
 
       // 電腦滑鼠：拖曳平移／上下拖曳縮放、滾輪縮放、移動查價
       let mDown = false, mMode = null;
@@ -1996,6 +2033,8 @@
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
                   if (full.dy !== undefined) stockDB[code].dy = full.dy;
                   if (full.revenues && full.revenues.length) stockDB[code].revenues = full.revenues;
+                  if (full.quarters && full.quarters.length) stockDB[code].quarters = full.quarters;
+                  if (full.eps !== undefined) stockDB[code].eps = full.eps;
                   if (full.news && full.news.length) stockDB[code].news = full.news;
                   stockDB[code].source = '雲端真實數據';
                   stockDB[code].cache = {};
