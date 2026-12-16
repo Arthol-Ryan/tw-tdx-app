@@ -42,7 +42,7 @@ TWSE_DAY_ALL_URL = "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?respons
 TPEX_DAY_ALL_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
 
 TWSE_T86_URL = "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999"
-TPEX_3INSTI_URL = "https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D"
+TPEX_3INSTI_URL = "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading"
 
 TWSE_VAL_URL = "https://www.twse.com.tw/exchangeReport/BWIBBU_ALL?response=json"
 TPEX_VAL_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis"
@@ -237,23 +237,25 @@ def fetch_bulk_institutional(session: requests.Session) -> dict[str, dict[str, i
 
     tpex_cnt = 0
     try:
-        r = session.get(TPEX_3INSTI_URL, timeout=25).json()
-        for row in r.get("aaData", []):
-            code = str(row[0]).strip()
-            if not re.fullmatch(r"\d{4}", code):
-                continue
-            foreign = int(round(to_float(row[10]) / 1000.0))
-            trust = int(round(to_float(row[13]) / 1000.0))
-            dealer = int(round(to_float(row[22]) / 1000.0)) if len(row) > 22 else 0
-            inst = int(round(to_float(row[-1]) / 1000.0))
-            out[code] = {
-                "foreign": foreign,
-                "trust": trust,
-                "dealer": dealer,
-                "inst": inst,
-                "mainNet": inst,
-            }
-            tpex_cnt += 1
+        rows = session.get(TPEX_3INSTI_URL, timeout=25).json()
+        if isinstance(rows, list):
+            for row in rows:
+                code = str(row.get("SecuritiesCompanyCode", "")).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                f_raw = row.get("ForeignInvestorsInclude MainlandAreaInvestors-Difference") or row.get("Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)-Difference")
+                foreign = int(round(to_float(f_raw) / 1000.0))
+                trust = int(round(to_float(row.get("SecuritiesInvestmentTrustCompanies-Difference")) / 1000.0))
+                dealer = int(round(to_float(row.get("Dealers-Difference")) / 1000.0))
+                inst = int(round(to_float(row.get("TotalDifference")) / 1000.0))
+                out[code] = {
+                    "foreign": foreign,
+                    "trust": trust,
+                    "dealer": dealer,
+                    "inst": inst,
+                    "mainNet": inst,
+                }
+                tpex_cnt += 1
         print(f"[TPEx] 三大法人：{tpex_cnt} 檔")
     except Exception as exc:
         print(f"[警告] TPEx 三大法人抓取失敗：{exc}")
@@ -370,7 +372,7 @@ def fetch_tdcc_latest(session: requests.Session) -> dict[str, list[float]]:
     """抓取集保結算所最新一週全市場 15 級距持股比例（%）。"""
     out: dict[str, list[float]] = {}
     try:
-        r = session.get(TDCC_CSV_URL, timeout=25)
+        r = session.get(TDCC_CSV_URL, timeout=45)
         r.encoding = "utf-8-sig"
         df = pd.read_csv(StringIO(r.text))
         for code, grp in df.groupby(df.columns[1]):
@@ -398,7 +400,6 @@ def fetch_stock_full_history(yf_symbol: str) -> list[dict[str, Any]]:
         df.columns = df.columns.get_level_values(0)
     df = df.dropna(subset=["Close"])
     has_adj = "Adj Close" in df.columns
-
     bars = []
     for ts, row in df.iterrows():
         ro = float(row["Open"])
@@ -422,6 +423,31 @@ def fetch_stock_full_history(yf_symbol: str) -> list[dict[str, Any]]:
             }
         )
     return bars
+
+
+def fetch_intraday_60m(yf_symbol: str) -> list[dict[str, Any]]:
+    """抓取近 730 天（2年）真實 60 分 K（供 60/120 分線使用）。"""
+    try:
+        df = yf.download(yf_symbol, period="730d", interval="60m", auto_adjust=True, progress=False, threads=False)
+        if df is None or df.empty:
+            return []
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        bars = []
+        for ts, row in df.dropna(subset=["Close"]).iterrows():
+            bars.append(
+                {
+                    "date": str(ts)[2:16],
+                    "open": round(float(row["Open"]), 2),
+                    "high": round(float(row["High"]), 2),
+                    "low": round(float(row["Low"]), 2),
+                    "close": round(float(row["Close"]), 2),
+                    "volume": int(round(float(row["Volume"]) / 1000.0)),
+                }
+            )
+        return bars
+    except Exception:
+        return []
 
 
 def fetch_intraday_5m(yf_symbol: str) -> list[dict[str, Any]]:
@@ -540,7 +566,7 @@ def main() -> None:
             backfilled += 1
             if backfilled % 25 == 0:
                 print(f"[建庫進度] 已完成歷史建庫 {backfilled}/{batch_limit} 檔...")
-            time.sleep(0.03)
+            time.sleep(0.15)
 
         # 合併最新三大法人、集保、估值、營收、新聞
         bars = payload["dailyBars"]
@@ -571,6 +597,9 @@ def main() -> None:
             b5 = fetch_intraday_5m(meta["yf_symbol"])
             if b5:
                 payload["bars5m"] = b5
+            b60 = fetch_intraday_60m(meta["yf_symbol"])
+            if b60:
+                payload["bars60m"] = b60
 
         payload["source"] = "雲端真實數據"
         stock_file.write_text(

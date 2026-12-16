@@ -41,7 +41,7 @@
     .top-bar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 7px 10px 6px;
+      padding: 5px 8px;
       flex-shrink: 0;
     }
     .top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -56,6 +56,12 @@
     }
 
     /* Search */
+    
+    .top-search { display: flex; align-items: center; gap: 4px; position: relative; width: 158px; flex-shrink: 0; }
+    .top-search .search-input { padding: 4px 7px; font-size: 11px; }
+    .top-search .mkt-select { padding: 4px 5px; font-size: 11px; }
+    .top-search .search-dropdown { top: 30px; left: auto; right: 0; width: 250px; }
+
     .search-row { display: flex; gap: 5px; margin-top: 6px; position: relative; }
     .search-input {
       flex: 1; background: #000; border: 1px solid var(--border); color: var(--text);
@@ -152,7 +158,7 @@
     .kdj-tag.ob { background: var(--up-bg); color: var(--up); }
     .kdj-tag.os { background: var(--down-bg); color: var(--down); }
 
-    .canvas-box { position: relative; flex: 1; min-height: 350px; width: 100%; }
+    .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; }
     canvas#klineCanvas {
       width: 100%; height: 100%; display: block; background: #000;
       border: 1px solid var(--border); border-radius: 6px; touch-action: none;
@@ -160,7 +166,7 @@
     .foot-meta { display: flex; justify-content: space-between; font-size: 0.69rem; color: var(--muted); margin-top: 3px; padding: 0 2px; }
 
     /* Info Page (資訊：左籌碼 / 中基本面 / 右新聞) */
-    .tri-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+    .tri-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; flex-shrink: 0; }
     .tri-btn {
       background: var(--surface); border: 1px solid var(--border); color: var(--muted);
       border-radius: 8px; padding: 8px 4px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
@@ -272,7 +278,7 @@
 
     /* Bottom Navigation */
     .bottom-nav {
-      height: 54px; background: var(--surface); border-top: 1px solid var(--border);
+      height: 48px; background: var(--surface); border-top: 1px solid var(--border);
       display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
       padding-bottom: env(safe-area-inset-bottom);
     }
@@ -303,18 +309,17 @@
 <body>
   <div class="app-shell">
     <header class="top-bar">
-      <div class="top-row">
+      <div class="top-row" style="margin-bottom:0;">
         <div class="stk-head-title" id="headerTitle"></div>
-        <button class="icon-btn" id="openImportBtn">📥 匯入</button>
-      </div>
-      <div class="search-row">
-        <input class="search-input" id="stockSearchInput" type="search" placeholder="搜尋股號／股名（例：2330、5410、國眾、環球晶）" autocomplete="off" />
-        <select class="mkt-select" id="marketFilter">
-          <option value="ALL">全部</option>
-          <option value="市">上市</option>
-          <option value="櫃">上櫃</option>
-        </select>
-        <div class="search-dropdown" id="searchDropdown"></div>
+        <div class="top-search">
+          <input class="search-input" id="stockSearchInput" type="search" placeholder="🔍 股號/股名" autocomplete="off" />
+          <select class="mkt-select" id="marketFilter">
+            <option value="ALL">全</option>
+            <option value="市">市</option>
+            <option value="櫃">櫃</option>
+          </select>
+          <div class="search-dropdown" id="searchDropdown"></div>
+        </div>
       </div>
     </header>
 
@@ -381,6 +386,7 @@
         <div class="tri-tabs">
           <button class="tri-btn active" data-info="chips">籌碼</button>
           <button class="tri-btn" data-info="fund">基本面</button>
+          <button class="tri-btn" data-info="fin">財報</button>
           <button class="tri-btn" data-info="news">新聞</button>
         </div>
         <div id="infoContent" style="flex:1;min-height:0;overflow-y:auto;"></div>
@@ -1362,7 +1368,7 @@
       const s = stockDB[currentCode];
       const box = document.getElementById('infoContent');
       const { bigMin, smallMax } = getThresholds();
-      const fmt = v => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString()}</span>`;
+      const fmt = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '<span style="color:var(--muted)">-</span>' : `<span class="${Number(v) >= 0 ? 'up' : 'down'}">${Number(v) >= 0 ? '+' : ''}${Math.round(Number(v)).toLocaleString()}</span>`;
 
       if (infoTab === 'chips') {
         const recent = s.dailyBars.slice(-20);
@@ -1424,14 +1430,23 @@
             <div class="kpi"><div class="lbl">淨值比 PB</div><div class="val">${s.pb || '-'}</div></div>
             <div class="kpi"><div class="lbl">現金殖利率</div><div class="val">${s.dy ? s.dy + '%' : '-'}</div></div>
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
+          </div>`;
+
+      } else if (infoTab === 'fin') {
+        const qRows = (s.quarters || []).map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm}</td><td>${q.om}</td><td>${q.roe}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
+        const rRows = (s.revenues || []).map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${r.mom >= 0 ? 'up' : 'down'}">${r.mom >= 0 ? '+' : ''}${r.mom}%</td><td class="${r.yoy >= 0 ? 'up' : 'down'}">${r.yoy >= 0 ? '+' : ''}${r.yoy}%</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
+        box.innerHTML = `
+          <div class="kpi-grid" style="margin-bottom:8px;">
+            <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
+            <div class="kpi"><div class="lbl">毛利率 / ROE</div><div class="val">${s.gm ? s.gm + '%' : '-'} / ${s.roe ? s.roe + '%' : '-'}</div></div>
           </div>
-          <div class="tbl-wrap"><table>
+          <div class="tbl-wrap" style="margin-bottom:8px;"><table>
             <thead><tr><th>季度</th><th>EPS(元)</th><th>毛利率%</th><th>營益率%</th><th>ROE%</th></tr></thead>
-            <tbody>${(s.quarters || []).map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm}</td><td>${q.om}</td><td>${q.roe}</td></tr>`).join('')}</tbody>
+            <tbody>${qRows}</tbody>
           </table></div>
           <div class="tbl-wrap"><table>
             <thead><tr><th>月營收</th><th>單月營收</th><th>月增 MoM</th><th>年增 YoY</th></tr></thead>
-            <tbody>${(s.revenues || []).map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${r.mom >= 0 ? 'up' : 'down'}">${r.mom >= 0 ? '+' : ''}${r.mom}%</td><td class="${r.yoy >= 0 ? 'up' : 'down'}">${r.yoy >= 0 ? '+' : ''}${r.yoy}%</td></tr>`).join('')}</tbody>
+            <tbody>${rRows}</tbody>
           </table></div>`;
 
       } else {
@@ -1665,7 +1680,7 @@
       // 搜尋
       document.getElementById('stockSearchInput').addEventListener('input', renderSearchDropdown);
       document.getElementById('marketFilter').addEventListener('change', renderSearchDropdown);
-      document.addEventListener('click', e => { if (!e.target.closest('.search-row')) document.getElementById('searchDropdown').classList.remove('open'); });
+      document.addEventListener('click', e => { if (!e.target.closest('.top-search')) document.getElementById('searchDropdown').classList.remove('open'); });
 
       // 資訊頁（籌碼 / 基本面 / 新聞）
       document.querySelectorAll('#panelInfo .tri-btn').forEach(b => {
@@ -1737,7 +1752,7 @@
       });
 
       // 匯入 CSV
-      document.getElementById('openImportBtn').addEventListener('click', () => document.getElementById('importModal').classList.add('open'));
+      
       document.getElementById('closeImportBtn').addEventListener('click', () => document.getElementById('importModal').classList.remove('open'));
       document.getElementById('confirmImportBtn').addEventListener('click', () => {
         const code = document.getElementById('impCode').value.trim().toUpperCase();
@@ -1775,7 +1790,7 @@
         } else if (gMode === 'zoom') {
           // 通達信手勢：上滑(dy<0)放大(減少K棒數)，下滑(dy>0)縮小(增加K棒數)
           const factor = 1 + (dy / 180);
-          visibleCount = Math.max(20, Math.min(320, Math.round(gStartVis * factor)));
+          visibleCount = Math.max(20, Math.min(500, Math.round(gStartVis * factor)));
           clampOffset();
           drawChart();
         }
@@ -1809,7 +1824,7 @@
           e.preventDefault();
           const t0 = e.touches[0], t1 = e.touches[1];
           const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
-          visibleCount = Math.max(20, Math.min(320, Math.round(gStartVis * (gPinchDist / dist))));
+          visibleCount = Math.max(20, Math.min(500, Math.round(gStartVis * (gPinchDist / dist))));
           clampOffset(); drawChart();
           return;
         }
@@ -1870,7 +1885,7 @@
       canvas.addEventListener('wheel', e => {
         e.preventDefault();
         const step = Math.max(4, Math.round(visibleCount * 0.12));
-        visibleCount = Math.max(20, Math.min(320, visibleCount + (e.deltaY > 0 ? step : -step)));
+        visibleCount = Math.max(20, Math.min(500, visibleCount + (e.deltaY > 0 ? step : -step)));
         clampOffset(); drawChart();
       }, { passive: false });
       window.addEventListener('resize', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
@@ -1887,6 +1902,29 @@
     (function setupCloudPlanA() {
       const origGetBars = getBarsForTimeframe;
       getBarsForTimeframe = function(stock, tf, adjusted) {
+        if ((tf === '60m' || tf === '120m') && stock && Array.isArray(stock.bars60m) && stock.bars60m.length > 0) {
+          const key = `real_${tf}`;
+          if (stock.cache[key]) return stock.cache[key];
+          if (tf === '60m') {
+            stock.cache[key] = stock.bars60m.map(b => ({ ...b, foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0 }));
+            return stock.cache[key];
+          }
+          const grouped = [];
+          for (let i = 0; i < stock.bars60m.length; i += 2) {
+            const chunk = stock.bars60m.slice(i, i + 2);
+            grouped.push({
+              date: chunk[chunk.length - 1].date,
+              open: chunk[0].open,
+              high: Math.max(...chunk.map(x => x.high)),
+              low: Math.min(...chunk.map(x => x.low)),
+              close: chunk[chunk.length - 1].close,
+              volume: chunk.reduce((a, x) => a + (x.volume || 0), 0),
+              foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0
+            });
+          }
+          stock.cache[key] = grouped;
+          return grouped;
+        }
         if (tf.endsWith('m') && stock && Array.isArray(stock.bars5m) && stock.bars5m.length > 0) {
           const key = `real_${tf}`;
           if (stock.cache[key]) return stock.cache[key];
@@ -1953,6 +1991,7 @@
                   const full = await rs.json();
                   if (full.dailyBars && full.dailyBars.length) stockDB[code].dailyBars = full.dailyBars;
                   if (full.bars5m && full.bars5m.length) stockDB[code].bars5m = full.bars5m;
+                  if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
                   if (full.dy !== undefined) stockDB[code].dy = full.dy;
