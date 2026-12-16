@@ -363,15 +363,10 @@
               <option value="100">100張</option>
             </select>
           </div>
-          <div class="zoom-group">
-            <button class="z-btn" id="panLeftBtn">◀</button>
-            <button class="z-btn" id="panRightBtn">▶</button>
-            <button class="z-btn" id="zoomInBtn">＋</button>
-            <button class="z-btn" id="zoomOutBtn">－</button>
-          </div>
+
         </div>
 
-        <div class="legend-bar" id="chartLegend">滑動圖表查價</div>
+        <div class="legend-bar" id="chartLegend">左右滑平移 · 上滑放大 / 下滑縮小 · 長按或點擊查價</div>
         <div class="canvas-box">
           <canvas id="klineCanvas"></canvas>
         </div>
@@ -1665,13 +1660,7 @@
         document.getElementById(id).addEventListener('change', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
       });
 
-      document.getElementById('zoomInBtn').addEventListener('click', () => { visibleCount = Math.max(30, visibleCount - 30); drawChart(); });
-      document.getElementById('zoomOutBtn').addEventListener('click', () => { visibleCount = Math.min(280, visibleCount + 30); drawChart(); });
-      document.getElementById('panLeftBtn').addEventListener('click', () => {
-        const len = getBarsForTimeframe(stockDB[currentCode], currentTf, isAdjusted).length;
-        viewEndOffset = Math.min(Math.max(0, len - visibleCount), viewEndOffset + Math.round(visibleCount * 0.5)); drawChart();
-      });
-      document.getElementById('panRightBtn').addEventListener('click', () => { viewEndOffset = Math.max(0, viewEndOffset - Math.round(visibleCount * 0.5)); drawChart(); });
+
 
       // 搜尋
       document.getElementById('stockSearchInput').addEventListener('input', renderSearchDropdown);
@@ -1769,10 +1758,121 @@
       });
 
       const canvas = document.getElementById('klineCanvas');
-      canvas.addEventListener('mousemove', e => handlePointer(e.clientX));
-      canvas.addEventListener('mouseleave', () => { hoverIdx = -1; drawChart(); });
-      canvas.addEventListener('touchstart', e => { if (e.touches[0]) handlePointer(e.touches[0].clientX); }, { passive: true });
-      canvas.addEventListener('touchmove', e => { if (e.touches[0]) handlePointer(e.touches[0].clientX); }, { passive: true });
+      let gMode = null, gStartX = 0, gStartY = 0, gStartOff = 0, gStartVis = 95, gPinchDist = 0, gLongTimer = null, gMoved = false;
+      const clampOffset = () => {
+        const len = getBarsForTimeframe(stockDB[currentCode], currentTf, isAdjusted).length;
+        const maxOff = Math.max(0, len - Math.min(visibleCount, len));
+        viewEndOffset = Math.max(0, Math.min(maxOff, viewEndOffset));
+      };
+      const applyDrag = (dx, dy) => {
+        const rect = canvas.getBoundingClientRect();
+        const plotW = Math.max(100, rect.width - 50);
+        if (gMode === 'pan') {
+          const deltaBars = Math.round((dx / plotW) * visibleCount);
+          viewEndOffset = gStartOff + deltaBars;
+          clampOffset();
+          drawChart();
+        } else if (gMode === 'zoom') {
+          // 通達信手勢：上滑(dy<0)放大(減少K棒數)，下滑(dy>0)縮小(增加K棒數)
+          const factor = 1 + (dy / 180);
+          visibleCount = Math.max(20, Math.min(320, Math.round(gStartVis * factor)));
+          clampOffset();
+          drawChart();
+        }
+      };
+
+      canvas.addEventListener('touchstart', e => {
+        if (gLongTimer) { clearTimeout(gLongTimer); gLongTimer = null; }
+        if (e.touches.length === 2) {
+          gMode = 'pinch'; gMoved = true;
+          const t0 = e.touches[0], t1 = e.touches[1];
+          gPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+          gStartVis = visibleCount;
+          return;
+        }
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          gMode = null; gMoved = false;
+          gStartX = t.clientX; gStartY = t.clientY;
+          gStartOff = viewEndOffset; gStartVis = visibleCount;
+          gLongTimer = setTimeout(() => {
+            if (!gMoved) {
+              gMode = 'crosshair';
+              handlePointer(t.clientX);
+            }
+          }, 240);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches.length === 2 && gMode === 'pinch') {
+          e.preventDefault();
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+          visibleCount = Math.max(20, Math.min(320, Math.round(gStartVis * (gPinchDist / dist))));
+          clampOffset(); drawChart();
+          return;
+        }
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - gStartX, dy = t.clientY - gStartY;
+        if (gMode === 'crosshair') {
+          e.preventDefault();
+          handlePointer(t.clientX);
+          return;
+        }
+        if (!gMoved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+          gMoved = true;
+          if (gLongTimer) { clearTimeout(gLongTimer); gLongTimer = null; }
+          gMode = Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'zoom';
+        }
+        if (gMode === 'pan' || gMode === 'zoom') {
+          e.preventDefault();
+          hoverIdx = -1;
+          applyDrag(dx, dy);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', e => {
+        if (gLongTimer) { clearTimeout(gLongTimer); gLongTimer = null; }
+        if (!gMoved && gMode === null) {
+          if (hoverIdx >= 0) { hoverIdx = -1; drawChart(); }
+          else { handlePointer(gStartX); }
+        }
+        if (e.touches.length === 0) gMode = null;
+      }, { passive: true });
+
+      // 電腦滑鼠：拖曳平移／上下拖曳縮放、滾輪縮放、移動查價
+      let mDown = false, mMode = null;
+      canvas.addEventListener('mousedown', e => {
+        mDown = true; mMode = null; gMoved = false;
+        gStartX = e.clientX; gStartY = e.clientY;
+        gStartOff = viewEndOffset; gStartVis = visibleCount;
+      });
+      window.addEventListener('mousemove', e => {
+        if (!mDown) {
+          if (e.target === canvas) handlePointer(e.clientX);
+          return;
+        }
+        const dx = e.clientX - gStartX, dy = e.clientY - gStartY;
+        if (!gMoved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+          gMoved = true;
+          mMode = Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'zoom';
+        }
+        if (mMode) {
+          gMode = mMode;
+          hoverIdx = -1;
+          applyDrag(dx, dy);
+        }
+      });
+      window.addEventListener('mouseup', () => { mDown = false; mMode = null; gMode = null; });
+      canvas.addEventListener('mouseleave', () => { if (!mDown) { hoverIdx = -1; drawChart(); } });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const step = Math.max(4, Math.round(visibleCount * 0.12));
+        visibleCount = Math.max(20, Math.min(320, visibleCount + (e.deltaY > 0 ? step : -step)));
+        clampOffset(); drawChart();
+      }, { passive: false });
       window.addEventListener('resize', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
     }
 

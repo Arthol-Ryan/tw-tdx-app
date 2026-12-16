@@ -390,35 +390,34 @@ def fetch_tdcc_latest(session: requests.Session) -> dict[str, list[float]]:
 
 
 def fetch_stock_full_history(yf_symbol: str) -> list[dict[str, Any]]:
-    """首次建庫：抓取上市以來全部歷史日 K（含未還原價與還原權息價）。"""
-    df_raw = yf.download(yf_symbol, period="max", interval="1d", auto_adjust=False, progress=False, threads=False)
-    df_adj = yf.download(yf_symbol, period="max", interval="1d", auto_adjust=True, progress=False, threads=False)
-    if df_raw is None or df_raw.empty or df_adj is None or df_adj.empty:
+    """首次建庫：單次請求抓取上市以來全部歷史日 K，並以 Adj Close 比例計算還原權息價。"""
+    df = yf.download(yf_symbol, period="max", interval="1d", auto_adjust=False, progress=False, threads=False)
+    if df is None or df.empty:
         return []
-    if isinstance(df_raw.columns, pd.MultiIndex):
-        df_raw.columns = df_raw.columns.get_level_values(0)
-    if isinstance(df_adj.columns, pd.MultiIndex):
-        df_adj.columns = df_adj.columns.get_level_values(0)
-
-    joined = df_adj[["Open", "High", "Low", "Close", "Volume"]].join(
-        df_raw[["Open", "High", "Low", "Close"]],
-        rsuffix="_raw",
-        how="inner",
-    ).dropna(subset=["Close"])
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    df = df.dropna(subset=["Close"])
+    has_adj = "Adj Close" in df.columns
 
     bars = []
-    for ts, row in joined.iterrows():
+    for ts, row in df.iterrows():
+        ro = float(row["Open"])
+        rh = float(row["High"])
+        rl = float(row["Low"])
+        rc = float(row["Close"])
+        ac = float(row["Adj Close"]) if has_adj and pd.notna(row["Adj Close"]) and rc > 0 else rc
+        ratio = (ac / rc) if rc > 0 else 1.0
         bars.append(
             {
                 "date": str(ts)[:10],
-                "open": round(float(row["Open"]), 2),
-                "high": round(float(row["High"]), 2),
-                "low": round(float(row["Low"]), 2),
-                "close": round(float(row["Close"]), 2),
-                "rawOpen": round(float(row["Open_raw"]), 2),
-                "rawHigh": round(float(row["High_raw"]), 2),
-                "rawLow": round(float(row["Low_raw"]), 2),
-                "rawClose": round(float(row["Close_raw"]), 2),
+                "open": round(ro * ratio, 2),
+                "high": round(rh * ratio, 2),
+                "low": round(rl * ratio, 2),
+                "close": round(ac, 2),
+                "rawOpen": round(ro, 2),
+                "rawHigh": round(rh, 2),
+                "rawLow": round(rl, 2),
+                "rawClose": round(rc, 2),
                 "volume": int(round(float(row["Volume"]) / 1000.0)),
             }
         )
@@ -541,7 +540,7 @@ def main() -> None:
             backfilled += 1
             if backfilled % 25 == 0:
                 print(f"[建庫進度] 已完成歷史建庫 {backfilled}/{batch_limit} 檔...")
-            time.sleep(0.15)
+            time.sleep(0.03)
 
         # 合併最新三大法人、集保、估值、營收、新聞
         bars = payload["dailyBars"]
