@@ -1,0 +1,36 @@
+name: 台股全市場真實數據自動同步（方案A）
+
+on:
+  schedule:
+    # 每週一至週五 台灣時間 14:50（UTC 06:50）自動執行
+    - cron: '50 6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      batch_limit:
+        description: '首次建庫每次最多抓取幾檔歷史全資料（建議設 300，跑 6 次即可建完全市場 ~1800 檔；建庫後每日會自動全市場增量更新）'
+        required: false
+        default: '300'
+
+permissions:
+  contents: write
+
+jobs:
+  sync-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: 抓取全市場上市櫃歷史日K、還原線、三大法人、集保大戶、月營收、重訊與自選5分線
+        env:
+          BATCH_LIMIT: ${{ github.event.inputs.batch_limit || '300' }}
+        run: python scripts/sync_planA.py
+      - name: 自動更新 GitHub Pages 資料庫
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          git diff --staged --quiet || git commit -m "data: sync TW full-market daily, inst, rev, news & TDCC"
+          git push

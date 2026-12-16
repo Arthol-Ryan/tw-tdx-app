@@ -1,0 +1,8 @@
+{
+  "name": "台股通達信 Mobile",
+  "short_name": "台股看盤",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#0d1117"
+}
