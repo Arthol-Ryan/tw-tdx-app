@@ -907,7 +907,11 @@ def main() -> None:
             payload["revenues"] = sorted(old_revs.values(), key=lambda x: x["m"], reverse=True)[:60]
 
         if code in news_map:
-            payload["news"] = news_map[code]
+            merged_news = {}
+            for item in (payload.get("news") or []) + news_map[code]:
+                key = f"{item.get('time','')}|{item.get('title','')}"
+                merged_news[key] = item
+            payload["news"] = sorted(merged_news.values(), key=lambda x: str(x.get("time", "")), reverse=True)[:20]
 
         if code in intraday_codes:
             b5 = fetch_intraday_5m(meta["yf_symbol"])
