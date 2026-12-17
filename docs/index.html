@@ -1715,6 +1715,45 @@
     // =====================================================
     // 8. 事件綁定與啟動
     // =====================================================
+    function renderSearchDropdown() {
+      const inp = document.getElementById('stockSearchInput');
+      const mktSel = document.getElementById('marketFilter');
+      const dd = document.getElementById('searchDropdown');
+      if (!inp || !dd) return;
+      const q = (inp.value || '').trim().toUpperCase();
+      const mkt = mktSel ? mktSel.value : 'ALL';
+      if (!q && mkt === 'ALL') {
+        const list = Object.values(stockDB).slice(0, 30);
+        dd.innerHTML = list.map(s => {
+          const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
+          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">${s.market || '市'}</span></div><span class="sd-price">${p}</span></div>`;
+        }).join('') || '<div class="sd-empty">尚無個股資料</div>';
+      } else {
+        const list = Object.values(stockDB).filter(s => {
+          if (mkt !== 'ALL' && (s.market || '市') !== mkt) return false;
+          if (!q) return true;
+          return String(s.code || '').toUpperCase().includes(q)
+            || String(s.name || '').toUpperCase().includes(q)
+            || String(s.sector || '').toUpperCase().includes(q);
+        }).slice(0, 50);
+        dd.innerHTML = list.length
+          ? list.map(s => {
+              const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
+              return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">${s.market || '市'}</span></div><span class="sd-price">${p}</span></div>`;
+            }).join('')
+          : '<div class="sd-empty">查無符合的個股</div>';
+      }
+      dd.querySelectorAll('.sd-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const code = item.dataset.code;
+          dd.classList.remove('open');
+          inp.value = '';
+          selectStock(code);
+        });
+      });
+      dd.classList.add('open');
+    }
+
     function bindEvents() {
       document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
@@ -1742,6 +1781,7 @@
 
       // 搜尋
       document.getElementById('stockSearchInput').addEventListener('input', renderSearchDropdown);
+      document.getElementById('stockSearchInput').addEventListener('focus', renderSearchDropdown);
       document.getElementById('marketFilter').addEventListener('change', renderSearchDropdown);
       document.addEventListener('click', e => { if (!e.target.closest('.top-search')) document.getElementById('searchDropdown').classList.remove('open'); });
 
