@@ -173,7 +173,26 @@
     .kdj-tag.ob { background: var(--up-bg); color: var(--up); }
     .kdj-tag.os { background: var(--down-bg); color: var(--down); }
 
-    .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; }
+    .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; gap: 4px; }
+    .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; }
+    .fs-of-panel {
+      display: none; width: 122px; flex-shrink: 0; height: 100%; overflow-y: auto;
+      background: #070a0f; border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 6px 8px; flex-direction: column; gap: 7px; font-variant-numeric: tabular-nums;
+    }
+    .fs-of-panel.show { display: flex; }
+    .of-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; font-weight: 800; color: #fff; border-bottom: 1px solid #1b222c; padding-bottom: 4px; }
+    .of-tag { font-size: 0.58rem; padding: 1px 4px; border-radius: 3px; background: #1e293b; color: #7dd3fc; font-weight: 600; }
+    .of-kv { display: flex; justify-content: space-between; font-size: 0.69rem; line-height: 1.35; }
+    .of-kv .l { color: var(--muted); }
+    .of-kv .v { font-weight: 700; }
+    .of-bar-track { height: 6px; border-radius: 99px; background: #00d2d3; overflow: hidden; display: flex; margin: 2px 0; }
+    .of-bar-buy { background: #f23645; height: 100%; }
+    .of-tier { background: #0d121a; border: 1px solid #19212c; border-radius: 5px; padding: 4px 5px; display: flex; flex-direction: column; gap: 2px; }
+    .of-tier-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.68rem; }
+    .of-tier-top .nm { color: #cbd5e1; font-weight: 700; }
+    .of-tier-sub { display: flex; justify-content: space-between; font-size: 0.6rem; color: var(--muted); }
+    .of-foot { font-size: 0.58rem; color: #64748b; line-height: 1.35; border-top: 1px solid #161d27; padding-top: 4px; margin-top: auto; }
     canvas#klineCanvas {
       width: 100%; height: 100%; display: block; background: #000;
       border: 1px solid var(--border); border-radius: 6px; touch-action: none;
@@ -708,7 +727,10 @@
 
         <div class="legend-bar" id="chartLegend">左右滑平移 · 上滑放大 / 下滑縮小 · 長按或點擊查價</div>
         <div class="canvas-box" id="klineCanvasBox">
-          <canvas id="klineCanvas"></canvas>
+          <div class="canvas-main-wrap">
+            <canvas id="klineCanvas"></canvas>
+          </div>
+          <aside class="fs-of-panel" id="fsOrderFlowPanel"></aside>
           <div class="ind-dd" id="indDropdown"></div>
         </div>
         <div class="foot-meta">
@@ -2750,6 +2772,7 @@
       window._eventHitboxes = [];
       const s = stockDB[currentCode];
       const fs = getIntradayData(s, isAdjusted, fsDays);
+      renderFsOrderFlowPanel(s, fs);
       const pts = fs.points;
       if (!pts.length) return;
       const n = pts.length;
@@ -3128,17 +3151,131 @@
         `${fs.dayDate} · 基準 ${fs.prevClose.toFixed(pDec)} · 點副圖左上角可切換指標`;
     }
 
+    function renderFsOrderFlowPanel(stock, fs) {
+      const panel = document.getElementById('fsOrderFlowPanel');
+      if (!panel) return;
+      if (!stock || !fs || !fs.points || !fs.points.length) {
+        panel.innerHTML = '';
+        return;
+      }
+
+      let of = null, isRealTick = false;
+      if (stock.orderFlow && typeof stock.orderFlow === 'object') {
+        const targetDates = (fs.dayMeta || []).map(d => d.date).filter(Boolean);
+        const acc = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
+        let matchedDays = 0;
+        targetDates.forEach(dt => {
+          const rec = stock.orderFlow[dt];
+          if (rec && (Number(rec.outer || 0) + Number(rec.inner || 0)) > 0) {
+            matchedDays++;
+            Object.keys(acc).forEach(k => { acc[k] += Number(rec[k] || 0); });
+          }
+        });
+        if (matchedDays > 0) { of = acc; isRealTick = true; }
+      }
+
+      if (!of) {
+        const pts = fs.points;
+        const vols = pts.map(p => Math.max(0, Number(p.vol || 0)));
+        const avgV = vols.reduce((a, b) => a + b, 0) / Math.max(1, vols.length);
+        const acc = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
+        pts.forEach((pt, i) => {
+          const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
+          const v = Math.max(0, Number(pt.vol || 0));
+          const isBuy = pt.price > prevP ? true : (pt.price < prevP ? false : (pt.price >= pt.avg));
+          const r = avgV > 0 ? (v / avgV) : 1;
+          let wXL = 0, wL = 0, wM = 0, wS = 0;
+          if (r >= 2.2) { wXL = 0.45; wL = 0.30; wM = 0.15; wS = 0.10; }
+          else if (r >= 1.3) { wXL = 0.15; wL = 0.38; wM = 0.27; wS = 0.20; }
+          else if (r >= 0.7) { wXL = 0.04; wL = 0.18; wM = 0.42; wS = 0.36; }
+          else { wXL = 0.0; wL = 0.08; wM = 0.28; wS = 0.64; }
+          if (isBuy) {
+            acc.outer += v; acc.xlBuy += v * wXL; acc.lBuy += v * wL; acc.mBuy += v * wM; acc.sBuy += v * wS;
+          } else {
+            acc.inner += v; acc.xlSell += v * wXL; acc.lSell += v * wL; acc.mSell += v * wM; acc.sSell += v * wS;
+          }
+        });
+        const lastDaily = (stock.dailyBars && stock.dailyBars.length) ? stock.dailyBars[stock.dailyBars.length - 1] : null;
+        if (fs.daysCount === 1 && lastDaily && typeof lastDaily.l2Ratio === 'number' && isFinite(lastDaily.l2Ratio)) {
+          const tot = acc.outer + acc.inner;
+          if (tot > 0) {
+            const targetOuterPct = Math.max(0.05, Math.min(0.95, (1 + lastDaily.l2Ratio) / 2));
+            const curOuter = Math.max(1e-6, acc.outer), curInner = Math.max(1e-6, acc.inner);
+            const sB = (tot * targetOuterPct) / curOuter;
+            const sS = (tot * (1 - targetOuterPct)) / curInner;
+            acc.outer *= sB; acc.xlBuy *= sB; acc.lBuy *= sB; acc.mBuy *= sB; acc.sBuy *= sB;
+            acc.inner *= sS; acc.xlSell *= sS; acc.lSell *= sS; acc.mSell *= sS; acc.sSell *= sS;
+          }
+        }
+        of = acc;
+      }
+
+      const tot = Math.max(1, of.outer + of.inner);
+      const outerPct = (of.outer / tot) * 100;
+      const innerPct = 100 - outerPct;
+      const netAll = of.outer - of.inner;
+      const fmtV = v => {
+        const a = Math.abs(v);
+        if (a >= 10000) return (v / 10000).toFixed(1) + '萬';
+        return Math.round(v).toLocaleString();
+      };
+      const fmtNet = v => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${fmtV(v)}</span>`;
+
+      const tiers = [
+        { nm: '特大單', b: of.xlBuy, s: of.xlSell },
+        { nm: '大單',   b: of.lBuy,  s: of.lSell },
+        { nm: '中單',   b: of.mBuy,  s: of.mSell },
+        { nm: '小單',   b: of.sBuy,  s: of.sSell },
+      ];
+      const mainBuy = of.xlBuy + of.lBuy;
+      const mainSell = of.xlSell + of.lSell;
+      const mainNet = mainBuy - mainSell;
+      const mainShare = ((mainBuy + mainSell) / tot) * 100;
+
+      panel.innerHTML = `
+        <div class="of-head">
+          <span>內外盤</span>
+          <span class="of-tag">${isRealTick ? 'Fugle逐筆' : '量能估算'}</span>
+        </div>
+        <div>
+          <div class="of-kv"><span class="l">外盤(買)</span><span class="v up">${fmtV(of.outer)} (${outerPct.toFixed(0)}%)</span></div>
+          <div class="of-kv"><span class="l">內盤(賣)</span><span class="v down">${fmtV(of.inner)} (${innerPct.toFixed(0)}%)</span></div>
+          <div class="of-bar-track"><div class="of-bar-buy" style="width:${outerPct.toFixed(1)}%;"></div></div>
+          <div class="of-kv"><span class="l">外−內淨</span><span class="v">${fmtNet(netAll)}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          ${tiers.map(t => {
+            const sum = Math.max(0.01, t.b + t.s);
+            const bp = (t.b / sum) * 100;
+            const net = t.b - t.s;
+            return `<div class="of-tier">
+              <div class="of-tier-top"><span class="nm">${t.nm}</span><b>${fmtNet(net)}</b></div>
+              <div class="of-bar-track" style="height:4px;"><div class="of-bar-buy" style="width:${bp.toFixed(1)}%;"></div></div>
+              <div class="of-tier-sub"><span class="up">買${fmtV(t.b)}</span><span class="down">賣${fmtV(t.s)}</span></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="of-tier" style="border-color:#2a3545;background:#101722;">
+          <div class="of-tier-top"><span class="nm" style="color:#facc15;">主力淨</span><b>${fmtNet(mainNet)}</b></div>
+          <div class="of-tier-sub"><span>特大+大單</span><span style="color:#cbd5e1;">佔${mainShare.toFixed(0)}%</span></div>
+        </div>
+        <div class="of-foot">單位：張<br/>特大≥50 · 大≥15<br/>中5–14 · 小&lt;5</div>`;
+    }
+
     // =====================================================
     // 5. K線主圖＋三獨立副圖繪製引擎
     // =====================================================
     function drawChart() {
       const canvas = document.getElementById('klineCanvas');
       if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 40 || rect.height < 40) return;
 
       const auxRow = document.querySelector('#panelChart .chart-aux-row');
       if (auxRow) auxRow.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      const ofPanel = document.getElementById('fsOrderFlowPanel');
+      if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
+
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) return;
 
       const dpr = window.devicePixelRatio || 1;
       canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
@@ -5508,6 +5645,7 @@
                   if (full.dailyBars && full.dailyBars.length) stockDB[code].dailyBars = full.dailyBars;
                   if (full.bars5m && full.bars5m.length) stockDB[code].bars5m = full.bars5m;
                   if (full.intraday1m && typeof full.intraday1m === 'object') stockDB[code].intraday1m = full.intraday1m;
+                  if (full.orderFlow && typeof full.orderFlow === 'object') stockDB[code].orderFlow = full.orderFlow;
                   if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
