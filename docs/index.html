@@ -279,13 +279,13 @@
     /* Bottom Navigation */
     .bottom-nav {
       height: 48px; background: var(--surface); border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(5, 1fr); flex-shrink: 0;
       padding-bottom: env(safe-area-inset-bottom);
     }
     .nav-btn {
       background: transparent; border: none; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; font-size: 0.7rem; cursor: pointer;
+      gap: 2px; font-size: 0.68rem; white-space: nowrap; cursor: pointer;
     }
     .nav-btn .ico { font-size: 1.08rem; }
     .nav-btn.active { color: var(--up); font-weight: 700; }
@@ -563,7 +563,7 @@
     </main>
 
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="panelHome"><span class="ico">🏛️</span><span>大盤</span></button>
+      <button class="nav-btn active" data-tab="panelHome"><span class="ico">🏠</span><span>首頁</span></button>
       <button class="nav-btn" data-tab="panelChart"><span class="ico">📈</span><span>K線</span></button>
       <button class="nav-btn" data-tab="panelInfo"><span class="ico">📰</span><span>資訊</span></button>
       <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
