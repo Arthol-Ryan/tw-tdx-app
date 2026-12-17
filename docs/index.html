@@ -1938,6 +1938,19 @@
       const cls = diff >= 0 ? 'up' : 'down';
       const volAvg5 = bars.slice(-6, -1).reduce((a, b) => a + (b.volume || 0), 0) / Math.max(1, Math.min(5, bars.length - 1));
       const volRatio = volAvg5 > 0 ? (last.volume / volAvg5) : 1;
+      const calcTurnoverRate = () => {
+        if (s.isIndex || !last.volume || last.volume <= 0) return null;
+        if (typeof s.turnoverRate === 'number' && isFinite(s.turnoverRate)) return s.turnoverRate;
+        const capStr = String(s.capital || '').replace(/,/g, '').trim();
+        const m = capStr.match(/([0-9.]+)/);
+        if (!m) return null;
+        const num = parseFloat(m[1]);
+        if (!isFinite(num) || num <= 0) return null;
+        // 台股面額 10 元：1 億元股本 = 10,000 張；1 萬元股本 = 1 張
+        const totalLots = capStr.includes('億') ? num * 10000 : (capStr.includes('萬') ? num : num * 10000);
+        return totalLots > 0 ? (last.volume / totalLots * 100) : null;
+      };
+      const turnoverRate = calcTurnoverRate();
 
       const hdr = document.getElementById('headerTitle');
       if (hdr) {
@@ -1962,7 +1975,7 @@
             <span>本益比<b>${s.pe || '-'}</b></span>
             <span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
             <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
-            <span>淨值比<b>${s.pb || '-'}</b></span>
+            <span>換手率<b>${turnoverRate !== null ? turnoverRate.toFixed(2) + '%' : '-'}</b></span>
             <span>類股<b>${s.sector || '台股'}</b></span>
           </div>`;
       }
@@ -2003,19 +2016,20 @@
 
       // 優先使用雲端真實 5 分線中「最新一個交易日」的盤中走勢
       if (Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
-        const last5mDate = String(stock.bars5m[stock.bars5m.length - 1].date || '').slice(0, 10);
-        const dayBars = stock.bars5m.filter(b => String(b.date || '').slice(0, 10) === last5mDate);
+        const splitDt = s => { const ps = String(s || '').trim().split(/\s+/); return [ps[0] || '', ps[1] || '09:00']; };
+        const [last5mDate] = splitDt(stock.bars5m[stock.bars5m.length - 1].date);
+        const dayBars = stock.bars5m.filter(b => splitDt(b.date)[0] === last5mDate);
         if (dayBars.length >= 6) {
           isReal = true;
-          dayDate = last5mDate;
-          // 尋找該交易日的前一日收盤作為昨收基準
-          const dIdx = daily.findIndex(b => b.date === last5mDate);
+          const dIdx = daily.findIndex(b => b.date === last5mDate || b.date.endsWith(last5mDate));
+          if (dIdx >= 0) dayDate = daily[dIdx].date;
+          else dayDate = last5mDate;
           if (dIdx > 0) prevClose = daily[dIdx - 1].close;
           let cumPV = 0, cumV = 0, cumP = 0;
           points = dayBars.map((b, i) => {
             const p = Number(b.close);
             const v = Math.max(0, Number(b.volume || 0));
-            const tStr = String(b.date || '').slice(11, 16) || '09:00';
+            const tStr = splitDt(b.date)[1].slice(0, 5) || '09:00';
             cumPV += p * v; cumV += v; cumP += p;
             return { time: tStr, price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1)) };
           });
