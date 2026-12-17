@@ -503,6 +503,33 @@
     }
     .sec-sort-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 
+    .quote-grid { cursor: pointer; }
+    .sec-pill-btn.off { background: var(--surface2); border-color: var(--border); color: var(--muted); }
+    .qd-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px;
+      font-size: 0.74rem; font-variant-numeric: tabular-nums; margin-bottom: 12px;
+    }
+    .qd-cell {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+      padding: 4px 0; border-bottom: 1px solid #161d27;
+    }
+    .qd-cell .ql { color: var(--muted); white-space: nowrap; }
+    .qd-cell .qv { font-weight: 700; color: #e6edf3; white-space: nowrap; }
+    .qd-sec-box {
+      border-top: 1px solid var(--border); padding-top: 10px;
+    }
+    .qd-sec-title { font-size: 0.82rem; font-weight: 800; color: #fff; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+    .qd-board-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #141922; border: 1px solid #242d3a; border-radius: 7px;
+      padding: 8px 10px; cursor: pointer; margin-bottom: 8px;
+    }
+    .qd-board-card:active { border-color: var(--accent); background: #1a2230; }
+    .qd-limit-badge {
+      background: #991b1b; color: #fecaca; font-size: 0.66rem; font-weight: 800;
+      padding: 1px 5px; border-radius: 3px;
+    }
+
     /* Modal & Toast */
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-bg.open { display: flex; }
@@ -842,6 +869,17 @@
         <button class="dist-mkt-btn" data-sort="code" type="button">依股號</button>
       </div>
       <div class="dist-modal-list" id="secModalList"></div>
+    </div>
+  </div>
+
+  <!-- 盤口數據與所屬板塊 Modal -->
+  <div class="modal-bg" id="quoteDetailModal">
+    <div class="modal" style="max-width:480px;max-height:84vh;overflow-y:auto;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 id="qdTitle" style="margin:0;">盤口數據</h3>
+        <button class="icon-btn" id="closeQdBtn" type="button">✕</button>
+      </div>
+      <div id="qdBody"></div>
     </div>
   </div>
 
@@ -1960,6 +1998,181 @@
     // =====================================================
     let activeSectorModalName = '';
     let activeSectorSort = 'up';
+    let showSectorWaves = true;
+
+    function getStockEvents(stock, bars) {
+      if (!stock || stock.isIndex || stock.isSector || !bars || bars.length < 2) return [];
+      const events = [];
+      const dateToIdx = new Map();
+      bars.forEach((b, i) => dateToIdx.set(b.date, i));
+
+      // 1. 偵測真實除權息日（由還原價/未還原價比例跳變判定）
+      for (let i = 1; i < bars.length; i++) {
+        const prev = bars[i - 1], cur = bars[i];
+        const rPrev = (prev.rawClose && prev.rawClose > 0) ? (prev.close / prev.rawClose) : null;
+        const rCur = (cur.rawClose && cur.rawClose > 0) ? (cur.close / cur.rawClose) : null;
+        if (rPrev && rCur && Math.abs(rCur / rPrev - 1) > 0.004) {
+          const pct = ((rCur / rPrev - 1) * 100);
+          events.push({
+            idx: i, date: cur.date, type: 'div', tag: '息', color: '#f59e0b',
+            title: `除權息基準日（還原調整 ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%）`
+          });
+        }
+      }
+
+      // 2. 標記法說會／財報／重大訊息事件點
+      const seenNewsDate = new Set();
+      (stock.news || []).forEach(n => {
+        const dStr = String(n.time || '').slice(0, 10);
+        if (!dStr || seenNewsDate.has(dStr)) return;
+        const idx = dateToIdx.get(dStr);
+        if (idx === undefined) return;
+        seenNewsDate.add(dStr);
+        const title = String(n.title || '');
+        if (/法說|說明會|業績發表/.test(title)) {
+          events.push({ idx, date: dStr, type: 'conf', tag: '說', color: '#c084fc', title: `法說會：${title}` });
+        } else if (/營收|財報|EPS|配息|股利|盈餘/.test(title)) {
+          events.push({ idx, date: dStr, type: 'earn', tag: '財', color: '#eab308', title: `財報/營收：${title}` });
+        } else {
+          events.push({ idx, date: dStr, type: 'news', tag: '訊', color: '#38bdf8', title: `重訊：${title}` });
+        }
+      });
+      return events.sort((a, b) => a.idx - b.idx);
+    }
+
+    function openQuoteDetailModal() {
+      const s = stockDB[currentCode];
+      if (!s || s.isIndex || s.isSector) return;
+      const bars = getBarsForTimeframe(s, '1d', isAdjusted);
+      if (!bars.length) return;
+      const n = bars.length;
+      const last = bars[n - 1];
+      const prev = n >= 2 ? bars[n - 2] : last;
+      const prevC = prev.close || last.open || 1;
+      const diff = last.close - prevC;
+      const pct = (diff / prevC) * 100;
+      const limitUp = prevC * 1.10;
+      const limitDn = prevC * 0.90;
+      const amp = ((last.high - last.low) / prevC) * 100;
+      const openPct = ((last.open - prevC) / prevC) * 100;
+      const highPct = ((last.high - prevC) / prevC) * 100;
+      const lowPct = ((last.low - prevC) / prevC) * 100;
+      const bodyPct = ((last.close - last.open) / prevC) * 100;
+
+      const volAvg5 = bars.slice(-6, -1).reduce((a, b) => a + (b.volume || 0), 0) / Math.max(1, Math.min(5, n - 1));
+      const volRatio = volAvg5 > 0 ? (last.volume / volAvg5) : 1;
+
+      // 股本與總市值、換手率、成交額估算
+      const capStr = String(s.capital || '').replace(/,/g, '').trim();
+      const capM = capStr.match(/([0-9.]+)/);
+      const capNum = capM ? parseFloat(capM[1]) : 0;
+      const capYi = capNum > 0 ? (capStr.includes('億') ? capNum : (capStr.includes('萬') ? capNum / 10000 : capNum)) : 0;
+      const totalLots = capYi > 0 ? capYi * 10000 : 0;
+      const turnoverRate = (last.volume > 0 && totalLots > 0) ? (last.volume / totalLots * 100) : null;
+      const mktCapYi = capYi > 0 ? (capYi * last.close / 10) : null;
+      const amtRaw = (last.close || 0) * (last.volume || 0) * 1000;
+      const amtTxt = amtRaw >= 1e8 ? `${(amtRaw / 1e8).toFixed(2)}億` : (amtRaw >= 1e4 ? `${Math.round(amtRaw / 1e4)}萬` : '-');
+
+      // 區間漲幅（3日、20日、今年來）與連漲天數、年漲停天數
+      const retN = d => (n > d && bars[n - 1 - d].close > 0) ? ((last.close - bars[n - 1 - d].close) / bars[n - 1 - d].close * 100) : null;
+      const r3 = retN(3), r20 = retN(20);
+      const curYear = String(last.date || '').slice(0, 4);
+      let ytdBase = null;
+      for (let i = n - 1; i >= 0; i--) {
+        if (String(bars[i].date || '').slice(0, 4) < curYear) { ytdBase = bars[i].close; break; }
+      }
+      if (!ytdBase) {
+        const firstY = bars.find(b => String(b.date || '').slice(0, 4) === curYear);
+        if (firstY) ytdBase = firstY.open || firstY.close;
+      }
+      const rYtd = ytdBase > 0 ? ((last.close - ytdBase) / ytdBase * 100) : null;
+
+      let streak = 0;
+      if (n >= 2) {
+        const dir = last.close >= prevC ? 1 : -1;
+        for (let i = n - 1; i >= 1; i--) {
+          const d = bars[i].close - bars[i - 1].close;
+          if ((dir > 0 && d > 0) || (dir < 0 && d < 0)) streak += dir;
+          else break;
+        }
+      }
+      let yrLimitUp = 0;
+      const yrStart = Math.max(1, n - 245);
+      for (let i = yrStart; i < n; i++) {
+        const pc = bars[i - 1].close;
+        if (pc > 0 && (bars[i].close - pc) / pc >= 0.095) yrLimitUp++;
+      }
+
+      const fPct = v => v === null ? '-' : `<span class="${v > 0.001 ? 'up' : (v < -0.001 ? 'down' : '')}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+      const fCol = (val, ref) => `<span class="${val > ref ? 'up' : (val < ref ? 'down' : '')}">${val.toFixed(2)}</span>`;
+      const instDay = Number(last.inst || 0);
+      const instTxt = `<span class="${instDay > 0 ? 'up' : (instDay < 0 ? 'down' : '')}">${instDay > 0 ? '+' : ''}${Math.round(instDay).toLocaleString()}張</span>`;
+
+      const secName = s.sector || '台股';
+      const secSt = getSectorStats(secName);
+      const secCls = secSt.avgPct >= 0 ? 'up' : 'down';
+
+      const titleEl = document.getElementById('qdTitle');
+      const bodyEl = document.getElementById('qdBody');
+      if (titleEl) titleEl.innerHTML = `${s.name} <span style="color:var(--muted);font-size:0.8rem;font-weight:600;">${s.code} · 盤口數據</span>`;
+      if (bodyEl) {
+        const cells = [
+          ['昨收', prevC.toFixed(2)],
+          ['漲停', `<span class="up">${limitUp.toFixed(2)}</span>`],
+          ['跌停', `<span class="down">${limitDn.toFixed(2)}</span>`],
+          ['今開', fCol(last.open, prevC)],
+          ['最高', fCol(last.high, prevC)],
+          ['最低', fCol(last.low, prevC)],
+          ['開盤%', fPct(openPct)],
+          ['最高%', fPct(highPct)],
+          ['最低%', fPct(lowPct)],
+          ['振幅', `${amp.toFixed(2)}%`],
+          ['實體%', fPct(bodyPct)],
+          ['換手率', turnoverRate !== null ? `${turnoverRate.toFixed(2)}%` : '-'],
+          ['量比', `<span class="${volRatio >= 1.5 ? 'up' : ''}">${volRatio.toFixed(2)}</span>`],
+          ['總量', `${Math.round(last.volume || 0).toLocaleString()}張`],
+          ['成交額', amtTxt],
+          ['本益比', s.pe || '-'],
+          ['淨值比', s.pb || '-'],
+          ['殖利率', s.dy ? `${s.dy}%` : '-'],
+          ['總股本', s.capital || '-'],
+          ['總市值', mktCapYi !== null ? `${mktCapYi >= 100 ? Math.round(mktCapYi) : mktCapYi.toFixed(1)}億` : '-'],
+          ['近4季EPS', s.eps || '-'],
+          ['3日漲', fPct(r3)],
+          ['20日漲', fPct(r20)],
+          ['今年來', fPct(rYtd)],
+          ['連漲/跌', streak === 0 ? '平' : `<span class="${streak > 0 ? 'up' : 'down'}">${streak > 0 ? '連漲' + streak + '天' : '連跌' + Math.abs(streak) + '天'}</span>`],
+          ['年漲停', `${yrLimitUp}天`],
+          ['三大法人', instTxt]
+        ];
+        bodyEl.innerHTML = `
+          <div class="qd-grid">
+            ${cells.map(([l, v]) => `<div class="qd-cell"><span class="ql">${l}</span><span class="qv">${v}</span></div>`).join('')}
+          </div>
+          <div class="qd-sec-box">
+            <div class="qd-sec-title"><span>所屬板塊</span><span style="font-size:0.7rem;color:var(--muted);font-weight:500;">點擊進入類股K線</span></div>
+            <div class="qd-board-card" id="qdSectorCard">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-weight:800;color:#fff;font-size:0.86rem;">${secName}</span>
+                <span style="font-size:0.72rem;color:var(--muted);">共 ${secSt.count} 檔</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <b class="${secCls}" style="font-size:0.86rem;">${secSt.avgPct >= 0 ? '+' : ''}${secSt.avgPct.toFixed(2)}%</b>
+                ${secSt.limitUp > 0 ? `<span class="qd-limit-badge">漲停${secSt.limitUp}</span>` : ''}
+                <span style="color:var(--muted);">▸</span>
+              </div>
+            </div>
+            ${(s.tags && s.tags.length) ? `<div class="tag-row" style="margin-bottom:0;">${s.tags.map(t => `<span class="cat-tag">#${t}</span>`).join('')}</div>` : ''}
+          </div>`;
+        const sc = document.getElementById('qdSectorCard');
+        if (sc) sc.addEventListener('click', () => {
+          document.getElementById('quoteDetailModal').classList.remove('open');
+          openSectorPage(secName);
+        });
+      }
+      const modal = document.getElementById('quoteDetailModal');
+      if (modal) modal.classList.add('open');
+    }
 
     function getSectorMembers(sectorName) {
       if (!sectorName) return [];
@@ -2249,9 +2462,16 @@
           hdr.innerHTML = `
             <span class="nm">${s.name}</span>
             <span class="mkt-tag">類股指數</span>
-            <button class="sec-pill-btn" id="hdrSecListBtn" type="button">📋 成分股(${st.count})</button>`;
+            <button class="sec-pill-btn" id="hdrSecListBtn" type="button">📋 成分股(${st.count})</button>
+            <button class="sec-pill-btn ${showSectorWaves ? '' : 'off'}" id="hdrWaveToggleBtn" type="button">🐉 龍頭${showSectorWaves ? '開' : '關'}</button>`;
           const btn = document.getElementById('hdrSecListBtn');
           if (btn) btn.addEventListener('click', () => openSectorListModal(s.sector));
+          const wbtn = document.getElementById('hdrWaveToggleBtn');
+          if (wbtn) wbtn.addEventListener('click', () => {
+            showSectorWaves = !showSectorWaves;
+            renderHeaderAndQuote();
+            drawChart();
+          });
         } else {
           hdr.innerHTML = `
             <span class="nm">${s.name}</span>
@@ -2282,7 +2502,8 @@
               <span class="sector-jump" id="qgSecListBtn"><span style="color:#7dd3fc;font-weight:700;">成分股</span><b style="color:#fff;">清單 ▸</b></span>
             </div>`;
           const qb = document.getElementById('qgSecListBtn');
-          if (qb) qb.addEventListener('click', () => openSectorListModal(s.sector));
+          if (qb) qb.addEventListener('click', e => { e.stopPropagation(); openSectorListModal(s.sector); });
+          qg.onclick = null;
         } else {
           const secName = s.sector || '台股';
           const secSt = !s.isIndex ? getSectorStats(secName) : null;
@@ -2308,7 +2529,8 @@
               ${secHtml}
             </div>`;
           const sjb = document.getElementById('sectorJumpBtn');
-          if (sjb) sjb.addEventListener('click', () => openSectorPage(secName));
+          if (sjb) sjb.addEventListener('click', e => { e.stopPropagation(); openSectorPage(secName); });
+          qg.onclick = () => { if (!s.isIndex && !s.isSector) openQuoteDetailModal(); };
         }
       }
     }
@@ -2441,6 +2663,25 @@
 
     function drawIntradayChart(canvas, ctx, W, H) {
       window._indHitboxes = [];
+      window._eventHitboxes = [];
+      // 個股事件點標記（除權息「息」／法說會「說」／財報「財」／重訊「訊」）
+      if (!s.isIndex && !s.isSector && currentTf === '1d') {
+        const evs = getStockEvents(s, allBars).filter(ev => ev.idx >= startIdx && ev.idx < endIdx);
+        evs.forEach(ev => {
+          const vi = ev.idx - startIdx;
+          const ex = xB(vi);
+          const ey = padT + mainH - 9;
+          ctx.save();
+          ctx.fillStyle = ev.color;
+          ctx.beginPath(); ctx.arc(ex, ey, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#000000';
+          ctx.font = 'bold 8.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ev.tag, ex, ey + 3);
+          ctx.restore();
+          window._eventHitboxes.push({ x: ex - 10, y: ey - 10, w: 20, h: 20, event: ev });
+        });
+      }
       const s = stockDB[currentCode];
       const fs = getIntradayData(s, isAdjusted);
       const pts = fs.points;
@@ -2912,7 +3153,7 @@
       }
 
       // 類股指數波段領漲／領跌龍頭浮動標記（龍1/龍2/龍3）
-      if (s.isSector && currentTf === '1d' && Array.isArray(s.sectorWaves) && s.sectorWaves.length) {
+      if (s.isSector && showSectorWaves && currentTf === '1d' && Array.isArray(s.sectorWaves) && s.sectorWaves.length) {
         const visWaves = s.sectorWaves.filter(w => w.endIdx >= startIdx && w.startIdx < endIdx);
         const placedBoxes = [];
         visWaves.forEach((w, wi) => {
@@ -4801,6 +5042,12 @@
       const checkIndHit = (clientX, clientY) => {
         const rect = canvas.getBoundingClientRect();
         const lx = clientX - rect.left, ly = clientY - rect.top;
+        for (const eh of (window._eventHitboxes || [])) {
+          if (lx >= eh.x && lx <= eh.x + eh.w && ly >= eh.y && ly <= eh.y + eh.h) {
+            showToast(`${eh.event.date} ${eh.event.title}`);
+            return true;
+          }
+        }
         for (const hb of (window._indHitboxes || [])) {
           if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
             openIndicatorModal(hb.target, hb);
@@ -4868,6 +5115,10 @@
         if (stockDB['TPEX']) { selectStock('TPEX'); switchTab('panelChart'); }
         else showToast('櫃買指數資料載入中…');
       });
+      const qdModal = document.getElementById('quoteDetailModal');
+      const closeQdBtn = document.getElementById('closeQdBtn');
+      if (closeQdBtn && qdModal) closeQdBtn.addEventListener('click', () => qdModal.classList.remove('open'));
+      if (qdModal) qdModal.addEventListener('click', e => { if (e.target === qdModal) qdModal.classList.remove('open'); });
       const secModal = document.getElementById('sectorListModal');
       const closeSecBtn = document.getElementById('closeSecModalBtn');
       if (closeSecBtn && secModal) closeSecBtn.addEventListener('click', () => secModal.classList.remove('open'));
