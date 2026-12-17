@@ -1059,7 +1059,7 @@ def main() -> None:
         tpex_bars, tpex_to_yi, tpex_prev_to_yi = [], 0.0, 0.0
         tpex_close, tpex_diff, tpex_pct = 0.0, 0.0, 0.0
         try:
-            start_dt = (datetime.now(TW_TZ) - timedelta(days=150)).strftime("%Y-%m-%d")
+            start_dt = (datetime.now(TW_TZ) - timedelta(days=730)).strftime("%Y-%m-%d")
             r_tpex = session.get(
                 f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=TPEx&start_date={start_dt}",
                 timeout=20,
@@ -1106,8 +1106,8 @@ def main() -> None:
         market_payload = {
             "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
             "date": twii_bars[-1]["date"] if twii_bars else "",
-            "taiex": {"name": "加權指數", "close": taiex_close, "diff": taiex_diff, "pct": taiex_pct, "turnover_yi": twse_to_yi, "bars": twii_bars[-90:]},
-            "tpex": {"name": "櫃買指數", "close": tpex_close, "diff": tpex_diff, "pct": tpex_pct, "turnover_yi": tpex_to_yi, "bars": tpex_bars[-90:]},
+            "taiex": {"name": "加權指數", "close": taiex_close, "diff": taiex_diff, "pct": taiex_pct, "turnover_yi": twse_to_yi, "bars": twii_bars[-500:]},
+            "tpex": {"name": "櫃買指數", "close": tpex_close, "diff": tpex_diff, "pct": tpex_pct, "turnover_yi": tpex_to_yi, "bars": tpex_bars[-500:]},
             "total_turnover_yi": total_to,
             "turnover_diff_yi": round(total_to - prev_total_to, 2),
             "inst_net_yi": inst_net_yi,
