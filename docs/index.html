@@ -329,7 +329,7 @@
     <div class="period-bar">
       <button class="tf-btn" data-tf="5m">5分</button>
       <button class="tf-btn" data-tf="15m">15分</button>
-      <button class="tf-btn" data-tf="20m">20分</button>
+      <button class="tf-btn" data-tf="30m">30分</button>
       <button class="tf-btn" data-tf="60m">60分</button>
       <button class="tf-btn" data-tf="120m">120分</button>
       <button class="tf-btn active" data-tf="1d">日K</button>
@@ -1703,18 +1703,25 @@
               <div class="news-detail-body">${item.body}</div>
             </div>`;
           document.getElementById('backNewsBtn').addEventListener('click', () => { activeNewsId = null; renderInfoPage(); });
-        } else if (!list.length) {
-          box.innerHTML = '<div class="news-item" style="text-align:center;color:var(--muted);padding:20px 12px;">近期無公開重大訊息公告</div>';
         } else {
-          box.innerHTML = list.map(n => `
+          const ySfx = s.market === '櫃' ? 'TWO' : 'TW';
+          const extBar = `<div style="display:flex;gap:6px;margin-bottom:8px;">
+            <a href="https://tw.stock.yahoo.com/quote/${s.code}.${ySfx}/news" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;">Yahoo 股市新聞 ↗</a>
+            <a href="https://news.google.com/search?q=${encodeURIComponent((s.name || '') + ' ' + s.code)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;">Google 即時新聞 ↗</a>
+          </div>`;
+          if (!list.length) {
+            box.innerHTML = extBar + '<div class="news-item" style="text-align:center;color:var(--muted);padding:18px 12px;">近期無公開資訊觀測站重大訊息公告<br><span style="font-size:0.72rem;">可點上方按鈕直接查看最新財經媒體新聞</span></div>';
+          } else {
+            box.innerHTML = extBar + list.map(n => `
             <div class="news-item" data-nid="${n.id}">
               <div class="news-meta"><span class="senti ${n.senti}">${n.sentiLabel}</span><span>${n.source}</span><span>${n.time}</span></div>
               <div class="news-title">${n.title}</div>
               <div class="news-summary">${n.summary}</div>
             </div>`).join('');
-          box.querySelectorAll('.news-item').forEach(el => {
-            el.addEventListener('click', () => { activeNewsId = el.dataset.nid; renderInfoPage(); });
-          });
+            box.querySelectorAll('.news-item[data-nid]').forEach(el => {
+              el.addEventListener('click', () => { activeNewsId = el.dataset.nid; renderInfoPage(); });
+            });
+          }
         }
       }
     }
