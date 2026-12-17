@@ -89,7 +89,7 @@
     .q-big { font-size: 1.42rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .q-diff { font-size: 0.75rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .q-right { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 8px; font-size: 0.71rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .q-right span { display: flex; justify-content: space-between; gap: 4px; }
+    .q-right span { display: flex; justify-content: space-between; gap: 4px; white-space: nowrap; }
     .q-right b { color: var(--text); font-weight: 600; }
     .up { color: var(--up); }
     .down { color: var(--down); }
@@ -2570,7 +2570,7 @@
               <span>本益比<b>${s.pe || '-'}</b></span>
               <span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
               <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
-              <span>換手率<b>${turnoverRate !== null ? turnoverRate.toFixed(2) + '%' : '-'}</b></span>
+              <span>換手<b>${turnoverRate !== null ? turnoverRate.toFixed(2) + '%' : '-'}</b></span>
               ${secHtml}
             </div>`;
           const sjb = document.getElementById('sectorJumpBtn');
@@ -2614,10 +2614,20 @@
       let points = [];
       let dayMeta = []; // [{ date, startIdx, endIdx }]
 
-      const findPrevCloseForDate = dtStr => {
-        const dIdx = daily.findIndex(b => b.date === dtStr || b.date.endsWith(dtStr));
-        if (dIdx > 0) return daily[dIdx - 1].close;
-        return daily.length >= 2 ? daily[daily.length - 2].close : lastDay.open;
+      const findPrevCloseForDate = (dtStr, refPrice) => {
+        let dIdx = -1;
+        for (let i = daily.length - 1; i >= 0; i--) {
+          if (daily[i].date === dtStr || daily[i].date.endsWith('-' + dtStr) || daily[i].date.endsWith(dtStr)) {
+            dIdx = i; break;
+          }
+        }
+        let pc = dIdx > 0 ? daily[dIdx - 1].close : (daily.length >= 2 ? daily[daily.length - 2].close : lastDay.open);
+        // 安全檢查：避免因除權息或日期格式偏差導致基準價偏離現價過大（台股單日漲跌幅限 10%）
+        if (refPrice && pc > 0 && Math.abs(refPrice - pc) / pc > 0.25) {
+          pc = daily.length >= 2 ? daily[daily.length - 2].close : refPrice;
+          if (Math.abs(refPrice - pc) / pc > 0.25) pc = refPrice;
+        }
+        return pc;
       };
 
       // 優先 1：Fugle 雲端真實 1 分 K（intraday1m，保留近 20 交易日）
@@ -2627,7 +2637,8 @@
           const picked = availDates.slice(-days);
           sourceLabel = picked.length > 1 ? `Fugle真實分時(${picked.length}日)` : 'Fugle真實分時';
           dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
-          prevClose = findPrevCloseForDate(picked[0]);
+          const firstP1 = Number((stock.intraday1m[picked[0]][0] || [])[1] || 0);
+          prevClose = findPrevCloseForDate(picked[0], firstP1);
           const stepStride = picked.length >= 10 ? 3 : (picked.length >= 5 ? 2 : 1);
           picked.forEach(dt => {
             const raw = stock.intraday1m[dt];
@@ -2664,7 +2675,8 @@
           const picked = availDates.slice(-days);
           sourceLabel = picked.length > 1 ? `真實5分盤中(${picked.length}日)` : '真實5分盤中';
           dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
-          prevClose = findPrevCloseForDate(picked[0]);
+          const firstP2 = Number((byDay.get(picked[0])[0] || {}).price || 0);
+          prevClose = findPrevCloseForDate(picked[0], firstP2);
           picked.forEach(dt => {
             const arr = byDay.get(dt);
             const sIdx = points.length;
