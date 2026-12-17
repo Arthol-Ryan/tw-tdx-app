@@ -190,7 +190,7 @@
       position: relative; height: 210px; width: 100%; margin-bottom: 10px;
       background: #05070a; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
     }
-    canvas#chipChartCanvas { width: 100%; height: 100%; display: block; }
+    .chip-chart-box canvas { width: 100%; height: 100%; display: block; }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 10px; }
     @media (min-width: 600px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
@@ -377,8 +377,8 @@
       <!-- 2. 資訊頁面（左：籌碼 / 中：基本面 / 右：新聞） -->
       <section class="panel" id="panelInfo">
         <div class="tri-tabs">
-          <button class="tri-btn active" data-info="chips">籌碼</button>
-          <button class="tri-btn" data-info="fund">基本面</button>
+          <button class="tri-btn active" data-info="fund">基本</button>
+          <button class="tri-btn" data-info="chips">籌碼</button>
           <button class="tri-btn" data-info="fin">財報</button>
           <button class="tri-btn" data-info="news">新聞</button>
         </div>
@@ -434,18 +434,18 @@
   </div>
 
   <!-- CSV Import Modal -->
-  <div class="modal-bg" id="importModal">
-      <div class="modal" id="indModal">
-    <div class="modal-card">
-      <div class="modal-hdr">
-        <span id="indModalTitle">切換指標</span>
+  <div class="modal-bg" id="indModal">
+    <div class="modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <h3 id="indModalTitle" style="margin:0;">切換指標</h3>
         <button class="icon-btn" id="closeIndModalBtn">關閉</button>
       </div>
       <div id="indModalList" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:55vh;overflow-y:auto;"></div>
     </div>
   </div>
 
-<div class="modal">
+  <div class="modal-bg" id="importModal">
+    <div class="modal">
       <h3>匯入台股歷史資料（CSV）</h3>
       <p>貼上 <code>date,open,high,low,close,volume</code> 格式 CSV，即可新增或覆蓋個股 K 線。</p>
       <div class="form-row">
@@ -719,7 +719,9 @@
     }
 
     function calcTdccPct(tdccArr, bigMin, smallMax) {
-      if (!tdccArr || tdccArr.length < 15) return { big: 0, small: 0 };
+      if (!Array.isArray(tdccArr) || tdccArr.length < 15) return { big: null, small: null };
+      const sum = tdccArr.reduce((a, b) => a + (Number(b) || 0), 0);
+      if (sum <= 0) return { big: null, small: null };
       let big = 0, small = 0;
       for (let i = 0; i < 15; i++) {
         const prevMax = i === 0 ? 0 : TDCC_LEVELS[i - 1];
@@ -994,8 +996,8 @@
     let hoverIdx = -1;
 
     // 資訊頁狀態（chips / fund / news）
-    let infoTab = 'chips';
-    let activeChipBarKey = 'foreign'; // 可獨立點擊切換的 Bar Chart 柱子標籤
+    let infoTab = 'fund';
+    let activeChipBarKey = 'inst'; // 可獨立點擊切換的 Bar Chart 柱子標籤
     let activeChipLineKey = 'big';    // 折線圖（big = 大戶持股%, small = 散戶持股%）
     let activeNewsId = null;
 
@@ -1385,11 +1387,11 @@
         const recent = s.dailyBars.slice(-20);
         const rev = [...recent].reverse();
         const barTabs = [
+          { k: 'inst', label: '三大法人' },
           { k: 'foreign', label: '外資' },
           { k: 'trust', label: '投信' },
           { k: 'dealer', label: '自營' },
-          { k: 'mainNet', label: '主力' },
-          { k: 'inst', label: '三大法人' }
+          { k: 'mainNet', label: '主力' }
         ];
         box.innerHTML = `
           <div class="chip-bar-ctrl">
@@ -1414,11 +1416,13 @@
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>大戶%</th><th>散戶%</th></tr></thead>
+            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th></tr></thead>
             <tbody>${rev.map(b => {
               const td = calcTdccPct(b.tdcc, bigMin, smallMax);
-              const fp = Number.isFinite(Number(b.foreignPct)) ? Number(b.foreignPct).toFixed(2) + '%' : '-';
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(b.mainNet)}</td><td>${fp}</td><td class="up">${td.big}%</td><td class="down">${td.small}%</td></tr>`;
+              const fmtPct = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(2) + '%' : '-';
+              const bigTxt = td.big !== null ? td.big + '%' : '-';
+              const smlTxt = td.small !== null ? td.small + '%' : '-';
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td></tr>`;
             }).join('')}</tbody>
           </table></div>`;
 
@@ -1457,10 +1461,10 @@
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
             <div class="kpi"><div class="lbl">資料期間</div><div class="val">${qList.length} 季 / ${rList.length} 月</div></div>
           </div>
-          <div class="chip-chart-box" style="height:150px;margin-bottom:8px;">
+          <div class="chip-chart-box" style="height:185px;margin-bottom:10px;">
             <canvas id="epsBarCanvas"></canvas>
           </div>
-          <div class="chip-chart-box" style="height:150px;margin-bottom:8px;">
+          <div class="chip-chart-box" style="height:185px;margin-bottom:10px;">
             <canvas id="revBarCanvas"></canvas>
           </div>
           <div class="tbl-wrap" style="margin-bottom:8px;"><table>
@@ -1472,46 +1476,76 @@
             <tbody>${rRows}</tbody>
           </table></div>`;
 
-        const drawMiniBar = (canvasId, title, items, valFn, unit) => {
+        const drawMiniBar = (canvasId, title, items, valFn, labelFn, unit) => {
           const cv = document.getElementById(canvasId);
           if (!cv || !items.length) return;
           const rect = cv.getBoundingClientRect();
-          if (rect.width < 40) return;
+          if (rect.width < 40 || rect.height < 40) return;
           const dpr = window.devicePixelRatio || 1;
-          cv.width = rect.width * dpr; cv.height = rect.height * dpr;
-          const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
-          const W = rect.width, H = rect.height, padL = 8, padR = 38, padT = 22, padB = 18;
+          const W = rect.width, H = rect.height;
+          cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+          const ctx = cv.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const padL = 8, padR = 44, padT = 24, padB = 22;
           const pW = W - padL - padR, pH = H - padT - padB;
           const ordered = [...items].reverse();
           const vals = ordered.map(valFn);
-          const maxV = Math.max(0.01, ...vals), minV = Math.min(0, ...vals), span = maxV - minV || 1;
+          const maxV = Math.max(0.01, ...vals);
+          const minV = Math.min(0, ...vals);
+          const span = (maxV - minV) || 1;
           const yZ = padT + (maxV / span) * pH;
-          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,sans-serif';
-          ctx.fillText(title, padL, 14);
-          ctx.fillStyle = '#8b949e'; ctx.font = '10px monospace';
-          ctx.fillText(maxV.toFixed(2) + unit, W - padR + 4, padT + 8);
+          ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
+          ctx.fillText(title, padL, 15);
+          ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
+          ctx.fillText(maxV.toFixed(maxV >= 100 ? 0 : 2) + unit, W - padR + 4, padT + 8);
+          if (minV < 0) ctx.fillText(minV.toFixed(minV <= -100 ? 0 : 2) + unit, W - padR + 4, padT + pH);
           ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
-          const step = pW / ordered.length, bw = Math.max(2, step * 0.68);
+          const step = pW / ordered.length, bw = Math.max(2, Math.min(18, step * 0.68));
+          const tickCount = Math.min(5, ordered.length);
+          const tickSet = new Set();
+          if (tickCount === 1) tickSet.add(0);
+          else {
+            for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (ordered.length - 1) / (tickCount - 1)));
+          }
           ordered.forEach((it, i) => {
             const v = vals[i], x = padL + i * step + (step - bw) / 2;
             const yV = padT + ((maxV - v) / span) * pH;
             ctx.fillStyle = v >= 0 ? '#ef5350' : '#26a69a';
             ctx.fillRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
-            if (i === 0 || i === ordered.length - 1 || i === Math.floor(ordered.length / 2)) {
+            if (tickSet.has(i)) {
+              const lbl = labelFn(it);
               ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
-              ctx.fillText(String(it.q || it.m || '').slice(0, 7), Math.min(W - padR - 34, x), H - 4);
+              const tw = ctx.measureText(lbl).width;
+              const tx = Math.max(padL, Math.min(W - padR - tw, x + bw / 2 - tw / 2));
+              ctx.fillText(lbl, tx, H - 6);
             }
           });
         };
+        const qChart = qList.slice(0, 20);
+        const rChart = rList.slice(0, 60);
         requestAnimationFrame(() => {
-          drawMiniBar('epsBarCanvas', '近5年季度 EPS 趨勢 (元)', qList, q => Number(q.eps || 0), '');
-          drawMiniBar('revBarCanvas', '近5年月營收趨勢 (億元)', rList, r => {
-            if (typeof r.revNum === 'number') return r.revNum;
-            const m = String(r.rev || '').match(/[0-9.]+/);
-            const num = m ? Number(m[0]) : 0;
-            return String(r.rev || '').includes('千') ? num / 100000 : num;
-          }, '億');
+          drawMiniBar(
+            'epsBarCanvas',
+            `近5年季度 EPS 趨勢 (元 · 共${qChart.length}季)`,
+            qChart,
+            q => Number(q.eps || 0),
+            q => String(q.q || '').replace(/^20/, ''),
+            ''
+          );
+          drawMiniBar(
+            'revBarCanvas',
+            `近5年月營收趨勢 (億元 · 共${rChart.length}月)`,
+            rChart,
+            r => {
+              if (typeof r.revNum === 'number') return r.revNum;
+              const m = String(r.rev || '').match(/[0-9.]+/);
+              const num = m ? Number(m[0]) : 0;
+              return String(r.rev || '').includes('千') ? num / 100000 : num;
+            },
+            r => String(r.m || '').replace(/^20/, '').replace('-', '/'),
+            '億'
+          );
         });
 
       } else {
@@ -1557,11 +1591,14 @@
       const { bigMin, smallMax } = getThresholds();
 
       const barVals = bars.map(b => b[activeChipBarKey] || 0);
-      const lineVals = bars.map(b => {
+      const rawLineVals = bars.map(b => {
         if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
         if (activeChipLineKey === 'small') return calcTdccPct(b.tdcc, bigMin, smallMax).small;
-        return Number(b[activeChipLineKey] || 0);
+        const v = b[activeChipLineKey];
+        return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : null;
       });
+      const validLineVals = rawLineVals.filter(v => v !== null);
+      const lineVals = validLineVals.length ? rawLineVals.map(v => v !== null ? v : validLineVals[validLineVals.length - 1]) : [0];
 
       const mAbs = Math.max(10, ...barVals.map(Math.abs)) * 1.15;
       const yBar = v => padT + (mAbs - v) / (2 * mAbs) * plotH;
