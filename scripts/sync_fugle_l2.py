@@ -74,6 +74,53 @@ def fetch_l2_ratio(session: requests.Session, api_key: str, code: str, max_pages
     return trade_date, round(ratio, 5)
 
 
+
+def fetch_fugle_intraday_1m(session: requests.Session, code: str, api_key: str) -> tuple[str, list[list]]:
+    """透過 Fugle Marketdata v1.0 抓取當日真實 1 分 K（時間、價格、張數），供前端分時圖使用。"""
+    url = f"https://api.fugle.tw/marketdata/v1.0/stock/intraday/candles/{code}"
+    headers = {"X-API-KEY": api_key}
+    try:
+        r = session.get(url, params={"timeframe": "1"}, headers=headers, timeout=15)
+        if r.status_code != 200:
+            return "", []
+        payload = r.json()
+        trade_date = str(payload.get("date") or "")[:10]
+        rows = payload.get("data") or []
+        if not rows:
+            return "", []
+        pts = []
+        for row in rows:
+            dt_s = str(row.get("date") or "")
+            # ISO 格式如 2026-12-17T09:00:00.000+08:00
+            if not trade_date and len(dt_s) >= 10:
+                trade_date = dt_s[:10]
+            t_hm = dt_s[11:16] if "T" in dt_s else dt_s[-5:]
+            price = row.get("close")
+            if price is None:
+                continue
+            vol_sh = float(row.get("volume") or 0)
+            vol_lots = round(vol_sh / 1000.0, 2) if vol_sh >= 100 else round(vol_sh, 2)
+            pts.append([t_hm, round(float(price), 2), vol_lots])
+        return trade_date, pts
+    except Exception:
+        return "", []
+
+
+def merge_intraday_20d(stock_obj: dict, trade_date: str, pts: list[list], max_days: int = 20) -> bool:
+    """將當日 1 分 K 寫入 stock_obj['intraday1m'] 並僅保留最近 max_days (20) 個交易日。"""
+    if not trade_date or not pts:
+        return False
+    store = stock_obj.get("intraday1m")
+    if not isinstance(store, dict):
+        store = {}
+    store[trade_date] = pts
+    keys = sorted(store.keys())
+    if len(keys) > max_days:
+        for old_k in keys[:-max_days]:
+            store.pop(old_k, None)
+    stock_obj["intraday1m"] = store
+    return True
+
 def main() -> None:
     api_key = os.getenv("FUGLE_API_KEY", "").strip()
     if not api_key:
@@ -106,6 +153,11 @@ def main() -> None:
                     matched = True
                     break
             if matched:
+                try:
+                    _fs_dt, _fs_pts = fetch_fugle_intraday_1m(session, code, api_key)
+                    merge_intraday_20d(data, _fs_dt, _fs_pts, max_days=20)
+                except Exception:
+                    pass
                 stock_file.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
                 updated += 1
                 print(f"  {code} {tdate}: l2Ratio={ratio:+.5f}")
