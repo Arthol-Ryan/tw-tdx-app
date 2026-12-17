@@ -292,6 +292,8 @@
 
     /* Home 4-Block Overview */
     body.on-home .quote-grid { display: none; }
+    body.on-home #headerTitle { display: none; }
+    body.on-home .top-row { justify-content: flex-end; }
     body.hide-stock-header .top-bar,
     body.hide-stock-header .quote-grid { display: none; }
     body:not(.on-chart) .period-bar { display: none; }
@@ -315,7 +317,7 @@
       display: grid; grid-template-columns: 1fr; gap: 8px;
     }
     @media (min-width: 640px) {
-      .home-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+      .home-grid-3 { grid-template-columns: 1fr 1fr; }
       .home-top-card { flex: 0 0 280px; }
     }
     .home-block {
@@ -438,21 +440,6 @@
               <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
             </div>
             <div class="wl-list" id="homeWatchlist"></div>
-          </div>
-          <div class="home-block">
-            <div class="home-block-head">
-              <span>🔍 搜尋個股</span>
-              <span class="sub">點選直達 K 線</span>
-            </div>
-            <div class="home-search-row">
-              <input class="home-search-input" id="homeSearchInput" type="search" placeholder="輸入股號或股名（例：3006、至上）" autocomplete="off" />
-              <select class="mkt-select" id="homeMarketFilter" style="font-size:0.84rem;padding:0 8px;">
-                <option value="ALL">全</option>
-                <option value="市">市</option>
-                <option value="櫃">櫃</option>
-              </select>
-            </div>
-            <div class="home-search-results" id="homeSearchResults"></div>
           </div>
           <div class="home-block">
             <div class="home-block-head">
@@ -2147,6 +2134,9 @@
 
     function getStockLatestQuote(s) {
       if (!s) return { close: 0, pct: 0, hasPct: false };
+      if (s._cloudPending && typeof s.change_pct === 'number' && isFinite(s.change_pct)) {
+        return { close: Number(s.price || 0), pct: s.change_pct, hasPct: true };
+      }
       if (s.dailyBars && s.dailyBars.length >= 2) {
         const last = s.dailyBars[s.dailyBars.length - 1];
         const prev = s.dailyBars[s.dailyBars.length - 2];
