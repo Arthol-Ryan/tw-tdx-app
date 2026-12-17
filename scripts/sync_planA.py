@@ -1101,6 +1101,57 @@ def main() -> None:
         except Exception:
             pass
 
+        inst_history = []
+        try:
+            ih_start = (datetime.now(TW_TZ) - timedelta(days=75)).strftime("%Y-%m-%d")
+            r_ih = session.get(
+                f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockTotalInstitutionalInvestors&start_date={ih_start}",
+                timeout=20,
+            )
+            by_d = {}
+            for rr in (r_ih.json().get("data", []) if r_ih.ok else []):
+                dd = rr["date"]
+                nm = rr["name"]
+                net = (float(rr.get("buy") or 0) - float(rr.get("sell") or 0)) / 1e8
+                by_d.setdefault(dd, {"date": dd, "total_yi": 0.0, "foreign_yi": 0.0})
+                if nm == "total":
+                    by_d[dd]["total_yi"] = round(net, 2)
+                elif nm in ("Foreign_Investor", "Foreign_Dealer_Self"):
+                    by_d[dd]["foreign_yi"] = round(by_d[dd]["foreign_yi"] + net, 2)
+            inst_history = [by_d[d] for d in sorted(by_d.keys())][-45:]
+        except Exception:
+            pass
+
+        # 從已建庫全市場個股計算近 45 日真實每日上漲家數佔比（市場情緒）
+        sentiment_history = []
+        try:
+            day_up, day_tot = {}, {}
+            for sf in STOCKS_DIR.glob("*.json"):
+                try:
+                    sd = json.loads(sf.read_text(encoding="utf-8"))
+                    bs = sd.get("dailyBars") or []
+                    if len(bs) < 2:
+                        continue
+                    tail = bs[-46:]
+                    for ii in range(1, len(tail)):
+                        dt_s = tail[ii].get("date")
+                        p0, p1 = tail[ii - 1].get("close"), tail[ii].get("close")
+                        if not dt_s or not p0:
+                            continue
+                        day_tot[dt_s] = day_tot.get(dt_s, 0) + 1
+                        if p1 > p0:
+                            day_up[dt_s] = day_up.get(dt_s, 0) + 1
+                except Exception:
+                    continue
+            for dd in sorted(day_tot.keys())[-45:]:
+                if day_tot[dd] >= 50:
+                    sentiment_history.append({
+                        "date": dd,
+                        "up_pct": round(day_up.get(dd, 0) / day_tot[dd] * 100.0, 1),
+                    })
+        except Exception:
+            pass
+
         total_to = round(twse_to_yi + tpex_to_yi, 2)
         prev_total_to = round(twse_prev_to_yi + tpex_prev_to_yi, 2)
         market_payload = {
@@ -1114,6 +1165,8 @@ def main() -> None:
             "foreign_net_yi": foreign_net_yi,
             "trust_net_yi": trust_net_yi,
             "dealer_net_yi": dealer_net_yi,
+            "inst_history": inst_history,
+            "sentiment_history": sentiment_history,
         }
         (DATA_DIR / "market.json").write_text(json.dumps(market_payload, ensure_ascii=False), encoding="utf-8")
         print(f"[大盤市場概況] 加權 {taiex_close} ({taiex_pct:+.2f}%) | 櫃買 {tpex_close} ({tpex_pct:+.2f}%) | 總成交額 {total_to}億 | 三大法人 {inst_net_yi:+.2f}億")
