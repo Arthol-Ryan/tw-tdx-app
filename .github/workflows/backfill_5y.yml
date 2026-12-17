@@ -1,0 +1,73 @@
+name: 自動分批補齊近5年財報（補完自動略過）
+
+on:
+  schedule:
+    # 每小時第 15 分自動執行一批（無 Token 時每批 80 檔 ≈ 240 req/hr，低於 FinMind 300/hr 匿名上限）
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backfill-5y:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check remaining stocks needing 5Y financials
+        id: check
+        run: |
+          python - << 'PY'
+          import json
+          from pathlib import Path
+          stocks = sorted(Path("docs/data/stocks").glob("*.json"))
+          missing = 0
+          for p in stocks:
+              try:
+                  d = json.loads(p.read_text(encoding="utf-8"))
+              except Exception:
+                  continue
+              revs = d.get("revenues") or []
+              qtrs = d.get("quarters") or []
+              has_gm = any(q.get("gm") is not None for q in qtrs)
+              if len(revs) < 48 or len(qtrs) < 16 or not has_gm:
+                  missing += 1
+          print(f"REMAINING_MISSING={missing} / TOTAL={len(stocks)}")
+          with open("${GITHUB_OUTPUT}", "a", encoding="utf-8") as f:
+              f.write(f"missing={missing}\n")
+          PY
+
+      - name: Install dependencies
+        if: steps.check.outputs.missing != '0'
+        run: pip install --quiet pandas requests pyyaml yfinance
+
+      - name: Run one safe batch of 5Y backfill
+        if: steps.check.outputs.missing != '0'
+        env:
+          BATCH_LIMIT: '0'
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python scripts/sync_planA.py
+
+      - name: Commit & push updated stock JSONs
+        if: steps.check.outputs.missing != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: auto backfill 5Y financials batch (remaining: ${{ steps.check.outputs.missing }})"
+            git push
+          fi
+
+      - name: Done message
+        if: steps.check.outputs.missing == '0'
+        run: echo "ALL_5Y_COMPLETE - 可至 Actions 頁面停用此 workflow。"
