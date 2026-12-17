@@ -144,38 +144,67 @@ def fetch_common_stock_universe(session: requests.Session) -> list[dict[str, str
 def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, Any]]:
     """一次抓取全市場上市＋上櫃最新交易日收盤 OHLCV。"""
     out: dict[str, dict[str, Any]] = {}
-    # TWSE STOCK_DAY_ALL (OpenAPI JSON)
+    # TWSE MI_INDEX RWD（當日盤後即時更新，比 OpenAPI STOCK_DAY_ALL 早發布）
+    twse_ok = False
     try:
-        rows = session.get(TWSE_DAY_ALL_URL, timeout=25).json()
-        iso_date = ""
-        if isinstance(rows, list):
-            for row in rows:
-                code = str(row.get("Code", "")).strip()
+        r = session.get(
+            "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=ALLBUT0999",
+            timeout=25,
+        ).json()
+        raw_d = str(r.get("date", "")).strip()
+        iso_date = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}" if len(raw_d) == 8 else ""
+        tbl = next((t for t in (r.get("tables") or []) if "每日收盤行情" in str(t.get("title", ""))), None)
+        if tbl and iso_date:
+            for row in tbl.get("data") or []:
+                code = str(row[0]).strip()
                 if not re.fullmatch(r"\d{4}", code):
                     continue
-                c = to_float(row.get("ClosingPrice"))
+                c = to_float(row[8])
                 if c <= 0:
                     continue
-                iso_date = roc_date_to_iso(row.get("Date", ""))
-                o = to_float(row.get("OpeningPrice"), c) or c
-                h = to_float(row.get("HighestPrice"), c) or c
-                l = to_float(row.get("LowestPrice"), c) or c
-                vol = int(round(to_float(row.get("TradeVolume")) / 1000.0))
+                o = to_float(row[5], c) or c
+                h = to_float(row[6], c) or c
+                l = to_float(row[7], c) or c
+                vol = int(round(to_float(row[2]) / 1000.0))
                 out[code] = {
                     "date": iso_date,
-                    "open": o,
-                    "high": h,
-                    "low": l,
-                    "close": c,
-                    "rawOpen": o,
-                    "rawHigh": h,
-                    "rawLow": l,
-                    "rawClose": c,
+                    "open": o, "high": h, "low": l, "close": c,
+                    "rawOpen": o, "rawHigh": h, "rawLow": l, "rawClose": c,
                     "volume": vol,
                 }
-        print(f"[TWSE] 全市場收盤行情：{len(out)} 檔（{iso_date}）")
+            if out:
+                twse_ok = True
+                print(f"[TWSE MI_INDEX] 全市場收盤行情：{len(out)} 檔（{iso_date}）")
     except Exception as exc:
-        print(f"[警告] TWSE 全市場行情抓取失敗：{exc}")
+        print(f"[警告] TWSE MI_INDEX 抓取失敗，改用 OpenAPI：{exc}")
+
+    # TWSE STOCK_DAY_ALL (OpenAPI JSON 備援)
+    if not twse_ok:
+        try:
+            rows = session.get(TWSE_DAY_ALL_URL, timeout=25).json()
+            iso_date = ""
+            if isinstance(rows, list):
+                for row in rows:
+                    code = str(row.get("Code", "")).strip()
+                    if not re.fullmatch(r"\d{4}", code):
+                        continue
+                    c = to_float(row.get("ClosingPrice"))
+                    if c <= 0:
+                        continue
+                    iso_date = roc_date_to_iso(row.get("Date", ""))
+                    o = to_float(row.get("OpeningPrice"), c) or c
+                    h = to_float(row.get("HighestPrice"), c) or c
+                    l = to_float(row.get("LowestPrice"), c) or c
+                    vol = int(round(to_float(row.get("TradeVolume")) / 1000.0))
+                    out[code] = {
+                        "date": iso_date,
+                        "open": o, "high": h, "low": l, "close": c,
+                        "rawOpen": o, "rawHigh": h, "rawLow": l, "rawClose": c,
+                        "volume": vol,
+                    }
+            print(f"[TWSE OpenAPI] 全市場收盤行情：{len(out)} 檔（{iso_date}）")
+        except Exception as exc:
+            print(f"[警告] TWSE 全市場行情抓取失敗：{exc}")
 
     # TPEx daily_close_quotes
     tpex_cnt = 0
