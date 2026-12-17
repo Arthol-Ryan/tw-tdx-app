@@ -123,7 +123,7 @@ def merge_intraday_20d(stock_obj: dict, trade_date: str, pts: list[list], max_da
 
 
 def fetch_fugle_order_flow(session: requests.Session, code: str, api_key: str) -> tuple[str, dict]:
-    """透過 Fugle 逐筆成交紀錄分類外盤/內盤與特大單(>=50張)/大單(15-49)/中單(5-14)/小單(<5)。"""
+    """透過 Fugle 逐筆成交紀錄依單筆成交金額分類外盤/內盤與特大單(>=300萬)/大單(100-300萬)/中單(30-100萬)/小單(<30萬)。"""
     url = f"https://api.fugle.tw/marketdata/v1.0/stock/intraday/trades/{code}"
     headers = {"X-API-KEY": api_key}
     try:
@@ -157,17 +157,18 @@ def fetch_fugle_order_flow(session: requests.Session, code: str, api_key: str) -
             prev_p = p
             last_side = side
             lots = sz / 1000.0 if sz >= 1000 and row.get("volume") and not row.get("size") else sz
+            amt_wan = (p * lots) / 10.0  # 單筆成交金額（萬元台幣）
             if side >= 0:
                 of["outer"] += lots
-                if lots >= 50: of["xlBuy"] += lots
-                elif lots >= 15: of["lBuy"] += lots
-                elif lots >= 5: of["mBuy"] += lots
+                if amt_wan >= 300.0: of["xlBuy"] += lots
+                elif amt_wan >= 100.0: of["lBuy"] += lots
+                elif amt_wan >= 30.0: of["mBuy"] += lots
                 else: of["sBuy"] += lots
             else:
                 of["inner"] += lots
-                if lots >= 50: of["xlSell"] += lots
-                elif lots >= 15: of["lSell"] += lots
-                elif lots >= 5: of["mSell"] += lots
+                if amt_wan >= 300.0: of["xlSell"] += lots
+                elif amt_wan >= 100.0: of["lSell"] += lots
+                elif amt_wan >= 30.0: of["mSell"] += lots
                 else: of["sSell"] += lots
         return trade_date, {k: round(v, 1) for k, v in of.items()}
     except Exception:
