@@ -464,6 +464,34 @@
       border-radius: 5px; padding: 3px 8px; font-size: 0.71rem; font-weight: 600; cursor: pointer;
     }
 
+    /* Indicator Floating Dropdown & Param Modal */
+    .canvas-box { position: relative; }
+    .ind-dd {
+      position: absolute; min-width: 158px; max-width: 220px; max-height: 230px; overflow-y: auto;
+      background: #0d1117; border: 1px solid var(--accent); border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.88); display: none; flex-direction: column; z-index: 48;
+    }
+    .ind-dd.open { display: flex; }
+    .ind-dd-item {
+      background: transparent; border: none; border-bottom: 1px solid var(--border);
+      color: var(--text); padding: 8px 11px; font-size: 0.79rem; font-weight: 600;
+      text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .ind-dd-item:last-child { border-bottom: none; }
+    .ind-dd-item.active { color: var(--up); background: rgba(242, 54, 69, 0.14); }
+    .param-scroll { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .param-grp {
+      background: #080b10; border: 1px solid #1c2430; border-radius: 8px; padding: 8px 10px;
+    }
+    .param-grp-title { font-size: 0.78rem; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+    .param-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; }
+    .param-f { display: flex; flex-direction: column; gap: 2px; }
+    .param-f label { font-size: 0.68rem; color: var(--muted); }
+    .param-f input {
+      width: 100%; background: #000; border: 1px solid var(--border); color: #fff;
+      border-radius: 5px; padding: 5px 6px; font-size: 0.8rem; font-variant-numeric: tabular-nums;
+    }
+
     /* Modal & Toast */
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-bg.open { display: flex; }
@@ -515,6 +543,7 @@
         </div>
       </div>
       <button class="adj-btn on" id="adjToggleBtn">還原權息</button>
+      <button class="adj-btn" id="indParamBtn" type="button" title="主副圖指標參數設定" style="margin-left:4px;padding:3px 7px;">⚙️</button>
     </div>
 
     <main class="main-view">
@@ -629,8 +658,9 @@
         </div>
 
         <div class="legend-bar" id="chartLegend">左右滑平移 · 上滑放大 / 下滑縮小 · 長按或點擊查價</div>
-        <div class="canvas-box">
+        <div class="canvas-box" id="klineCanvasBox">
           <canvas id="klineCanvas"></canvas>
+          <div class="ind-dd" id="indDropdown"></div>
         </div>
         <div class="foot-meta">
           <span id="footRange">-</span>
@@ -696,6 +726,78 @@
       <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
       <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股 (<span id="navScreenCnt">0</span>)</span></button>
     </nav>
+  </div>
+
+  <!-- 主副圖指標參數設定 Modal -->
+  <div class="modal-bg" id="indParamModal">
+    <div class="modal" style="max-width:460px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="margin:0;">⚙️ 主副圖指標參數設定</h3>
+        <button class="icon-btn" id="closeIndParamBtn" type="button">✕</button>
+      </div>
+      <div class="param-scroll">
+        <div class="param-grp">
+          <div class="param-grp-title">主圖 · BOLL 布林通道</div>
+          <div class="param-fields">
+            <div class="param-f"><label>週期 N</label><input id="pBollN" type="number" min="2" max="200" step="1" /></div>
+            <div class="param-f"><label>標準差倍數 K</label><input id="pBollK" type="number" min="0.5" max="5" step="0.1" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">主圖 · 經典均線 MA</div>
+          <div class="param-fields">
+            <div class="param-f"><label>MA1</label><input id="pMa1" type="number" min="1" max="500" step="1" /></div>
+            <div class="param-f"><label>MA2</label><input id="pMa2" type="number" min="1" max="500" step="1" /></div>
+            <div class="param-f"><label>MA3</label><input id="pMa3" type="number" min="1" max="500" step="1" /></div>
+            <div class="param-f"><label>MA4</label><input id="pMa4" type="number" min="1" max="500" step="1" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">主圖 · SAR 拋物線</div>
+          <div class="param-fields">
+            <div class="param-f"><label>步長 Step</label><input id="pSarStep" type="number" min="0.005" max="0.2" step="0.005" /></div>
+            <div class="param-f"><label>極值 Max</label><input id="pSarMax" type="number" min="0.05" max="0.5" step="0.01" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">副圖 · MACD</div>
+          <div class="param-fields">
+            <div class="param-f"><label>快線 Fast</label><input id="pMacdFast" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>慢線 Slow</label><input id="pMacdSlow" type="number" min="2" max="200" step="1" /></div>
+            <div class="param-f"><label>訊號 Sig</label><input id="pMacdSig" type="number" min="2" max="100" step="1" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">副圖 · KDJ</div>
+          <div class="param-fields">
+            <div class="param-f"><label>週期 N</label><input id="pKdjN" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>M1</label><input id="pKdjM1" type="number" min="1" max="50" step="1" /></div>
+            <div class="param-f"><label>M2</label><input id="pKdjM2" type="number" min="1" max="50" step="1" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">副圖 · SKDJ 慢速隨機</div>
+          <div class="param-fields">
+            <div class="param-f"><label>週期 N</label><input id="pSkdjN" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>平滑 M</label><input id="pSkdjM" type="number" min="1" max="50" step="1" /></div>
+          </div>
+        </div>
+        <div class="param-grp">
+          <div class="param-grp-title">副圖 · RSI & 成交量均線</div>
+          <div class="param-fields">
+            <div class="param-f"><label>RSI1</label><input id="pRsi1" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>RSI2</label><input id="pRsi2" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>RSI3</label><input id="pRsi3" type="number" min="2" max="100" step="1" /></div>
+            <div class="param-f"><label>VOL MA1</label><input id="pVolMa1" type="number" min="2" max="200" step="1" /></div>
+            <div class="param-f"><label>VOL MA2</label><input id="pVolMa2" type="number" min="2" max="200" step="1" /></div>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+        <button class="action-btn" id="resetIndParamBtn" type="button">恢復預設</button>
+        <button class="action-btn primary" id="saveIndParamBtn" type="button">套用參數</button>
+      </div>
+    </div>
   </div>
 
   <!-- 漲跌幅區間個股清單 Modal -->
@@ -1096,30 +1198,101 @@
       return out;
     }
 
+    const DEFAULT_IND_PARAMS = {
+      bollN: 20, bollK: 2,
+      ma1: 5, ma2: 10, ma3: 20, ma4: 60,
+      sarStep: 0.02, sarMax: 0.2,
+      macdFast: 12, macdSlow: 26, macdSig: 9,
+      kdjN: 9, kdjM1: 3, kdjM2: 3,
+      skdjN: 9, skdjM: 3,
+      rsi1: 6, rsi2: 12, rsi3: 24,
+      volMa1: 5, volMa2: 10
+    };
+    const IND_PARAM_KEY = 'tw_tdx_ind_params_v1';
+    let indParams = Object.assign({}, DEFAULT_IND_PARAMS);
+    try {
+      const sp = JSON.parse(localStorage.getItem(IND_PARAM_KEY) || 'null');
+      if (sp && typeof sp === 'object') indParams = Object.assign(indParams, sp);
+    } catch (e) {}
+    function saveIndParams() {
+      try { localStorage.setItem(IND_PARAM_KEY, JSON.stringify(indParams)); } catch (e) {}
+    }
+
+    function computeSARArray(H, L, step = 0.02, maxStep = 0.2) {
+      const n = H.length, sar = new Array(n).fill(null), isUp = new Array(n).fill(true);
+      if (n < 2) return { sar, isUp };
+      let bull = H[1] >= H[0];
+      let af = step;
+      let ep = bull ? Math.max(H[0], H[1]) : Math.min(L[0], L[1]);
+      let curSar = bull ? Math.min(L[0], L[1]) : Math.max(H[0], H[1]);
+      sar[0] = curSar; isUp[0] = bull;
+      for (let i = 1; i < n; i++) {
+        let nextSar = curSar + af * (ep - curSar);
+        if (bull) {
+          nextSar = Math.min(nextSar, L[i - 1], i >= 2 ? L[i - 2] : L[i - 1]);
+          if (L[i] < nextSar) {
+            bull = false; nextSar = ep; ep = L[i]; af = step;
+          } else {
+            if (H[i] > ep) { ep = H[i]; af = Math.min(maxStep, af + step); }
+          }
+        } else {
+          nextSar = Math.max(nextSar, H[i - 1], i >= 2 ? H[i - 2] : H[i - 1]);
+          if (H[i] > nextSar) {
+            bull = true; nextSar = ep; ep = H[i]; af = step;
+          } else {
+            if (L[i] < ep) { ep = L[i]; af = Math.min(maxStep, af + step); }
+          }
+        }
+        curSar = nextSar; sar[i] = curSar; isUp[i] = bull;
+      }
+      return { sar, isUp };
+    }
+
     function computeBuiltins(bars) {
+      const P = indParams;
       const n = bars.length, C = bars.map(b => b.close), H = bars.map(b => b.high), L = bars.map(b => b.low), V = bars.map(b => b.volume);
       const emas = {}; EMA_CONFIG.forEach(ec => { emas[ec.period] = computeEMAArray(C, ec.period); });
-      const ma5 = computeMAArray(C, 5), ma10 = computeMAArray(C, 10), ma20 = computeMAArray(C, 20), ma60 = computeMAArray(C, 60);
+      const ma5 = computeMAArray(C, P.ma1), ma10 = computeMAArray(C, P.ma2), ma20 = computeMAArray(C, P.ma3), ma60 = computeMAArray(C, P.ma4);
+      const bN = Math.max(2, Math.round(P.bollN || 20)), bK = Number(P.bollK || 2);
+      const bollMid = computeMAArray(C, bN);
       const bollUp = new Array(n).fill(null), bollLo = new Array(n).fill(null);
-      for (let i = 19; i < n; i++) {
-        let s = 0; for (let j = i - 19; j <= i; j++) s += Math.pow(C[j] - ma20[i], 2);
-        const sd = Math.sqrt(s / 20);
-        bollUp[i] = ma20[i] + 2 * sd; bollLo[i] = ma20[i] - 2 * sd;
+      for (let i = bN - 1; i < n; i++) {
+        let s = 0; for (let j = i - bN + 1; j <= i; j++) s += Math.pow(C[j] - bollMid[i], 2);
+        const sd = Math.sqrt(s / bN);
+        bollUp[i] = bollMid[i] + bK * sd; bollLo[i] = bollMid[i] - bK * sd;
       }
-      const volMa5 = computeMAArray(V, 5), volMa10 = computeMAArray(V, 10);
+      const { sar, isUp: sarUp } = computeSARArray(H, L, Number(P.sarStep || 0.02), Number(P.sarMax || 0.2));
+      const volMa5 = computeMAArray(V, P.volMa1), volMa10 = computeMAArray(V, P.volMa2);
+
+      // KDJ (N, M1, M2)
+      const kN = Math.max(2, Math.round(P.kdjN || 9)), kM1 = Math.max(1, Math.round(P.kdjM1 || 3)), kM2 = Math.max(1, Math.round(P.kdjM2 || 3));
       const K = new Array(n), D = new Array(n), J = new Array(n);
       let kp = 50, dp = 50;
       for (let i = 0; i < n; i++) {
         let lo = Infinity, hi = -Infinity;
-        for (let j = Math.max(0, i - 8); j <= i; j++) { if (L[j] < lo) lo = L[j]; if (H[j] > hi) hi = H[j]; }
+        for (let j = Math.max(0, i - kN + 1); j <= i; j++) { if (L[j] < lo) lo = L[j]; if (H[j] > hi) hi = H[j]; }
         const rsv = hi === lo ? 50 : ((C[i] - lo) / (hi - lo)) * 100;
-        kp = (2 / 3) * kp + (1 / 3) * rsv; dp = (2 / 3) * dp + (1 / 3) * kp;
+        kp = ((kM1 - 1) / kM1) * kp + (1 / kM1) * rsv;
+        dp = ((kM2 - 1) / kM2) * dp + (1 / kM2) * kp;
         K[i] = kp; D[i] = dp; J[i] = 3 * kp - 2 * dp;
       }
-      const e12 = computeEMAArray(C, 12), e26 = computeEMAArray(C, 26);
-      const DIF = e12.map((v, i) => v - e26[i]), DEA = computeEMAArray(DIF, 9), OSC = DIF.map((v, i) => v - DEA[i]);
-      const rsi6 = computeRSIArray(C, 6), rsi12 = computeRSIArray(C, 12), rsi24 = computeRSIArray(C, 24);
-      return { emas, ma5, ma10, ma20, ma60, bollUp, bollLo, volMa5, volMa10, K, D, J, DIF, DEA, OSC, rsi6, rsi12, rsi24 };
+
+      // SKDJ 慢速隨機 (N, M): RSV=EMA((C-LLV)/(HHV-LLV)*100, M), K=EMA(RSV, M), D=MA(K, M)
+      const sN = Math.max(2, Math.round(P.skdjN || 9)), sM = Math.max(1, Math.round(P.skdjM || 3));
+      const rawRsv = new Array(n);
+      for (let i = 0; i < n; i++) {
+        let lo = Infinity, hi = -Infinity;
+        for (let j = Math.max(0, i - sN + 1); j <= i; j++) { if (L[j] < lo) lo = L[j]; if (H[j] > hi) hi = H[j]; }
+        rawRsv[i] = hi === lo ? 50 : ((C[i] - lo) / (hi - lo)) * 100;
+      }
+      const skdjRsv = computeEMAArray(rawRsv, sM);
+      const skdjK = computeEMAArray(skdjRsv, sM);
+      const skdjD = computeMAArray(skdjK, sM).map((v, i) => v == null ? skdjK[i] : v);
+
+      const e12 = computeEMAArray(C, P.macdFast), e26 = computeEMAArray(C, P.macdSlow);
+      const DIF = e12.map((v, i) => v - e26[i]), DEA = computeEMAArray(DIF, P.macdSig), OSC = DIF.map((v, i) => v - DEA[i]);
+      const rsi6 = computeRSIArray(C, P.rsi1), rsi12 = computeRSIArray(C, P.rsi2), rsi24 = computeRSIArray(C, P.rsi3);
+      return { emas, ma5, ma10, ma20, ma60, bollMid, bollUp, bollLo, sar, sarUp, volMa5, volMa10, K, D, J, skdjK, skdjD, DIF, DEA, OSC, rsi6, rsi12, rsi24 };
     }
 
     // =====================================================
@@ -1703,40 +1876,54 @@
       }
     }
 
-    function openIndicatorModal(target) {
-      const modal = document.getElementById('indModal');
-      const title = document.getElementById('indModalTitle');
-      const list = document.getElementById('indModalList');
+    function openIndicatorModal(target, hb) {
+      const dd = document.getElementById('indDropdown');
+      const box = document.getElementById('klineCanvasBox');
+      if (!dd || !box) return;
       const isMain = target === 'main';
-      title.textContent = isMain ? '切換主圖指標' : `切換副圖 ${Number(target.replace('sub', '')) + 1} 指標`;
       const items = isMain
         ? [
             { id: 'builtin_vegas', name: '維加斯 8EMA' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
-            { id: 'builtin_ma', name: '經典均線 MA5/10/20/60' },
+            { id: 'builtin_ma', name: '經典均線 MA' },
+            { id: 'builtin_sar', name: 'SAR 拋物線' },
             ...formulaLib.main.map(f => ({ id: f.id, name: '★ ' + f.name }))
           ]
         : [
             { id: 'VOL', name: 'VOL 成交量' },
             { id: 'MACD', name: 'MACD' },
-            { id: 'KDJ', name: 'KDJ (超買賣)' },
-            { id: 'RSI', name: 'RSI (6/12)' },
-            { id: 'HOLDING', name: '大戶散戶持股%' },
+            { id: 'KDJ', name: 'KDJ' },
+            { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+            { id: 'RSI', name: 'RSI' },
+            { id: 'BIG', name: '大戶持股%' },
+            { id: 'SMALL', name: '散戶持股%' },
+            { id: 'INST', name: '三大法人' },
             { id: 'TIANYAN', name: '天眼指標 (內外盤)' },
             ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
           ];
       const curVal = isMain ? mainIndId : subSlots[Number(target.replace('sub', ''))];
-      list.innerHTML = items.map(it => `<button class="tri-btn ${it.id === curVal ? 'active' : ''}" data-ind="${it.id}">${it.name}</button>`).join('');
-      list.querySelectorAll('button').forEach(btn => {
-        btn.addEventListener('click', () => {
+      dd.innerHTML = items.map(it => `<button class="ind-dd-item ${it.id === curVal ? 'active' : ''}" data-ind="${it.id}" type="button"><span>${it.name}</span>${it.id === curVal ? '<span>✓</span>' : ''}</button>`).join('');
+      dd.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
           if (isMain) mainIndId = btn.dataset.ind;
           else subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
-          modal.classList.remove('open');
+          dd.classList.remove('open');
           renderEmaStrip();
           drawChart();
         });
       });
-      modal.classList.add('open');
+      const boxH = box.clientHeight || 420;
+      const topPos = hb ? (hb.y + hb.h + 2) : 28;
+      dd.style.left = Math.max(6, hb ? hb.x : 6) + 'px';
+      if (topPos + 210 > boxH && hb && hb.y > 180) {
+        dd.style.top = 'auto';
+        dd.style.bottom = Math.max(8, boxH - hb.y + 4) + 'px';
+      } else {
+        dd.style.bottom = 'auto';
+        dd.style.top = topPos + 'px';
+      }
+      dd.classList.add('open');
     }
 
     function renderHeaderAndQuote() {
@@ -1964,13 +2151,24 @@
         });
         mainLegend += EMA_CONFIG.filter(e => e.on).slice(0, 6).map(e => `<span style="color:${e.color}">E${e.period}:${bi.emas[e.period][gIdx].toFixed(1)}${arrArrowHtml(bi.emas[e.period], gIdx)}</span>`).join('');
       } else if (mainIndId === 'builtin_boll') {
-        drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.ma20, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
-        mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.ma20[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.ma20, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
+        drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.bollMid, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
+        mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.bollMid[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollMid, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
       } else if (mainIndId === 'builtin_ma') {
-        [[bi.ma5, '#ffffff', 'MA5'], [bi.ma10, '#facc15', 'MA10'], [bi.ma20, '#38bdf8', 'MA20'], [bi.ma60, '#c084fc', 'MA60']].forEach(([a, c, lb]) => {
+        [[bi.ma5, '#ffffff', 'MA' + indParams.ma1], [bi.ma10, '#facc15', 'MA' + indParams.ma2], [bi.ma20, '#38bdf8', 'MA' + indParams.ma3], [bi.ma60, '#c084fc', 'MA' + indParams.ma4]].forEach(([a, c, lb]) => {
           drawPriceLine(a, c, 1.15);
           mainLegend += `<span style="color:${c}">${lb}:${a[gIdx]?.toFixed(1) ?? '-'}${arrArrowHtml(a, gIdx)}</span>`;
         });
+      } else if (mainIndId === 'builtin_sar') {
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        const rad = Math.max(1.8, Math.min(3.5, cw * 0.28));
+        for (let i = 0; i < bars.length; i++) {
+          const v = bi.sar[startIdx + i]; if (v == null || !isFinite(v)) continue;
+          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#00d2d3';
+          ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        const sv = bi.sar[gIdx];
+        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#00d2d3'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
       } else if (customMainRes?.ok) {
         const lStyles = customMainRes.lineStyles || {};
         Object.entries(customMainRes.lines).forEach(([k, arr], ki) => {
@@ -2030,7 +2228,7 @@
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
-      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? 'BOLL布林' : (mainIndId === 'builtin_ma' ? '經典MA' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標')))) + ' ▾';
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
       ctx.font = 'bold 10px sans-serif';
       const mw = ctx.measureText(mainLbl).width + 12;
       ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
@@ -2061,7 +2259,7 @@
       const renderSubSlot = (slotType, top, h, slotIdx) => {
         _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
-          drawSubHeader(top, '成交量', `${Math.round(hb.volume)}張${arrArrowTxt(allBars.map(b => b.volume), gIdx)}  MA5:${bi.volMa5[gIdx] ? Math.round(bi.volMa5[gIdx]) : '-'}${arrArrowTxt(bi.volMa5, gIdx)}  MA10:${bi.volMa10[gIdx] ? Math.round(bi.volMa10[gIdx]) : '-'}${arrArrowTxt(bi.volMa10, gIdx)}`);
+          drawSubHeader(top, '成交量', `${Math.round(hb.volume)}張${arrArrowTxt(allBars.map(b => b.volume), gIdx)}  MA${indParams.volMa1}:${bi.volMa5[gIdx] ? Math.round(bi.volMa5[gIdx]) : '-'}${arrArrowTxt(bi.volMa5, gIdx)}  MA${indParams.volMa2}:${bi.volMa10[gIdx] ? Math.round(bi.volMa10[gIdx]) : '-'}${arrArrowTxt(bi.volMa10, gIdx)}`);
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(String(Math.round(maxV)), W - padR + 4, top + 9);
           bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
@@ -2091,6 +2289,23 @@
           ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
           ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
           [[bi.K, '#facc15'], [bi.D, '#38bdf8'], [bi.J, '#c084fc']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); });
+        } else if (slotType === 'SKDJ') {
+          const sk = bi.skdjK[gIdx], sd = bi.skdjD[gIdx];
+          drawSubHeader(top, 'SKDJ', `(${indParams.skdjN},${indParams.skdjM}) K:${sk.toFixed(1)}${arrArrowTxt(bi.skdjK, gIdx)}  D:${sd.toFixed(1)}${arrArrowTxt(bi.skdjD, gIdx)}`);
+          const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h, y80 = yK(80), y20 = yK(20);
+          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
+          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          [[bi.skdjK, '#facc15'], [bi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
+            for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+            ctx.stroke();
+          });
         } else if (slotType === 'TIANYAN') {
           const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
           const validDays = ratios.filter(v => v !== null).length;
@@ -2142,7 +2357,7 @@
             if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
           }
         } else if (slotType === 'RSI') {
-          drawSubHeader(top, 'RSI', `RSI6:${bi.rsi6[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi6, gIdx)}  RSI12:${bi.rsi12[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi12, gIdx)}  RSI24:${bi.rsi24[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi24, gIdx)}`);
+          drawSubHeader(top, 'RSI', `R${indParams.rsi1}:${bi.rsi6[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi6, gIdx)}  R${indParams.rsi2}:${bi.rsi12[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi12, gIdx)}  R${indParams.rsi3}:${bi.rsi24[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi24, gIdx)}`);
           const yR = v => top + (100 - v) / 100 * h;
           [[bi.rsi6, '#facc15'], [bi.rsi12, '#38bdf8'], [bi.rsi24, '#c084fc']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yR(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); });
         } else if (slotType === 'BIG' || slotType === 'SMALL') {
@@ -3542,7 +3757,50 @@
       });
 
       // 主圖與三個副圖各自獨立切換
-      document.getElementById('closeIndModalBtn').addEventListener('click', () => document.getElementById('indModal').classList.remove('open'));
+      const closeIndBtn = document.getElementById('closeIndModalBtn');
+      if (closeIndBtn) closeIndBtn.addEventListener('click', () => document.getElementById('indModal').classList.remove('open'));
+      document.addEventListener('click', e => {
+        const dd = document.getElementById('indDropdown');
+        if (dd && dd.classList.contains('open') && !e.target.closest('#indDropdown') && e.target.id !== 'klineCanvas') {
+          dd.classList.remove('open');
+        }
+      });
+      // 主副圖指標參數設定 Modal
+      const paramModal = document.getElementById('indParamModal');
+      const paramBtn = document.getElementById('indParamBtn');
+      const closeParamBtn = document.getElementById('closeIndParamBtn');
+      const paramMap = [
+        ['pBollN', 'bollN'], ['pBollK', 'bollK'],
+        ['pMa1', 'ma1'], ['pMa2', 'ma2'], ['pMa3', 'ma3'], ['pMa4', 'ma4'],
+        ['pSarStep', 'sarStep'], ['pSarMax', 'sarMax'],
+        ['pMacdFast', 'macdFast'], ['pMacdSlow', 'macdSlow'], ['pMacdSig', 'macdSig'],
+        ['pKdjN', 'kdjN'], ['pKdjM1', 'kdjM1'], ['pKdjM2', 'kdjM2'],
+        ['pSkdjN', 'skdjN'], ['pSkdjM', 'skdjM'],
+        ['pRsi1', 'rsi1'], ['pRsi2', 'rsi2'], ['pRsi3', 'rsi3'],
+        ['pVolMa1', 'volMa1'], ['pVolMa2', 'volMa2'],
+      ];
+      const fillParamInputs = () => paramMap.forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.value = indParams[k]; });
+      if (paramBtn && paramModal) paramBtn.addEventListener('click', () => { fillParamInputs(); paramModal.classList.add('open'); });
+      if (closeParamBtn && paramModal) closeParamBtn.addEventListener('click', () => paramModal.classList.remove('open'));
+      if (paramModal) paramModal.addEventListener('click', e => { if (e.target === paramModal) paramModal.classList.remove('open'); });
+      const resetPBtn = document.getElementById('resetIndParamBtn');
+      if (resetPBtn) resetPBtn.addEventListener('click', () => {
+        indParams = Object.assign({}, DEFAULT_IND_PARAMS);
+        saveIndParams(); fillParamInputs(); drawChart(); showToast('已恢復預設指標參數');
+      });
+      const savePBtn = document.getElementById('saveIndParamBtn');
+      if (savePBtn) savePBtn.addEventListener('click', () => {
+        paramMap.forEach(([id, k]) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const v = parseFloat(el.value);
+          if (isFinite(v) && v > 0) indParams[k] = v;
+        });
+        saveIndParams();
+        if (paramModal) paramModal.classList.remove('open');
+        drawChart();
+        showToast('指標參數已更新');
+      });
       ['bigThresh', 'smallThresh'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
       });
@@ -3726,7 +3984,7 @@
         const lx = clientX - rect.left, ly = clientY - rect.top;
         for (const hb of (window._indHitboxes || [])) {
           if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
-            openIndicatorModal(hb.target);
+            openIndicatorModal(hb.target, hb);
             return true;
           }
         }
