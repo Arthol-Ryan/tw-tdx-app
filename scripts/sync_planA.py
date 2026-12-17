@@ -15,6 +15,8 @@
 from __future__ import annotations
 
 import html
+import urllib.parse
+import xml.etree.ElementTree as ET
 import json
 import os
 import re
@@ -294,6 +296,70 @@ def fetch_bulk_institutional(session: requests.Session) -> dict[str, dict[str, i
     except Exception as exc:
         print(f"[警告] TPEx 三大法人抓取失敗：{exc}")
     return out
+
+
+def fetch_google_news_rss(session: requests.Session, code: str, name: str, limit: int = 6) -> list[dict[str, Any]]:
+    """抓取該檔股票最新 Google 繁體中文財經新聞 RSS。"""
+    out: list[dict[str, Any]] = []
+    try:
+        q = urllib.parse.quote(f"{code} {name}")
+        url = f"https://news.google.com/rss/search?q={q}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant"
+        r = session.get(url, timeout=12)
+        if r.status_code != 200:
+            return out
+        root = ET.fromstring(r.content)
+        for idx_n, item in enumerate(root.findall(".//item")[:limit]):
+            title = html.unescape((item.findtext("title") or "").strip())
+            link = (item.findtext("link") or "").strip()
+            pub = (item.findtext("pubDate") or "").strip()
+            src = (item.findtext("source") or "財經新聞").strip()
+            if not title:
+                continue
+            # 轉成 YYYY-MM-DD 格式方便排序
+            t_str = pub[:16]
+            try:
+                from email.utils import parsedate_to_datetime
+                t_str = parsedate_to_datetime(pub).astimezone(TW_TZ).strftime("%Y-%m-%d %H:%M")
+            except Exception:
+                pass
+            out.append({
+                "id": f"gn_{code}_{idx_n}",
+                "time": t_str,
+                "source": src,
+                "senti": "neu",
+                "sentiLabel": "新聞",
+                "title": title,
+                "summary": f"來源：{src}（點擊下方連結查看原文）",
+                "url": link,
+            })
+    except Exception:
+        pass
+    return out
+
+
+def fetch_company_business(session: requests.Session, name: str, yf_symbol: str) -> str:
+    """嘗試從中文維基百科或 Yahoo Finance 取得公司主營業務簡介。"""
+    try:
+        q = urllib.parse.quote(name)
+        r = session.get(
+            f"https://zh.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1&redirects=1&titles={q}",
+            timeout=10,
+        ).json()
+        pages = (r.get("query") or {}).get("pages") or {}
+        for pg in pages.values():
+            ext = str(pg.get("extract") or "").strip()
+            if len(ext) >= 25:
+                return ext[:260] + ("…" if len(ext) > 260 else "")
+    except Exception:
+        pass
+    try:
+        info = yf.Ticker(yf_symbol).info or {}
+        summary = str(info.get("longBusinessSummary") or "").strip()
+        if len(summary) >= 25:
+            return summary[:320] + ("…" if len(summary) > 320 else "")
+    except Exception:
+        pass
+    return ""
 
 
 def fetch_bulk_company_info(session: requests.Session) -> dict[str, dict[str, str]]:
@@ -778,6 +844,7 @@ def main() -> None:
     hist_inst_map = fetch_hist_institutional(session, sorted(sample_dates)[-20:])
     finmind_token = os.getenv("FINMIND_TOKEN", "").strip()
     finmind_budget = int(os.getenv("FINMIND_BUDGET", "180" if finmind_token else "80"))
+    profile_budget = int(os.getenv("PROFILE_BUDGET", "80"))
     val_map = fetch_bulk_valuation(session)
     info_map = fetch_bulk_company_info(session)
     rev_map = fetch_bulk_revenues(session)
@@ -912,6 +979,28 @@ def main() -> None:
                 key = f"{item.get('time','')}|{item.get('title','')}"
                 merged_news[key] = item
             payload["news"] = sorted(merged_news.values(), key=lambda x: str(x.get("time", "")), reverse=True)[:20]
+
+        # 補齊公司主營業務簡介與 Google 財經新聞（自選重點股優先，每輪最多補 profile_budget 檔）
+        need_biz = not payload.get("business")
+        need_gnews = len(payload.get("news") or []) < 3
+        if profile_budget > 0 and (code in intraday_codes or need_biz or need_gnews):
+            did_net = False
+            if need_biz:
+                biz = fetch_company_business(session, meta["name"], meta["yf_symbol"])
+                if biz:
+                    payload["business"] = biz
+                did_net = True
+            if need_gnews or code in intraday_codes:
+                gnews = fetch_google_news_rss(session, code, meta["name"], limit=6)
+                if gnews:
+                    merged_news = {}
+                    for item in (payload.get("news") or []) + gnews:
+                        key = f"{str(item.get('time',''))[:10]}|{item.get('title','')[:30]}"
+                        merged_news[key] = item
+                    payload["news"] = sorted(merged_news.values(), key=lambda x: str(x.get("time", "")), reverse=True)[:20]
+                did_net = True
+            if did_net:
+                profile_budget -= 1
 
         if code in intraday_codes:
             b5 = fetch_intraday_5m(meta["yf_symbol"])
