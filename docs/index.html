@@ -568,6 +568,16 @@
     <!-- 週期列 + 還原權息 + K線設定 -->
     <div class="period-bar">
       <button class="tf-btn" data-tf="fs">分時</button>
+      <div class="tf-dd-wrap">
+        <button class="tf-btn" id="fsDaysTrigger" type="button">多日 ▾</button>
+        <div class="tf-dd-menu" id="fsDaysMenu">
+          <button class="tf-dd-item active" data-fsdays="1" type="button">當日 (1日)</button>
+          <button class="tf-dd-item" data-fsdays="3" type="button">近 3 日</button>
+          <button class="tf-dd-item" data-fsdays="5" type="button">近 5 日</button>
+          <button class="tf-dd-item" data-fsdays="10" type="button">近 10 日</button>
+          <button class="tf-dd-item" data-fsdays="20" type="button">近 20 日</button>
+        </div>
+      </div>
       <button class="tf-btn active" data-tf="1d">日K</button>
       <button class="tf-btn" data-tf="1w">週K</button>
       <button class="tf-btn" data-tf="1M">月K</button>
@@ -1885,6 +1895,7 @@
     let formulaLib = loadFormulaLib();
     let currentCode = '5410';
     let currentTf = '1d';
+    let fsDays = 1;
     let isAdjusted = true;
 
     // 主圖與三個副圖各自獨立選擇狀態
@@ -2554,95 +2565,153 @@
     }
 
     // =====================================================
-    // 5A. 通達信風格分時圖（價格折線＋均價線＋成交量＋MACD）
+    // 5A. 通達信風格分時／多日分時圖（Fugle 1分K / 5分K / 均價線 / 成交量 / MACD）
     // =====================================================
-    function getIntradayData(stock, adjusted) {
-      const cacheKey = `fs_${adjusted ? 'adj' : 'raw'}`;
+    function getIntradayData(stock, adjusted, reqDays = fsDays) {
+      const days = Math.max(1, Math.min(20, Number(reqDays) || 1));
+      const cacheKey = `fs_${days}d_${adjusted ? 'adj' : 'raw'}`;
       if (stock.cache && stock.cache[cacheKey]) return stock.cache[cacheKey];
 
       const daily = getBarsForTimeframe(stock, '1d', adjusted);
       const lastDay = daily[daily.length - 1] || { date: '2026-12-17', open: stock.price || 100, high: stock.price || 100, low: stock.price || 100, close: stock.price || 100, volume: 1000 };
-      const prevDay = daily.length >= 2 ? daily[daily.length - 2] : null;
-      let prevClose = prevDay ? prevDay.close : lastDay.open;
+      let sourceLabel = '日K推估盤中';
       let dayDate = lastDay.date || '';
-      let isReal = false;
+      let prevClose = daily.length >= 2 ? daily[daily.length - 2].close : lastDay.open;
       let points = [];
+      let dayMeta = []; // [{ date, startIdx, endIdx }]
 
-      // 優先使用雲端真實 5 分線中「最新一個交易日」的盤中走勢
-      if (Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
-        const splitDt = s => { const ps = String(s || '').trim().split(/\s+/); return [ps[0] || '', ps[1] || '09:00']; };
-        const [last5mDate] = splitDt(stock.bars5m[stock.bars5m.length - 1].date);
-        const dayBars = stock.bars5m.filter(b => splitDt(b.date)[0] === last5mDate);
-        if (dayBars.length >= 6) {
-          isReal = true;
-          const dIdx = daily.findIndex(b => b.date === last5mDate || b.date.endsWith(last5mDate));
-          if (dIdx >= 0) dayDate = daily[dIdx].date;
-          else dayDate = last5mDate;
-          if (dIdx > 0) prevClose = daily[dIdx - 1].close;
-          let cumPV = 0, cumV = 0, cumP = 0;
-          points = dayBars.map((b, i) => {
-            const p = Number(b.close);
-            const v = Math.max(0, Number(b.volume || 0));
-            const tStr = splitDt(b.date)[1].slice(0, 5) || '09:00';
-            cumPV += p * v; cumV += v; cumP += p;
-            return { time: tStr, price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1)) };
+      const findPrevCloseForDate = dtStr => {
+        const dIdx = daily.findIndex(b => b.date === dtStr || b.date.endsWith(dtStr));
+        if (dIdx > 0) return daily[dIdx - 1].close;
+        return daily.length >= 2 ? daily[daily.length - 2].close : lastDay.open;
+      };
+
+      // 優先 1：Fugle 雲端真實 1 分 K（intraday1m，保留近 20 交易日）
+      if (stock.intraday1m && typeof stock.intraday1m === 'object') {
+        const availDates = Object.keys(stock.intraday1m).filter(k => Array.isArray(stock.intraday1m[k]) && stock.intraday1m[k].length >= 5).sort();
+        if (availDates.length) {
+          const picked = availDates.slice(-days);
+          sourceLabel = picked.length > 1 ? `Fugle真實分時(${picked.length}日)` : 'Fugle真實分時';
+          dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
+          prevClose = findPrevCloseForDate(picked[0]);
+          const stepStride = picked.length >= 10 ? 3 : (picked.length >= 5 ? 2 : 1);
+          picked.forEach(dt => {
+            const raw = stock.intraday1m[dt];
+            const sIdx = points.length;
+            let cumPV = 0, cumV = 0, cumP = 0, cnt = 0;
+            for (let i = 0; i < raw.length; i += stepStride) {
+              const row = raw[i];
+              const tStr = String(row[0] || '09:00').slice(0, 5);
+              const p = Number(row[1]);
+              const v = Math.max(0, Number(row[2] || 0));
+              cumPV += p * v; cumV += v; cumP += p; cnt++;
+              points.push({
+                date: dt, time: tStr, label: picked.length > 1 ? `${dt.slice(5)} ${tStr}` : tStr,
+                price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / cnt)
+              });
+            }
+            dayMeta.push({ date: dt, startIdx: sIdx, endIdx: points.length - 1 });
           });
         }
       }
 
-      // 若該股無真實分鐘線，依最新交易日真實 OHLCV 與昨收建立 09:00~13:30 走勢（每2分鐘1點，共136點）
+      // 優先 2：雲端真實 5 分 K（bars5m，涵蓋近 60 交易日）
+      if (!points.length && Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
+        const splitDt = s => { const ps = String(s || '').trim().split(/\s+/); return [ps[0] || '', ps[1] || '09:00']; };
+        const byDay = new Map();
+        stock.bars5m.forEach(b => {
+          const [dPart, tPart] = splitDt(b.date);
+          if (!dPart) return;
+          if (!byDay.has(dPart)) byDay.set(dPart, []);
+          byDay.get(dPart).push({ tStr: tPart.slice(0, 5) || '09:00', price: Number(b.close), vol: Math.max(0, Number(b.volume || 0)) });
+        });
+        const availDates = Array.from(byDay.keys()).filter(k => byDay.get(k).length >= 5);
+        if (availDates.length) {
+          const picked = availDates.slice(-days);
+          sourceLabel = picked.length > 1 ? `真實5分盤中(${picked.length}日)` : '真實5分盤中';
+          dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
+          prevClose = findPrevCloseForDate(picked[0]);
+          picked.forEach(dt => {
+            const arr = byDay.get(dt);
+            const sIdx = points.length;
+            let cumPV = 0, cumV = 0, cumP = 0;
+            arr.forEach((b, i) => {
+              cumPV += b.price * b.vol; cumV += b.vol; cumP += b.price;
+              points.push({
+                date: dt, time: b.tStr, label: picked.length > 1 ? `${dt.slice(5)} ${b.tStr}` : b.tStr,
+                price: b.price, vol: b.vol, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1))
+              });
+            });
+            dayMeta.push({ date: dt, startIdx: sIdx, endIdx: points.length - 1 });
+          });
+        }
+      }
+
+      // 備援 3：以真實日 K 開高低收量推估盤中走勢（支援 1~20 日）
       if (!points.length) {
-        const N = 136;
+        const pickedDays = daily.slice(-Math.min(days, daily.length));
+        const ptsPerDay = pickedDays.length === 1 ? 136 : (pickedDays.length <= 5 ? 45 : (pickedDays.length <= 10 ? 27 : 18));
+        const firstIdx = Math.max(0, daily.length - pickedDays.length);
+        prevClose = firstIdx > 0 ? daily[firstIdx - 1].close : pickedDays[0].open;
+        sourceLabel = pickedDays.length > 1 ? `日K推估盤中(${pickedDays.length}日)` : '日K推估盤中';
+        dayDate = pickedDays.length > 1 ? `${pickedDays[0].date} ~ ${pickedDays[pickedDays.length - 1].date}` : pickedDays[0].date;
+
         const seedBase = String(stock.code || '5410').split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
-        const rand = mulberry32(seedBase + (dayDate ? dayDate.replace(/-/g, '').slice(-4) * 1 : 17));
-        const hiIdx = Math.floor(N * (0.12 + rand() * 0.35));
-        const loIdx = Math.floor(N * (0.50 + rand() * 0.38));
-        const o = lastDay.open, h = lastDay.high, l = lastDay.low, c = lastDay.close;
-        const span = Math.max(0.01, h - l);
-        const rawP = new Array(N);
-        rawP[0] = o;
-        rawP[N - 1] = c;
-        // 分段線性骨架 + 細膩隨機波動，確保精準觸及當日最高/最低價並收在收盤價
-        const kps = [
-          { idx: 0, val: o },
-          { idx: Math.min(hiIdx, loIdx), val: hiIdx < loIdx ? h : l },
-          { idx: Math.max(hiIdx, loIdx), val: hiIdx < loIdx ? l : h },
-          { idx: N - 1, val: c }
-        ];
-        for (let seg = 0; seg < kps.length - 1; seg++) {
-          const a = kps[seg], b = kps[seg + 1];
-          const len = Math.max(1, b.idx - a.idx);
-          let walk = 0;
-          for (let k = 0; k <= len; k++) {
-            const t = k / len;
-            const base = a.val + (b.val - a.val) * t;
-            const env = Math.sin(Math.PI * t);
-            walk = walk * 0.72 + (rand() - 0.5) * span * 0.16;
-            const p = k === 0 ? a.val : (k === len ? b.val : Math.max(l, Math.min(h, base + walk * env)));
-            rawP[a.idx + k] = +p.toFixed(2);
+        pickedDays.forEach(dBar => {
+          const N = ptsPerDay;
+          const rand = mulberry32(seedBase + (dBar.date ? Number(dBar.date.replace(/-/g, '').slice(-5)) : 17));
+          const hiIdx = Math.max(1, Math.min(N - 2, Math.floor(N * (0.14 + rand() * 0.34))));
+          const loIdx = Math.max(1, Math.min(N - 2, Math.floor(N * (0.50 + rand() * 0.36))));
+          const o = dBar.open, h = dBar.high, l = dBar.low, c = dBar.close;
+          const span = Math.max(0.01, h - l);
+          const rawP = new Array(N);
+          rawP[0] = o; rawP[N - 1] = c;
+          const kps = [
+            { idx: 0, val: o },
+            { idx: Math.min(hiIdx, loIdx), val: hiIdx < loIdx ? h : l },
+            { idx: Math.max(hiIdx, loIdx), val: hiIdx < loIdx ? l : h },
+            { idx: N - 1, val: c }
+          ];
+          for (let seg = 0; seg < kps.length - 1; seg++) {
+            const a = kps[seg], b = kps[seg + 1];
+            const len = Math.max(1, b.idx - a.idx);
+            let walk = 0;
+            for (let k = 0; k <= len; k++) {
+              const t = k / len;
+              const base = a.val + (b.val - a.val) * t;
+              const env = Math.sin(Math.PI * t);
+              walk = walk * 0.72 + (rand() - 0.5) * span * 0.16;
+              const p = k === 0 ? a.val : (k === len ? b.val : Math.max(l, Math.min(h, base + walk * env)));
+              rawP[a.idx + k] = +p.toFixed(2);
+            }
           }
-        }
-        // U 型盤中成交量分佈（開盤與尾盤較大）
-        const rawV = [];
-        let sumV = 0;
-        for (let i = 0; i < N; i++) {
-          const u = i / (N - 1);
-          const uShape = 1.65 * Math.pow(u - 0.5, 2) + 0.32;
-          const jump = i > 0 ? Math.abs(rawP[i] - rawP[i - 1]) / span : 0.2;
-          const w = uShape * (0.55 + rand() * 0.9 + jump * 2.2);
-          rawV.push(w); sumV += w;
-        }
-        const totVol = Math.max(N, Number(lastDay.volume || 1000));
-        let cumPV = 0, cumV = 0, cumP = 0;
-        for (let i = 0; i < N; i++) {
-          const tMin = 540 + i * 2;
-          const hh = String(Math.floor(tMin / 60)).padStart(2, '0');
-          const mm = String(tMin % 60).padStart(2, '0');
-          const p = rawP[i];
-          const v = Math.max(1, Math.round((rawV[i] / sumV) * totVol));
-          cumPV += p * v; cumV += v; cumP += p;
-          points.push({ time: `${hh}:${mm}`, price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1)) });
-        }
+          const rawV = [];
+          let sumV = 0;
+          for (let i = 0; i < N; i++) {
+            const u = i / Math.max(1, N - 1);
+            const uShape = 1.65 * Math.pow(u - 0.5, 2) + 0.32;
+            const jump = i > 0 ? Math.abs(rawP[i] - rawP[i - 1]) / span : 0.2;
+            const w = uShape * (0.55 + rand() * 0.9 + jump * 2.2);
+            rawV.push(w); sumV += w;
+          }
+          const totVol = Math.max(N, Number(dBar.volume || 1000));
+          const sIdx = points.length;
+          let cumPV = 0, cumV = 0, cumP = 0;
+          for (let i = 0; i < N; i++) {
+            const tMin = Math.round(540 + (i / Math.max(1, N - 1)) * 270);
+            const hh = String(Math.floor(tMin / 60)).padStart(2, '0');
+            const mm = String(tMin % 60).padStart(2, '0');
+            const p = rawP[i];
+            const v = Math.max(1, Math.round((rawV[i] / sumV) * totVol));
+            cumPV += p * v; cumV += v; cumP += p;
+            const tStr = `${hh}:${mm}`;
+            points.push({
+              date: dBar.date, time: tStr, label: pickedDays.length > 1 ? `${dBar.date.slice(5)} ${tStr}` : tStr,
+              price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1))
+            });
+          }
+          dayMeta.push({ date: dBar.date, startIdx: sIdx, endIdx: points.length - 1 });
+        });
       }
 
       const prices = points.map(p => p.price);
@@ -2656,7 +2725,10 @@
       const dea = computeEMAArray(dif, P.macdSig || 9);
       const macd = dif.map((v, i) => (v - dea[i]) * 2);
 
-      const res = { dayDate, prevClose: prevClose || prices[0] || 1, isReal, points, volMa1, volMa2, dif, dea, macd };
+      const res = {
+        dayDate, prevClose: prevClose || prices[0] || 1, sourceLabel,
+        daysCount: dayMeta.length, dayMeta, points, volMa1, volMa2, dif, dea, macd
+      };
       if (stock.cache) stock.cache[cacheKey] = res;
       return res;
     }
@@ -2664,30 +2736,13 @@
     function drawIntradayChart(canvas, ctx, W, H) {
       window._indHitboxes = [];
       window._eventHitboxes = [];
-      // 個股事件點標記（除權息「息」／法說會「說」／財報「財」／重訊「訊」）
-      if (!s.isIndex && !s.isSector && currentTf === '1d') {
-        const evs = getStockEvents(s, allBars).filter(ev => ev.idx >= startIdx && ev.idx < endIdx);
-        evs.forEach(ev => {
-          const vi = ev.idx - startIdx;
-          const ex = xB(vi);
-          const ey = padT + mainH - 9;
-          ctx.save();
-          ctx.fillStyle = ev.color;
-          ctx.beginPath(); ctx.arc(ex, ey, 6.5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#000000';
-          ctx.font = 'bold 8.5px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(ev.tag, ex, ey + 3);
-          ctx.restore();
-          window._eventHitboxes.push({ x: ex - 10, y: ey - 10, w: 20, h: 20, event: ev });
-        });
-      }
       const s = stockDB[currentCode];
-      const fs = getIntradayData(s, isAdjusted);
+      const fs = getIntradayData(s, isAdjusted, fsDays);
       const pts = fs.points;
       if (!pts.length) return;
       const n = pts.length;
       const P = indParams;
+      const isMulti = fs.daysCount > 1;
 
       const padL = 4, padR = 4, padT = 22, padB = 16;
       const plotW = W - padL - padR;
@@ -2703,67 +2758,91 @@
       const idx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : n - 1;
       const curPt = pts[idx];
 
-      // 計算主圖對稱價位範圍（以昨收為中軸）
-      let maxDev = 0;
-      pts.forEach(pt => {
-        maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose));
-      });
-      maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
-      const yMax = fs.prevClose + maxDev;
-      const yMin = fs.prevClose - maxDev;
-      const maxPct = fs.prevClose ? (maxDev / fs.prevClose * 100) : 0;
-      const yP = v => padT + ((yMax - v) / (yMax - yMin)) * mainH;
+      // 主圖價位範圍：單日對稱昨收；多日涵蓋全部高低點並以首日昨收作基準線
+      let yMax, yMin;
+      if (!isMulti) {
+        let maxDev = 0;
+        pts.forEach(pt => { maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose)); });
+        maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
+        yMax = fs.prevClose + maxDev;
+        yMin = fs.prevClose - maxDev;
+      } else {
+        let hi = -Infinity, lo = Infinity;
+        pts.forEach(pt => { hi = Math.max(hi, pt.price, pt.avg); lo = Math.min(lo, pt.price, pt.avg); });
+        const sp = Math.max((hi - lo) * 0.08, fs.prevClose * 0.005, 0.05);
+        yMax = hi + sp; yMin = lo - sp;
+      }
+      const topPct = fs.prevClose ? ((yMax - fs.prevClose) / fs.prevClose * 100) : 0;
+      const botPct = fs.prevClose ? ((yMin - fs.prevClose) / fs.prevClose * 100) : 0;
+      const yP = v => padT + ((yMax - v) / (yMax - yMin || 1)) * mainH;
       const yMid = yP(fs.prevClose);
 
-      // 背景
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, W, H);
 
-      // 主圖格線（4 橫格 + 4 豎格）
+      // 主圖格線
       ctx.strokeStyle = 'rgba(139,148,158,0.14)';
       ctx.lineWidth = 1;
       for (let g = 0; g <= 4; g++) {
-        if (g === 2) continue;
+        if (!isMulti && g === 2) continue;
         const y = padT + (mainH / 4) * g;
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
       }
-      for (let g = 0; g <= 4; g++) {
-        const x = padL + (plotW / 4) * g;
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + mainH); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x, volTop); ctx.lineTo(x, volTop + volH); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x, macdTop); ctx.lineTo(x, macdTop + macdH); ctx.stroke();
+
+      if (!isMulti) {
+        for (let g = 0; g <= 4; g++) {
+          const x = padL + (plotW / 4) * g;
+          ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + mainH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, volTop); ctx.lineTo(x, volTop + volH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, macdTop); ctx.lineTo(x, macdTop + macdH); ctx.stroke();
+        }
+      } else {
+        // 多日分時：繪製每日換日虛線分隔
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+        ctx.setLineDash([2, 3]);
+        for (let d = 1; d < fs.dayMeta.length; d++) {
+          const dx = xOf(fs.dayMeta[d].startIdx);
+          ctx.beginPath(); ctx.moveTo(dx, padT); ctx.lineTo(dx, padT + mainH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(dx, volTop); ctx.lineTo(dx, volTop + volH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(dx, macdTop); ctx.lineTo(dx, macdTop + macdH); ctx.stroke();
+        }
+        ctx.restore();
       }
 
-      // 昨收中軸虛線
-      ctx.save();
-      ctx.strokeStyle = 'rgba(148,163,184,0.55)';
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.moveTo(padL, yMid); ctx.lineTo(W - padR, yMid); ctx.stroke();
-      ctx.restore();
+      // 基準價虛線
+      if (yMid >= padT && yMid <= padT + mainH) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148,163,184,0.55)';
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, yMid); ctx.lineTo(W - padR, yMid); ctx.stroke();
+        ctx.restore();
+      }
 
-      // 分時圖左上標籤
-      ctx.fillStyle = '#1b222c';
-      ctx.fillRect(padL, 3, 46, 15);
-      ctx.fillStyle = '#e6edf3';
+      // 左上標籤
+      const tagTxt = isMulti ? `${fs.daysCount}日分時` : '分時圖';
       ctx.font = 'bold 10px sans-serif';
-      ctx.fillText('分時圖', padL + 7, 14);
-      ctx.fillStyle = '#8b949e';
-      ctx.font = '9px monospace';
-      ctx.fillText(fs.isReal ? '真實盤中' : '日K推估盤中', padL + 52, 14);
+      const tagW = Math.max(46, ctx.measureText(tagTxt).width + 12);
+      ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, 3, tagW, 15);
+      ctx.fillStyle = '#e6edf3'; ctx.fillText(tagTxt, padL + 6, 14);
+      ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
+      ctx.fillText(fs.sourceLabel, padL + tagW + 6, 14);
 
-      // 均價線（黃橘色）
+      // 均價線（黃橘色，多日模式每日獨立重置避免跨日跳線）
       ctx.strokeStyle = '#f5a623';
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      pts.forEach((pt, i) => {
-        const x = xOf(i), y = yP(pt.avg);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      ctx.lineWidth = 1.2;
+      fs.dayMeta.forEach(dm => {
+        ctx.beginPath();
+        for (let i = dm.startIdx; i <= dm.endIdx; i++) {
+          const x = xOf(i), y = yP(pts[i].avg);
+          if (i === dm.startIdx) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
       });
-      ctx.stroke();
 
       // 分時價格折線（純白色）
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.45;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       pts.forEach((pt, i) => {
         const x = xOf(i), y = yP(pt.price);
@@ -2771,19 +2850,20 @@
       });
       ctx.stroke();
 
-      // 主圖四個角落與中軸刻度（左價格 / 右漲跌幅%）
+      // 主圖四個角落與基準刻度
       const pDec = fs.prevClose >= 1000 ? 1 : 2;
       ctx.font = '10px monospace';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#f23645'; ctx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
-      ctx.fillStyle = '#00d2d3'; ctx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
+      ctx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
+      if (yMid >= padT + 14 && yMid <= padT + mainH - 12) {
+        ctx.fillStyle = '#cbd5e1'; ctx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
+      }
+      ctx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#f23645'; ctx.fillText(`+${maxPct.toFixed(2)}%`, W - padR - 2, padT + 10);
-      ctx.fillStyle = '#00d2d3'; ctx.fillText(`-${maxPct.toFixed(2)}%`, W - padR - 2, padT + mainH - 3);
+      ctx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(`${topPct >= 0 ? '+' : ''}${topPct.toFixed(2)}%`, W - padR - 2, padT + 10);
+      ctx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(`${botPct >= 0 ? '+' : ''}${botPct.toFixed(2)}%`, W - padR - 2, padT + mainH - 3);
       ctx.textAlign = 'left';
 
-      // 工具函式：畫帶顏色漲跌箭頭的文字段
       const drawColoredSegs = (startX, y, segs) => {
         let tx = startX;
         ctx.font = '9.5px monospace';
@@ -2801,7 +2881,7 @@
         return ['', '#94a3b8'];
       };
 
-      // ================= VOL 成交量副圖 =================
+      // VOL 成交量副圖
       ctx.strokeStyle = 'rgba(139,148,158,0.28)';
       ctx.beginPath(); ctx.moveTo(padL, volTop - 15); ctx.lineTo(W - padR, volTop - 15); ctx.stroke();
       ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, volTop - 14, 34, 13);
@@ -2813,11 +2893,10 @@
         [`  MA${P.volMa1}:${vMa1v != null ? vMa1v.toFixed(0) : '-'}`, '#facc15'], arrowSeg(fs.volMa1, idx),
         [`  ${P.volMa2}:${vMa2v != null ? vMa2v.toFixed(0) : '-'}`, '#e879f9'], arrowSeg(fs.volMa2, idx)
       ]);
-
       const maxV = Math.max(1, ...vols);
       ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
       ctx.fillText(maxV.toFixed(0), padL + 2, volTop + 9);
-      const bw = Math.max(1.2, (plotW / n) * 0.68);
+      const bw = Math.max(1.0, (plotW / n) * 0.68);
       pts.forEach((pt, i) => {
         const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
         ctx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
@@ -2835,7 +2914,7 @@
         ctx.stroke();
       });
 
-      // ================= MACD 副圖 =================
+      // MACD 副圖
       ctx.strokeStyle = 'rgba(139,148,158,0.28)';
       ctx.beginPath(); ctx.moveTo(padL, macdTop - 15); ctx.lineTo(W - padR, macdTop - 15); ctx.stroke();
       ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, macdTop - 14, 38, 13);
@@ -2846,21 +2925,16 @@
         [` DEA:${fs.dea[idx].toFixed(2)}`, '#facc15'], arrowSeg(fs.dea, idx),
         [` MACD:${fs.macd[idx].toFixed(2)}`, '#e879f9'], arrowSeg(fs.macd, idx)
       ]);
-
       let mAbs = 0.01;
-      for (let i = 0; i < n; i++) {
-        mAbs = Math.max(mAbs, Math.abs(fs.dif[i]), Math.abs(fs.dea[i]), Math.abs(fs.macd[i]));
-      }
+      for (let i = 0; i < n; i++) mAbs = Math.max(mAbs, Math.abs(fs.dif[i]), Math.abs(fs.dea[i]), Math.abs(fs.macd[i]));
       mAbs *= 1.12;
       const yM = v => macdTop + ((mAbs - v) / (2 * mAbs)) * macdH;
       const yM0 = yM(0);
       ctx.strokeStyle = 'rgba(139,148,158,0.22)';
       ctx.beginPath(); ctx.moveTo(padL, yM0); ctx.lineTo(W - padR, yM0); ctx.stroke();
-
       ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
       ctx.fillText(mAbs.toFixed(2), padL + 2, macdTop + 9);
       ctx.fillText((-mAbs).toFixed(2), padL + 2, macdTop + macdH - 2);
-
       fs.macd.forEach((v, i) => {
         ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
         const yv = yM(v);
@@ -2868,18 +2942,27 @@
       });
       [[fs.dif, '#ffffff'], [fs.dea, '#facc15']].forEach(([arr, col]) => {
         ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
-        arr.forEach((v, i) => {
-          const x = xOf(i), y = yM(v);
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
+        arr.forEach((v, i) => { const x = xOf(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
         ctx.stroke();
       });
 
-      // 底部時間軸（左 09:00 / 中 11:15 / 右 13:30）
+      // 底部 X 軸時間／日期標籤
       ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
-      ctx.textAlign = 'left'; ctx.fillText(pts[0].time, padL + 2, H - 3);
-      ctx.textAlign = 'center'; ctx.fillText(pts[Math.floor(n / 2)].time, padL + plotW / 2, H - 3);
-      ctx.textAlign = 'right'; ctx.fillText(pts[n - 1].time, W - padR - 2, H - 3);
+      if (!isMulti) {
+        ctx.textAlign = 'left'; ctx.fillText(pts[0].time, padL + 2, H - 3);
+        ctx.textAlign = 'center'; ctx.fillText(pts[Math.floor(n / 2)].time, padL + plotW / 2, H - 3);
+        ctx.textAlign = 'right'; ctx.fillText(pts[n - 1].time, W - padR - 2, H - 3);
+      } else {
+        ctx.textAlign = 'center';
+        const maxTicks = Math.min(5, fs.dayMeta.length);
+        for (let k = 0; k < maxTicks; k++) {
+          const dmIdx = maxTicks === 1 ? 0 : Math.round(k * (fs.dayMeta.length - 1) / (maxTicks - 1));
+          const dm = fs.dayMeta[dmIdx];
+          const mx = (xOf(dm.startIdx) + xOf(dm.endIdx)) / 2;
+          const lbl = String(dm.date || '').slice(-5);
+          ctx.fillText(lbl, Math.min(W - padR - 16, Math.max(padL + 16, mx)), H - 3);
+        }
+      }
       ctx.textAlign = 'left';
 
       // 十字查價線
@@ -2895,17 +2978,16 @@
         ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 頂部 Legend 顯示查價／最新點資訊
       const diff = curPt.price - fs.prevClose;
       const pct = fs.prevClose ? (diff / fs.prevClose * 100) : 0;
       const col = diff >= 0 ? '#f23645' : '#00d2d3';
       document.getElementById('chartLegend').innerHTML =
-        `<span><b>${curPt.time}</b></span>` +
+        `<span><b>${curPt.label}</b></span>` +
         `<span style="color:${col}">價:${curPt.price.toFixed(pDec)} (${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>` +
         `<span style="color:#f5a623">均:${curPt.avg.toFixed(pDec)}</span>` +
         `<span style="color:#cbd5e1">量:${Math.round(curPt.vol)}</span>`;
       document.getElementById('footRange').textContent =
-        `${fs.dayDate} 分時走勢 · 昨收 ${fs.prevClose.toFixed(pDec)} · 點擊或左右拖曳可查價`;
+        `${fs.dayDate} · 基準 ${fs.prevClose.toFixed(pDec)} · 點擊或左右拖曳可查價`;
     }
 
     // =====================================================
@@ -4708,7 +4790,7 @@
     function handlePointer(clientX) {
       const canvas = document.getElementById('klineCanvas'), rect = canvas.getBoundingClientRect();
       if (currentTf === 'fs') {
-        const fs = getIntradayData(stockDB[currentCode], isAdjusted);
+        const fs = getIntradayData(stockDB[currentCode], isAdjusted, fsDays);
         const len = fs.points.length || 1;
         const plotW = Math.max(10, rect.width - 8);
         hoverIdx = Math.max(0, Math.min(len - 1, Math.round(((clientX - rect.left - 4) / plotW) * (len - 1))));
@@ -4771,16 +4853,51 @@
       // 週期（日/週/月 + 分鐘折疊選單）與還原權息
       const minTrigger = document.getElementById('minTfTrigger');
       const minMenu = document.getElementById('minTfMenu');
+      const fsDaysTrigger = document.getElementById('fsDaysTrigger');
+      const fsDaysMenu = document.getElementById('fsDaysMenu');
       document.querySelectorAll('.period-bar .tf-btn[data-tf]').forEach(b => {
         b.addEventListener('click', () => {
           currentTf = b.dataset.tf; viewEndOffset = 0; hoverIdx = -1;
+          if (currentTf === 'fs') fsDays = 1;
           document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
           document.querySelectorAll('#minTfMenu .tf-dd-item').forEach(x => x.classList.remove('active'));
+          document.querySelectorAll('#fsDaysMenu .tf-dd-item').forEach(x => x.classList.toggle('active', x.dataset.fsdays === '1'));
           if (minTrigger) minTrigger.textContent = '分鐘 ▾';
           if (minMenu) minMenu.classList.remove('open');
+          if (fsDaysTrigger) fsDaysTrigger.textContent = '多日 ▾';
+          if (fsDaysMenu) fsDaysMenu.classList.remove('open');
           b.classList.add('active'); drawChart();
         });
       });
+      if (fsDaysTrigger && fsDaysMenu) {
+        fsDaysTrigger.addEventListener('click', e => {
+          e.stopPropagation();
+          if (minMenu) minMenu.classList.remove('open');
+          fsDaysMenu.classList.toggle('open');
+        });
+        fsDaysMenu.querySelectorAll('.tf-dd-item').forEach(item => {
+          item.addEventListener('click', e => {
+            e.stopPropagation();
+            const d = Number(item.dataset.fsdays || 1);
+            currentTf = 'fs'; fsDays = d; viewEndOffset = 0; hoverIdx = -1;
+            document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
+            document.querySelectorAll('#minTfMenu .tf-dd-item').forEach(x => x.classList.remove('active'));
+            fsDaysMenu.querySelectorAll('.tf-dd-item').forEach(x => x.classList.toggle('active', x === item));
+            if (minTrigger) minTrigger.textContent = '分鐘 ▾';
+            if (d === 1) {
+              fsDaysTrigger.textContent = '多日 ▾';
+              const fsBtn = document.querySelector('.period-bar .tf-btn[data-tf="fs"]');
+              if (fsBtn) fsBtn.classList.add('active');
+            } else {
+              fsDaysTrigger.textContent = `${d}日 ▾`;
+              fsDaysTrigger.classList.add('active');
+            }
+            fsDaysMenu.classList.remove('open');
+            drawChart();
+          });
+        });
+        document.addEventListener('click', () => fsDaysMenu.classList.remove('open'));
+      }
       if (minTrigger && minMenu) {
         minTrigger.addEventListener('click', e => {
           e.stopPropagation();
@@ -5252,6 +5369,7 @@
                   const full = await rs.json();
                   if (full.dailyBars && full.dailyBars.length) stockDB[code].dailyBars = full.dailyBars;
                   if (full.bars5m && full.bars5m.length) stockDB[code].bars5m = full.bars5m;
+                  if (full.intraday1m && typeof full.intraday1m === 'object') stockDB[code].intraday1m = full.intraday1m;
                   if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
