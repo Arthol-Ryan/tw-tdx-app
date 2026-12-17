@@ -290,85 +290,116 @@
     .nav-btn .ico { font-size: 1.08rem; }
     .nav-btn.active { color: var(--up); font-weight: 700; }
 
-    /* Home 4-Block Overview */
+    /* Home Tongdaxin Market Overview */
     body.on-home .quote-grid { display: none; }
     body.on-home #headerTitle { display: none; }
     body.on-home .top-row { justify-content: flex-end; }
     body.hide-stock-header .top-bar,
     body.hide-stock-header .quote-grid { display: none; }
     body:not(.on-chart) .period-bar { display: none; }
-    body.on-home .top-bar .stk-head-title .nm { font-size: 1.02rem; }
-    #panelHome { gap: 8px; padding: 2px 0 6px; overflow-y: auto; }
-    .home-top-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px 6px; display: flex; flex-direction: column; flex: 0 0 245px; min-height: 220px;
+    #panelHome { gap: 10px; padding: 4px 2px 10px; overflow-y: auto; }
+
+    /* Top 2 Index Cards (加權指數 / 櫃買指數) */
+    .idx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .idx-card {
+      position: relative; overflow: hidden;
+      background: #0d1117; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 10px 6px; display: flex; flex-direction: column; align-items: center;
     }
-    .home-card-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 4px;
+    .idx-card.is-up { background: radial-gradient(120% 70% at 50% 0%, rgba(242, 54, 69, 0.22), #0b0e13 72%); border-color: rgba(242, 54, 69, 0.28); }
+    .idx-card.is-down { background: radial-gradient(120% 70% at 50% 0%, rgba(34, 197, 94, 0.20), #0b0e13 72%); border-color: rgba(34, 197, 94, 0.26); }
+    .idx-name { font-size: 0.84rem; font-weight: 700; color: #e6edf3; letter-spacing: 0.02em; }
+    .idx-val { font-size: 1.38rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .idx-chg { font-size: 0.75rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; display: flex; gap: 6px; }
+    .idx-spark { width: 100%; height: 46px; margin-top: 6px; display: block; }
+    .tdx-up { color: #f23645; }
+    .tdx-dn { color: #22c55e; }
+
+    /* Market Overview Card (通達信市場概況) */
+    .mkt-card {
+      background: #0d1117; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 10px 10px; display: flex; flex-direction: column; gap: 10px;
     }
-    .home-card-title { font-size: 0.92rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 6px; }
-    .home-card-title small { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
-    .taiex-quote { display: flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; }
-    .taiex-quote .pts { font-size: 1.15rem; font-weight: 800; }
-    .taiex-quote .chg { font-size: 0.76rem; font-weight: 700; }
-    .home-chart-wrap { flex: 1; min-height: 0; position: relative; background: #000; border-radius: 7px; overflow: hidden; border: 1px solid #1b222c; }
-    .home-chart-wrap canvas { width: 100%; height: 100%; display: block; }
-    .home-grid-3 {
-      display: grid; grid-template-columns: 1fr; gap: 8px;
+    .mkt-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap;
     }
-    @media (min-width: 640px) {
-      .home-grid-3 { grid-template-columns: 1fr 1fr; }
-      .home-top-card { flex: 0 0 280px; }
+    .mkt-title { font-size: 1.02rem; font-weight: 800; color: #fff; }
+    .mkt-turnover { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: baseline; }
+    .mkt-turnover .amt { color: #f59e0b; font-weight: 800; font-size: 0.82rem; }
+    .mkt-kpis { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px; }
+    .mkt-kpi {
+      background: #141922; border: 1px solid #222a36; border-radius: 8px;
+      padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 3px;
     }
+    .mkt-kpi.highlight { border-color: #8c5a2b; background: linear-gradient(180deg, rgba(140,90,43,0.14), #141922); }
+    .mkt-kpi .kl { font-size: 0.72rem; color: #b6c2cf; }
+    .mkt-kpi .kv { font-size: 0.96rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .mkt-kpi .kv.sent { color: #38bdf8; }
+
+    /* 11-Bucket Distribution Histogram */
+    .dist-wrap {
+      display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px;
+      align-items: end; height: 118px; padding-top: 18px;
+    }
+    .dist-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+    .dist-cnt { font-size: 0.66rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    .dist-bar-slot { width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+    .dist-bar { width: 66%; max-width: 18px; min-height: 4px; border-radius: 3px 3px 1px 1px; transition: height 0.25s ease; }
+    .dist-bar.u { background: #ef3b39; }
+    .dist-bar.f { background: #64748b; }
+    .dist-bar.d { background: #22c55e; }
+    .dist-lbl { font-size: 0.62rem; color: #9aa4b2; white-space: nowrap; line-height: 1.1; }
+    .dist-lbl.u { color: #ef3b39; font-weight: 600; }
+    .dist-lbl.d { color: #22c55e; font-weight: 600; }
+
+    /* Tug-of-war bar */
+    .tug-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+    .tug-num { font-size: 0.84rem; font-weight: 800; min-width: 34px; }
+    .tug-num.r { text-align: right; }
+    .tug-track {
+      flex: 1; height: 8px; border-radius: 999px; overflow: hidden;
+      display: flex; background: #1e293b; position: relative;
+    }
+    .tug-up { background: #ef3b39; height: 100%; transition: width 0.3s; }
+    .tug-gap { width: 5px; background: #0d1117; transform: skewX(-24deg); flex-shrink: 0; }
+    .tug-dn { background: #22c55e; height: 100%; flex: 1; }
+    .inst-sub {
+      display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      font-size: 0.7rem; color: var(--muted); border-top: 1px solid #1b222c; padding-top: 7px; font-variant-numeric: tabular-nums;
+    }
+
+    /* Watchlist Block (below Market Overview) */
     .home-block {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; min-height: 155px;
+      background: #0d1117; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 7px;
     }
     .home-block-head {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 0.84rem; font-weight: 700; color: #fff;
+      font-size: 0.88rem; font-weight: 800; color: #fff;
     }
-    .home-block-head .sub { font-size: 0.69rem; color: var(--muted); font-weight: 500; }
-    .wl-list { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+    .home-block-head .sub { font-size: 0.72rem; color: var(--muted); font-weight: 500; }
+    .wl-list { display: flex; flex-direction: column; gap: 6px; }
     .wl-item {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 10px; cursor: pointer;
+      padding: 9px 10px; cursor: pointer;
     }
     .wl-item:active { background: #1e293b; border-color: var(--accent); }
     .wl-left { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-    .wl-code { font-size: 0.86rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
-    .wl-name { font-size: 0.86rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wl-mkt { font-size: 0.66rem; color: var(--muted); flex-shrink: 0; }
+    .wl-code { font-size: 0.88rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .wl-name { font-size: 0.88rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wl-mkt { font-size: 0.68rem; color: var(--muted); flex-shrink: 0; }
     .wl-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-    .wl-price { font-size: 0.86rem; font-weight: 700; }
-    .wl-pct { font-size: 0.75rem; font-weight: 700; min-width: 52px; text-align: right; }
+    .wl-price { font-size: 0.88rem; font-weight: 700; }
+    .wl-pct { font-size: 0.76rem; font-weight: 700; min-width: 54px; text-align: right; }
     .wl-del {
       background: transparent; border: none; color: var(--muted); font-size: 1rem;
       line-height: 1; padding: 2px 4px; cursor: pointer;
     }
     .wl-del:hover { color: var(--up); }
-    .home-search-row { display: flex; gap: 6px; }
-    .home-search-input {
-      flex: 1; height: 40px; background: #000; border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 0 12px; font-size: 0.94rem; outline: none;
-    }
-    .home-search-input:focus { border-color: var(--accent); }
-    .home-search-results { display: flex; flex-direction: column; gap: 4px; max-height: 185px; overflow-y: auto; }
-    .hs-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 9px; background: #080b10; border: 1px solid #1c2430; border-radius: 7px; cursor: pointer; font-size: 0.84rem;
-    }
-    .hs-item:active { background: var(--surface2); border-color: var(--accent); }
-    .breadth-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .b-box { background: #080b10; border: 1px solid #1c2430; border-radius: 8px; padding: 8px 6px; text-align: center; }
-    .b-box .lbl { font-size: 0.7rem; color: var(--muted); margin-bottom: 2px; }
-    .b-box .val { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .breadth-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: #1e293b; }
-    .breadth-meta { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
     .home-mini-btn {
       background: var(--surface2); border: 1px solid var(--border); color: var(--accent);
-      border-radius: 5px; padding: 2px 7px; font-size: 0.69rem; font-weight: 600; cursor: pointer;
+      border-radius: 5px; padding: 3px 8px; font-size: 0.71rem; font-weight: 600; cursor: pointer;
     }
 
     /* Modal & Toast */
@@ -420,46 +451,72 @@
     </div>
 
     <main class="main-view">
-      <!-- 0. 首頁大四分塊：上方大盤K線主圖＋下方三塊（自選股／放大搜尋／盤勢摘要） -->
+      <!-- 0. 首頁：通達信風格（加權＆櫃買指數卡片＋市場概況漲跌分佈＋自選股） -->
       <section class="panel active" id="panelHome">
-        <div class="home-top-card">
-          <div class="home-card-head">
-            <div class="home-card-title">台灣加權指數 <small>^TWII · 日K</small></div>
-            <div class="taiex-quote" id="taiexQuote">
-              <span class="pts" style="color:var(--muted);">載入中…</span>
-            </div>
+        <!-- 上方：加權指數 & 櫃買指數 -->
+        <div class="idx-row">
+          <div class="idx-card" id="cardTaiex">
+            <div class="idx-name">加權指數</div>
+            <div class="idx-val" id="valTaiex">--</div>
+            <div class="idx-chg" id="chgTaiex">載入中…</div>
+            <canvas class="idx-spark" id="sparkTaiex"></canvas>
           </div>
-          <div class="home-chart-wrap">
-            <canvas id="taiexCanvas"></canvas>
+          <div class="idx-card" id="cardTpex">
+            <div class="idx-name">櫃買指數</div>
+            <div class="idx-val" id="valTpex">--</div>
+            <div class="idx-chg" id="chgTpex">載入中…</div>
+            <canvas class="idx-spark" id="sparkTpex"></canvas>
           </div>
         </div>
-        <div class="home-grid-3">
-          <div class="home-block">
-            <div class="home-block-head">
-              <span>⭐ 自選股 <span class="sub" id="wlCount">(3)</span></span>
-              <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
-            </div>
-            <div class="wl-list" id="homeWatchlist"></div>
-          </div>
-          <div class="home-block">
-            <div class="home-block-head">
-              <span>📊 盤勢摘要</span>
-              <span class="sub" id="breadthDate">-</span>
-            </div>
-            <div class="breadth-nums">
-              <div class="b-box"><div class="lbl">上漲</div><div class="val up" id="breadthUp">-</div></div>
-              <div class="b-box"><div class="lbl">下跌</div><div class="val down" id="breadthDown">-</div></div>
-              <div class="b-box"><div class="lbl">平盤</div><div class="val" id="breadthFlat">-</div></div>
-            </div>
-            <div class="breadth-bar">
-              <div id="breadthBarUp" style="background:var(--up);width:50%;"></div>
-              <div id="breadthBarDown" style="background:var(--down);width:50%;"></div>
-            </div>
-            <div class="breadth-meta">
-              <span id="breadthTotal">已連線 - 檔</span>
-              <span id="breadthRatio">漲跌比 -</span>
+
+        <!-- 中間：市場概況（總成交額、主力淨額、漲跌家數、市場情緒、11級漲跌幅分佈柱狀圖） -->
+        <div class="mkt-card">
+          <div class="mkt-head">
+            <div class="mkt-title">市場概況</div>
+            <div class="mkt-turnover">
+              <span>總成交額</span>
+              <span class="amt" id="mktTurnover">--</span>
+              <span>較昨日</span>
+              <span id="mktTurnoverDiff">--</span>
             </div>
           </div>
+          <div class="mkt-kpis">
+            <div class="mkt-kpi">
+              <div class="kl">主力淨額</div>
+              <div class="kv" id="mktInstNet">--</div>
+            </div>
+            <div class="mkt-kpi highlight">
+              <div class="kl">漲跌家數</div>
+              <div class="kv" id="mktAdvDec">--</div>
+            </div>
+            <div class="mkt-kpi">
+              <div class="kl">市場情緒</div>
+              <div class="kv sent" id="mktSentiment">--</div>
+            </div>
+          </div>
+          <div class="dist-wrap" id="mktDistWrap"></div>
+          <div class="tug-row">
+            <span class="tug-num tdx-up" id="tugUpCnt">0</span>
+            <div class="tug-track">
+              <div class="tug-up" id="tugBarUp" style="width:50%;"></div>
+              <div class="tug-gap"></div>
+              <div class="tug-dn" id="tugBarDn"></div>
+            </div>
+            <span class="tug-num r tdx-dn" id="tugDnCnt">0</span>
+          </div>
+          <div class="inst-sub" id="mktInstDetail">
+            <span>三大法人明細載入中…</span>
+            <span id="mktDateLbl">-</span>
+          </div>
+        </div>
+
+        <!-- 下方：自選股 -->
+        <div class="home-block">
+          <div class="home-block-head">
+            <span>⭐ 自選股 <span class="sub" id="wlCount">(3)</span></span>
+            <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
+          </div>
+          <div class="wl-list" id="homeWatchlist"></div>
         </div>
       </section>
 
@@ -2094,11 +2151,11 @@
     }
 
     // =====================================================
-    // 0. 首頁大四分塊（大盤 K 線主圖、自選股、放大搜尋、盤勢摘要）
+    // 0. 首頁：通達信風格（加權＆櫃買指數、市場概況、漲跌分佈、自選股）
     // =====================================================
     const WATCHLIST_KEY = 'tw_tdx_watchlist_v1';
     const DEFAULT_WATCHLIST = ['5410', '3006', '8112'];
-    let taiexData = null;
+    let marketData = null;
 
     function getWatchlist() {
       try {
@@ -2149,6 +2206,172 @@
       return { close: Number(s.price || 0), pct: 0, hasPct: false };
     }
 
+    function drawMiniSparkline(canvasId, bars, isUp) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.floor(rect.width), H = Math.floor(rect.height);
+      if (W < 30 || H < 16) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (!bars || bars.length < 2) return;
+      const slice = bars.slice(-45);
+      const closes = slice.map(b => Number(b.close));
+      let hi = Math.max(...closes), lo = Math.min(...closes);
+      if (hi <= lo) { hi += 1; lo -= 1; }
+      const padT = 4, padB = 4;
+      const yOf = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+      const step = W / (closes.length - 1);
+      const strokeCol = isUp ? '#f23645' : '#22c55e';
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, isUp ? 'rgba(242,54,69,0.28)' : 'rgba(34,197,94,0.28)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.beginPath();
+      closes.forEach((v, i) => {
+        const x = i * step, y = yOf(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      closes.forEach((v, i) => {
+        const x = i * step, y = yOf(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    function renderIndexCards() {
+      const renderOne = (cardId, valId, chgId, sparkId, obj) => {
+        const card = document.getElementById(cardId);
+        const valEl = document.getElementById(valId);
+        const chgEl = document.getElementById(chgId);
+        if (!card || !valEl || !chgEl) return;
+        if (!obj || !obj.close) {
+          valEl.textContent = '--';
+          chgEl.textContent = '載入中…';
+          return;
+        }
+        const isUp = Number(obj.diff) >= 0;
+        const cls = isUp ? 'tdx-up' : 'tdx-dn';
+        card.classList.toggle('is-up', isUp);
+        card.classList.toggle('is-down', !isUp);
+        valEl.className = 'idx-val ' + cls;
+        valEl.textContent = Number(obj.close).toFixed(2);
+        const sign = Number(obj.diff) > 0 ? '+' : '';
+        chgEl.className = 'idx-chg ' + cls;
+        chgEl.innerHTML = `<span>${sign}${Number(obj.diff).toFixed(2)}</span><span>${sign}${Number(obj.pct).toFixed(2)}%</span>`;
+        drawMiniSparkline(sparkId, obj.bars || [], isUp);
+      };
+      renderOne('cardTaiex', 'valTaiex', 'chgTaiex', 'sparkTaiex', marketData && marketData.taiex);
+      renderOne('cardTpex', 'valTpex', 'chgTpex', 'sparkTpex', marketData && marketData.tpex);
+    }
+
+    function renderMarketOverview() {
+      const stocks = Object.values(stockDB);
+      const buckets = [
+        { lbl: '漲停', type: 'u', cnt: 0 },
+        { lbl: '>7%',  type: 'u', cnt: 0 },
+        { lbl: '5-7',  type: 'u', cnt: 0 },
+        { lbl: '3-5',  type: 'u', cnt: 0 },
+        { lbl: '0-3',  type: 'u', cnt: 0 },
+        { lbl: '平',   type: 'f', cnt: 0 },
+        { lbl: '0-3',  type: 'd', cnt: 0 },
+        { lbl: '3-5',  type: 'd', cnt: 0 },
+        { lbl: '5-7',  type: 'd', cnt: 0 },
+        { lbl: '>7%',  type: 'd', cnt: 0 },
+        { lbl: '跌停', type: 'd', cnt: 0 },
+      ];
+      let up = 0, flat = 0, dn = 0, latestDate = '';
+      stocks.forEach(s => {
+        const qt = getStockLatestQuote(s);
+        if (qt.hasPct) {
+          const p = qt.pct;
+          if (p >= 9.5) { buckets[0].cnt++; up++; }
+          else if (p >= 7) { buckets[1].cnt++; up++; }
+          else if (p >= 5) { buckets[2].cnt++; up++; }
+          else if (p >= 3) { buckets[3].cnt++; up++; }
+          else if (p > 0.001) { buckets[4].cnt++; up++; }
+          else if (p >= -0.001) { buckets[5].cnt++; flat++; }
+          else if (p > -3) { buckets[6].cnt++; dn++; }
+          else if (p > -5) { buckets[7].cnt++; dn++; }
+          else if (p > -7) { buckets[8].cnt++; dn++; }
+          else if (p > -9.5) { buckets[9].cnt++; dn++; }
+          else { buckets[10].cnt++; dn++; }
+        }
+        const d = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : (s.last_date || '');
+        if (d && d > latestDate) latestDate = d;
+      });
+
+      const total = up + flat + dn;
+      const sentPct = total > 0 ? Math.round((up / total) * 100) : 0;
+
+      const elTo = document.getElementById('mktTurnover');
+      const elToDiff = document.getElementById('mktTurnoverDiff');
+      const elInst = document.getElementById('mktInstNet');
+      const elDetail = document.getElementById('mktInstDetail');
+      if (marketData) {
+        if (elTo) elTo.textContent = Math.round(marketData.total_turnover_yi || 0) + '億';
+        if (elToDiff) {
+          const td = Number(marketData.turnover_diff_yi || 0);
+          elToDiff.className = td >= 0 ? 'tdx-up' : 'tdx-dn';
+          elToDiff.textContent = (td >= 0 ? '+' : '') + td.toFixed(2) + '億';
+        }
+        if (elInst) {
+          const net = Number(marketData.inst_net_yi || 0);
+          elInst.className = 'kv ' + (net >= 0 ? 'tdx-up' : 'tdx-dn');
+          elInst.textContent = (net >= 0 ? '+' : '') + net.toFixed(2) + '億';
+        }
+        if (elDetail) {
+          const f = Number(marketData.foreign_net_yi || 0);
+          const t = Number(marketData.trust_net_yi || 0);
+          const d = Number(marketData.dealer_net_yi || 0);
+          const fmt = v => `<b class="${v >= 0 ? 'tdx-up' : 'tdx-dn'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}億</b>`;
+          elDetail.innerHTML = `<span>三大法人：外資 ${fmt(f)} · 投信 ${fmt(t)} · 自營 ${fmt(d)}</span><span>${marketData.date || latestDate || '-'}</span>`;
+        }
+      }
+
+      const elAdvDec = document.getElementById('mktAdvDec');
+      if (elAdvDec) {
+        elAdvDec.innerHTML = `<span class="tdx-up">${up}</span>:<span style="color:#9aa4b2;">${flat}</span>:<span class="tdx-dn">${dn}</span>`;
+      }
+      const elSent = document.getElementById('mktSentiment');
+      if (elSent) elSent.textContent = `漲${sentPct}%家`;
+
+      const wrap = document.getElementById('mktDistWrap');
+      if (wrap) {
+        const maxCnt = Math.max(1, ...buckets.map(b => b.cnt));
+        wrap.innerHTML = buckets.map(b => {
+          const hPct = b.cnt > 0 ? Math.max(7, Math.round((b.cnt / maxCnt) * 100)) : 4;
+          const cntCls = b.type === 'u' ? 'tdx-up' : (b.type === 'd' ? 'tdx-dn' : '');
+          const lblCls = (b.lbl === '漲停') ? 'u' : ((b.lbl === '跌停') ? 'd' : '');
+          return `<div class="dist-col">
+            <span class="dist-cnt ${cntCls}">${b.cnt}</span>
+            <div class="dist-bar-slot"><div class="dist-bar ${b.type}" style="height:${hPct}%;"></div></div>
+            <span class="dist-lbl ${lblCls}">${b.lbl}</span>
+          </div>`;
+        }).join('');
+      }
+
+      const elUpC = document.getElementById('tugUpCnt');
+      const elDnC = document.getElementById('tugDnCnt');
+      const elBarUp = document.getElementById('tugBarUp');
+      if (elUpC) elUpC.textContent = up;
+      if (elDnC) elDnC.textContent = dn;
+      if (elBarUp) {
+        const upW = (up + dn) > 0 ? (up / (up + dn) * 100) : 50;
+        elBarUp.style.width = upW.toFixed(1) + '%';
+      }
+    }
+
     function renderHomeWatchlist() {
       const el = document.getElementById('homeWatchlist');
       const cntEl = document.getElementById('wlCount');
@@ -2156,7 +2379,7 @@
       const list = getWatchlist();
       if (cntEl) cntEl.textContent = '(' + list.length + ')';
       if (!list.length) {
-        el.innerHTML = '<div style="font-size:0.78rem;color:var(--muted);padding:14px 4px;text-align:center;">尚無自選股，可由右側搜尋或點「+ 加入目前」新增</div>';
+        el.innerHTML = '<div style="font-size:0.78rem;color:var(--muted);padding:14px 4px;text-align:center;">尚無自選股，可由右上搜尋或點「+ 加入目前」新增</div>';
         return;
       }
       el.innerHTML = list.map(code => {
@@ -2164,7 +2387,7 @@
         const name = s ? (s.name || '') : (code === '5410' ? '國眾' : code === '3006' ? '晶豪科' : code === '8112' ? '至上' : '');
         const mk = s ? (s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'))) : '';
         const q = getStockLatestQuote(s);
-        const cls = q.hasPct ? (q.pct > 0 ? 'up' : (q.pct < 0 ? 'down' : '')) : '';
+        const cls = q.hasPct ? (q.pct > 0 ? 'tdx-up' : (q.pct < 0 ? 'tdx-dn' : '')) : '';
         const pTxt = q.close > 0 ? q.close.toFixed(2) : '-';
         const pctTxt = q.hasPct ? ((q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%') : '-';
         return `<div class="wl-item" data-code="${code}">
@@ -2193,182 +2416,10 @@
       });
     }
 
-    function renderHomeSearch() {
-      const inp = document.getElementById('homeSearchInput');
-      const mktSel = document.getElementById('homeMarketFilter');
-      const box = document.getElementById('homeSearchResults');
-      if (!box) return;
-      const q = (inp ? inp.value : '').trim().toUpperCase();
-      const mkt = mktSel ? mktSel.value : 'ALL';
-      let list = Object.values(stockDB);
-      if (mkt !== 'ALL') list = list.filter(s => (s.market || '市') === mkt);
-      if (q) {
-        list = list.filter(s =>
-          String(s.code || '').toUpperCase().includes(q) ||
-          String(s.name || '').toUpperCase().includes(q) ||
-          String(s.sector || '').toUpperCase().includes(q)
-        ).slice(0, 40);
-      } else {
-        const wl = new Set(getWatchlist());
-        const head = list.filter(s => wl.has(s.code));
-        const rest = list.filter(s => !wl.has(s.code)).slice(0, 12);
-        list = head.concat(rest);
-      }
-      if (!list.length) {
-        box.innerHTML = '<div style="font-size:0.78rem;color:var(--muted);padding:12px;text-align:center;">查無符合的個股</div>';
-        return;
-      }
-      box.innerHTML = list.map(s => {
-        const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-        const qt = getStockLatestQuote(s);
-        const cls = qt.hasPct ? (qt.pct > 0 ? 'up' : (qt.pct < 0 ? 'down' : '')) : '';
-        const pTxt = qt.close > 0 ? qt.close.toFixed(2) : '-';
-        const pctTxt = qt.hasPct ? ((qt.pct > 0 ? '+' : '') + qt.pct.toFixed(2) + '%') : '';
-        return `<div class="hs-item" data-code="${s.code}">
-          <div class="wl-left">
-            <span class="wl-code">${s.code}</span>
-            <span class="wl-name">${s.name || ''}</span>
-            <span class="wl-mkt">(${mk})</span>
-          </div>
-          <div class="wl-right">
-            <span class="wl-price ${cls}">${pTxt}</span>
-            ${pctTxt ? `<span class="wl-pct ${cls}">${pctTxt}</span>` : ''}
-          </div>
-        </div>`;
-      }).join('');
-      box.querySelectorAll('.hs-item').forEach(row => {
-        row.addEventListener('click', () => {
-          selectStock(row.dataset.code);
-          switchTab('panelChart');
-        });
-      });
-    }
-
-    function renderHomeBreadth() {
-      const stocks = Object.values(stockDB);
-      let up = 0, down = 0, flat = 0, latestDate = '';
-      stocks.forEach(s => {
-        const qt = getStockLatestQuote(s);
-        if (qt.hasPct) {
-          if (qt.pct > 0.001) up++;
-          else if (qt.pct < -0.001) down++;
-          else flat++;
-        }
-        const d = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : (s.last_date || '');
-        if (d && d > latestDate) latestDate = d;
-      });
-      const elUp = document.getElementById('breadthUp');
-      const elDown = document.getElementById('breadthDown');
-      const elFlat = document.getElementById('breadthFlat');
-      const elTotal = document.getElementById('breadthTotal');
-      const elDate = document.getElementById('breadthDate');
-      const elRatio = document.getElementById('breadthRatio');
-      const barUp = document.getElementById('breadthBarUp');
-      const barDown = document.getElementById('breadthBarDown');
-      if (elUp) elUp.textContent = up;
-      if (elDown) elDown.textContent = down;
-      if (elFlat) elFlat.textContent = flat;
-      if (elTotal) elTotal.textContent = '已連線 ' + stocks.length + ' 檔';
-      if (elDate) elDate.textContent = latestDate || '-';
-      const tot = up + down;
-      if (elRatio) elRatio.textContent = '漲跌比 ' + (down > 0 ? (up / down).toFixed(2) : (up > 0 ? '∞' : '-'));
-      if (barUp && barDown) {
-        const uPct = tot > 0 ? (up / tot * 100) : 50;
-        barUp.style.width = uPct.toFixed(1) + '%';
-        barDown.style.width = (100 - uPct).toFixed(1) + '%';
-      }
-    }
-
-    function drawTaiexChart() {
-      const canvas = document.getElementById('taiexCanvas');
-      const qEl = document.getElementById('taiexQuote');
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const W = Math.floor(rect.width), H = Math.floor(rect.height);
-      if (W < 40 || H < 40) return;
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, H);
-
-      if (!taiexData || !taiexData.bars || !taiexData.bars.length) {
-        ctx.fillStyle = '#8b949e';
-        ctx.font = '12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('加權指數 (^TWII) K 線資料載入中…', W / 2, H / 2);
-        return;
-      }
-      const all = taiexData.bars;
-      const count = Math.min(90, all.length);
-      const bars = all.slice(all.length - count);
-      const last = bars[bars.length - 1];
-      const prev = bars.length > 1 ? bars[bars.length - 2] : last;
-      const diff = last.close - prev.close;
-      const pct = prev.close ? (diff / prev.close) * 100 : 0;
-      const cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : '');
-      if (qEl) {
-        qEl.innerHTML = `<span class="pts ${cls}">${Number(last.close).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>` +
-          `<span class="chg ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>`;
-      }
-
-      const padL = 6, padR = 54, padT = 10, padB = 18;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      let hi = -Infinity, lo = Infinity;
-      bars.forEach(b => { if (b.high > hi) hi = b.high; if (b.low < lo) lo = b.low; });
-      if (hi <= lo) { hi += 10; lo -= 10; }
-      const margin = (hi - lo) * 0.06;
-      hi += margin; lo -= margin;
-      const yOf = v => padT + (hi - v) / (hi - lo) * plotH;
-
-      // Grid lines & right price axis
-      ctx.strokeStyle = '#1b222c'; ctx.lineWidth = 1;
-      ctx.fillStyle = '#8b949e'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
-      for (let i = 0; i <= 4; i++) {
-        const y = padT + (plotH / 4) * i;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-        const val = hi - (hi - lo) * (i / 4);
-        ctx.fillText(Math.round(val).toString(), W - padR + 4, y + 3);
-      }
-
-      // Candles (Taiwan red up / cyan down)
-      const step = plotW / bars.length;
-      const bw = Math.max(1.5, step * 0.62);
-      bars.forEach((b, i) => {
-        const cx = padL + step * (i + 0.5);
-        const isUp = b.close >= b.open;
-        const col = isUp ? '#f23645' : '#00d2d3';
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(cx, yOf(b.high)); ctx.lineTo(cx, yOf(b.low)); ctx.stroke();
-        const yO = yOf(b.open), yC = yOf(b.close);
-        const top = Math.min(yO, yC), h = Math.max(1.2, Math.abs(yC - yO));
-        ctx.fillRect(cx - bw / 2, top, bw, h);
-      });
-
-      // Date labels
-      ctx.fillStyle = '#8b949e'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
-      [0, Math.floor(bars.length / 2), bars.length - 1].forEach(idx => {
-        if (!bars[idx]) return;
-        const cx = padL + step * (idx + 0.5);
-        const dStr = String(bars[idx].date || '').slice(5);
-        ctx.fillText(dStr, Math.min(W - padR - 14, Math.max(padL + 16, cx)), H - 4);
-      });
-
-      // Last close dashed line
-      const yLast = yOf(last.close);
-      ctx.save();
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = diff >= 0 ? 'rgba(242,54,69,0.65)' : 'rgba(0,210,211,0.65)';
-      ctx.beginPath(); ctx.moveTo(padL, yLast); ctx.lineTo(W - padR, yLast); ctx.stroke();
-      ctx.restore();
-    }
-
     function renderHome() {
+      renderIndexCards();
+      renderMarketOverview();
       renderHomeWatchlist();
-      renderHomeSearch();
-      renderHomeBreadth();
-      drawTaiexChart();
     }
 
     function switchTab(tabId) {
@@ -2688,13 +2739,9 @@
         visibleCount = Math.max(20, Math.min(500, visibleCount + (e.deltaY > 0 ? step : -step)));
         clampOffset(); drawChart();
       }, { passive: false });
-      const hInp = document.getElementById('homeSearchInput');
-      const hMkt = document.getElementById('homeMarketFilter');
       const wlBtn = document.getElementById('wlAddCurrentBtn');
-      if (hInp) hInp.addEventListener('input', renderHomeSearch);
-      if (hMkt) hMkt.addEventListener('change', renderHomeSearch);
       if (wlBtn) wlBtn.addEventListener('click', () => addToWatchlist(currentCode));
-      window.addEventListener('resize', () => { drawChart(); drawTaiexChart(); if (infoTab === 'chips') renderInfoPage(); });
+      window.addEventListener('resize', () => { drawChart(); renderIndexCards(); if (infoTab === 'chips') renderInfoPage(); });
     }
 
     bindEvents();
@@ -2824,9 +2871,9 @@
             origSelect(code);
           };
           try {
-            const rt = await fetch('./data/taiex.json?t=' + Date.now());
-            if (rt.ok) {
-              taiexData = await rt.json();
+            const rm = await fetch('./data/market.json?t=' + Date.now());
+            if (rm.ok) {
+              marketData = await rm.json();
             }
           } catch (e) {}
           if (typeof renderHome === 'function') renderHome();
