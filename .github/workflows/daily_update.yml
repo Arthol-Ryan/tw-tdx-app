@@ -27,6 +27,11 @@ jobs:
         env:
           BATCH_LIMIT: ${{ github.event.inputs.batch_limit || '300' }}
         run: python scripts/sync_planA.py
+
+      - name: Sync Fugle intraday active buy/sell l2Ratio (Tianyan indicator)
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python scripts/sync_fugle_l2.py
       - name: 自動更新 GitHub Pages 資料庫
         run: |
           git config user.name "github-actions[bot]"
