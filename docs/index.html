@@ -1901,6 +1901,7 @@
     // 主圖與三個副圖各自獨立選擇狀態
     let mainIndId = 'builtin_vegas';
     let subSlots = ['VOL', 'MACD', 'KDJ'];
+    let fsSubSlots = ['VOL', 'MACD'];
     let visibleCount = 95;
     let viewEndOffset = 0;
     let hoverIdx = -1;
@@ -1959,6 +1960,7 @@
       const box = document.getElementById('klineCanvasBox');
       if (!dd || !box) return;
       const isMain = target === 'main';
+      const isFsSub = target.startsWith('fs');
       const items = isMain
         ? [
             { id: 'builtin_vegas', name: '維加斯 8EMA' },
@@ -1967,24 +1969,34 @@
             { id: 'builtin_sar', name: 'SAR 拋物線' },
             ...formulaLib.main.map(f => ({ id: f.id, name: '★ ' + f.name }))
           ]
-        : [
-            { id: 'VOL', name: 'VOL 成交量' },
-            { id: 'MACD', name: 'MACD' },
-            { id: 'KDJ', name: 'KDJ' },
-            { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
-            { id: 'RSI', name: 'RSI' },
-            { id: 'BIG', name: '大戶持股%' },
-            { id: 'SMALL', name: '散戶持股%' },
-            { id: 'INST', name: '三大法人' },
-            { id: 'TIANYAN', name: '天眼指標 (內外盤)' },
-            ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
-          ];
-      const curVal = isMain ? mainIndId : subSlots[Number(target.replace('sub', ''))];
+        : (isFsSub
+          ? [
+              { id: 'VOL', name: 'VOL 成交量' },
+              { id: 'MACD', name: 'MACD' },
+              { id: 'KDJ', name: 'KDJ' },
+              { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+              { id: 'RSI', name: 'RSI' },
+              ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
+            ]
+          : [
+              { id: 'VOL', name: 'VOL 成交量' },
+              { id: 'MACD', name: 'MACD' },
+              { id: 'KDJ', name: 'KDJ' },
+              { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+              { id: 'RSI', name: 'RSI' },
+              { id: 'BIG', name: '大戶持股%' },
+              { id: 'SMALL', name: '散戶持股%' },
+              { id: 'INST', name: '三大法人' },
+              { id: 'TIANYAN', name: '天眼指標 (內外盤)' },
+              ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
+            ]);
+      const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
       dd.innerHTML = items.map(it => `<button class="ind-dd-item ${it.id === curVal ? 'active' : ''}" data-ind="${it.id}" type="button"><span>${it.name}</span>${it.id === curVal ? '<span>✓</span>' : ''}</button>`).join('');
       dd.querySelectorAll('button').forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
           if (isMain) mainIndId = btn.dataset.ind;
+          else if (isFsSub) fsSubSlots[Number(target.replace('fs', ''))] = btn.dataset.ind;
           else subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
           dd.classList.remove('open');
           renderEmaStrip();
@@ -2881,70 +2893,196 @@
         return ['', '#94a3b8'];
       };
 
-      // VOL 成交量副圖
-      ctx.strokeStyle = 'rgba(139,148,158,0.28)';
-      ctx.beginPath(); ctx.moveTo(padL, volTop - 15); ctx.lineTo(W - padR, volTop - 15); ctx.stroke();
-      ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, volTop - 14, 34, 13);
-      ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 9.5px sans-serif'; ctx.fillText('VOL', padL + 6, volTop - 4);
-      const vols = pts.map(p => p.vol);
-      const vMa1v = fs.volMa1[idx], vMa2v = fs.volMa2[idx];
-      drawColoredSegs(padL + 39, volTop - 4, [
-        [`VOLUME:${Math.round(curPt.vol)}`, '#ffffff'], arrowSeg(vols, idx),
-        [`  MA${P.volMa1}:${vMa1v != null ? vMa1v.toFixed(0) : '-'}`, '#facc15'], arrowSeg(fs.volMa1, idx),
-        [`  ${P.volMa2}:${vMa2v != null ? vMa2v.toFixed(0) : '-'}`, '#e879f9'], arrowSeg(fs.volMa2, idx)
-      ]);
-      const maxV = Math.max(1, ...vols);
-      ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
-      ctx.fillText(maxV.toFixed(0), padL + 2, volTop + 9);
-      const bw = Math.max(1.0, (plotW / n) * 0.68);
-      pts.forEach((pt, i) => {
+      // 建構分時虛擬 OHLCV 陣列供 KDJ / SKDJ / RSI / 自訂通達信公式共用
+      const fsBars = pts.map((pt, i) => {
         const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
-        ctx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
-        const bh = (pt.vol / maxV) * (volH - 3);
-        ctx.fillRect(xOf(i) - bw / 2, volTop + volH - bh, bw, Math.max(1, bh));
+        return {
+          date: pt.label, open: prevP,
+          high: Math.max(prevP, pt.price), low: Math.min(prevP, pt.price),
+          close: pt.price, volume: pt.vol,
+          foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0, tdcc: null
+        };
       });
-      [[fs.volMa1, '#facc15'], [fs.volMa2, '#e879f9']].forEach(([arr, col]) => {
-        ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
-        let st = false;
-        for (let i = 0; i < n; i++) {
-          const v = arr[i]; if (v == null) continue;
-          const x = xOf(i), y = volTop + volH - (v / maxV) * (volH - 3);
-          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      });
+      const fsBi = computeBuiltins(fsBars);
+      const { bigMin, smallMax } = getThresholds();
+      const bw = Math.max(1.0, (plotW / n) * 0.68);
+      const vols = pts.map(p => p.vol);
 
-      // MACD 副圖
-      ctx.strokeStyle = 'rgba(139,148,158,0.28)';
-      ctx.beginPath(); ctx.moveTo(padL, macdTop - 15); ctx.lineTo(W - padR, macdTop - 15); ctx.stroke();
-      ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, macdTop - 14, 38, 13);
-      ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 9.5px sans-serif'; ctx.fillText('MACD', padL + 4, macdTop - 4);
-      drawColoredSegs(padL + 43, macdTop - 4, [
-        [`(${P.macdFast},${P.macdSlow},${P.macdSig}) `, '#94a3b8'],
-        [`DIF:${fs.dif[idx].toFixed(2)}`, '#ffffff'], arrowSeg(fs.dif, idx),
-        [` DEA:${fs.dea[idx].toFixed(2)}`, '#facc15'], arrowSeg(fs.dea, idx),
-        [` MACD:${fs.macd[idx].toFixed(2)}`, '#e879f9'], arrowSeg(fs.macd, idx)
-      ]);
-      let mAbs = 0.01;
-      for (let i = 0; i < n; i++) mAbs = Math.max(mAbs, Math.abs(fs.dif[i]), Math.abs(fs.dea[i]), Math.abs(fs.macd[i]));
-      mAbs *= 1.12;
-      const yM = v => macdTop + ((mAbs - v) / (2 * mAbs)) * macdH;
-      const yM0 = yM(0);
-      ctx.strokeStyle = 'rgba(139,148,158,0.22)';
-      ctx.beginPath(); ctx.moveTo(padL, yM0); ctx.lineTo(W - padR, yM0); ctx.stroke();
-      ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
-      ctx.fillText(mAbs.toFixed(2), padL + 2, macdTop + 9);
-      ctx.fillText((-mAbs).toFixed(2), padL + 2, macdTop + macdH - 2);
-      fs.macd.forEach((v, i) => {
-        ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
-        const yv = yM(v);
-        ctx.fillRect(xOf(i) - bw / 2, Math.min(yM0, yv), bw, Math.max(1, Math.abs(yv - yM0)));
-      });
-      [[fs.dif, '#ffffff'], [fs.dea, '#facc15']].forEach(([arr, col]) => {
-        ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
-        arr.forEach((v, i) => { const x = xOf(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-        ctx.stroke();
-      });
+      const drawFsSubBadge = (top, label, slotIdx) => {
+        const txt = label.slice(0, 5) + '▾';
+        ctx.strokeStyle = 'rgba(139,148,158,0.28)';
+        ctx.beginPath(); ctx.moveTo(padL, top - 15); ctx.lineTo(W - padR, top - 15); ctx.stroke();
+        ctx.font = 'bold 9.5px sans-serif';
+        const bwTag = Math.max(42, ctx.measureText(txt).width + 10);
+        ctx.fillStyle = '#1c5f8c'; ctx.fillRect(padL, top - 14, bwTag, 13);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(txt, padL + 4, top - 4);
+        window._indHitboxes.push({ x: padL, y: top - 16, w: bwTag + 6, h: 18, target: 'fs' + slotIdx });
+        return padL + bwTag + 5;
+      };
+
+      const renderFsSubSlot = (slotType, top, h, slotIdx) => {
+        if (slotType === 'VOL') {
+          const sx = drawFsSubBadge(top, 'VOL', slotIdx);
+          const vMa1v = fs.volMa1[idx], vMa2v = fs.volMa2[idx];
+          drawColoredSegs(sx, top - 4, [
+            [`VOLUME:${Math.round(curPt.vol)}`, '#ffffff'], arrowSeg(vols, idx),
+            [`  MA${P.volMa1}:${vMa1v != null ? vMa1v.toFixed(0) : '-'}`, '#facc15'], arrowSeg(fs.volMa1, idx),
+            [`  ${P.volMa2}:${vMa2v != null ? vMa2v.toFixed(0) : '-'}`, '#e879f9'], arrowSeg(fs.volMa2, idx)
+          ]);
+          const maxV = Math.max(1, ...vols);
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+          ctx.fillText(maxV.toFixed(0), padL + 2, top + 9);
+          pts.forEach((pt, i) => {
+            const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
+            ctx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
+            const bh = (pt.vol / maxV) * (h - 3);
+            ctx.fillRect(xOf(i) - bw / 2, top + h - bh, bw, Math.max(1, bh));
+          });
+          [[fs.volMa1, '#facc15'], [fs.volMa2, '#e879f9']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+            let st = false;
+            for (let i = 0; i < n; i++) {
+              const v = arr[i]; if (v == null) continue;
+              const x = xOf(i), y = top + h - (v / maxV) * (h - 3);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          });
+        } else if (slotType === 'MACD') {
+          const sx = drawFsSubBadge(top, 'MACD', slotIdx);
+          drawColoredSegs(sx, top - 4, [
+            [`(${P.macdFast},${P.macdSlow},${P.macdSig}) `, '#94a3b8'],
+            [`DIF:${fs.dif[idx].toFixed(2)}`, '#ffffff'], arrowSeg(fs.dif, idx),
+            [` DEA:${fs.dea[idx].toFixed(2)}`, '#facc15'], arrowSeg(fs.dea, idx),
+            [` MACD:${fs.macd[idx].toFixed(2)}`, '#e879f9'], arrowSeg(fs.macd, idx)
+          ]);
+          let mAbs = 0.01;
+          for (let i = 0; i < n; i++) mAbs = Math.max(mAbs, Math.abs(fs.dif[i]), Math.abs(fs.dea[i]), Math.abs(fs.macd[i]));
+          mAbs *= 1.12;
+          const yM = v => top + ((mAbs - v) / (2 * mAbs)) * h;
+          const yM0 = yM(0);
+          ctx.strokeStyle = 'rgba(139,148,158,0.22)';
+          ctx.beginPath(); ctx.moveTo(padL, yM0); ctx.lineTo(W - padR, yM0); ctx.stroke();
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+          ctx.fillText(mAbs.toFixed(2), padL + 2, top + 9);
+          ctx.fillText((-mAbs).toFixed(2), padL + 2, top + h - 2);
+          fs.macd.forEach((v, i) => {
+            ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
+            const yv = yM(v);
+            ctx.fillRect(xOf(i) - bw / 2, Math.min(yM0, yv), bw, Math.max(1, Math.abs(yv - yM0)));
+          });
+          [[fs.dif, '#ffffff'], [fs.dea, '#facc15']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+        } else if (slotType === 'KDJ') {
+          const sx = drawFsSubBadge(top, 'KDJ', slotIdx);
+          drawColoredSegs(sx, top - 4, [
+            [`(${P.kdjN},${P.kdjM1},${P.kdjM2}) `, '#94a3b8'],
+            [`K:${fsBi.K[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.K, idx),
+            [` D:${fsBi.D[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.D, idx),
+            [` J:${fsBi.J[idx].toFixed(1)}`, '#c084fc'], arrowSeg(fsBi.J, idx)
+          ]);
+          const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h;
+          const y80 = yK(80), y20 = yK(20);
+          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.save(); ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.restore();
+          [[fsBi.K, '#facc15'], [fsBi.D, '#38bdf8'], [fsBi.J, '#c084fc']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+        } else if (slotType === 'SKDJ') {
+          const sx = drawFsSubBadge(top, 'SKDJ', slotIdx);
+          drawColoredSegs(sx, top - 4, [
+            [`(${P.skdjN},${P.skdjM}) `, '#94a3b8'],
+            [`K:${fsBi.skdjK[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.skdjK, idx),
+            [` D:${fsBi.skdjD[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.skdjD, idx)
+          ]);
+          const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
+          const y80 = yK(80), y20 = yK(20);
+          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.save(); ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.restore();
+          [[fsBi.skdjK, '#facc15'], [fsBi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.15; ctx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+        } else if (slotType === 'RSI') {
+          const sx = drawFsSubBadge(top, 'RSI', slotIdx);
+          drawColoredSegs(sx, top - 4, [
+            [`R${P.rsi1}:${fsBi.rsi6[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.rsi6, idx),
+            [` R${P.rsi2}:${fsBi.rsi12[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.rsi12, idx),
+            [` R${P.rsi3}:${fsBi.rsi24[idx].toFixed(1)}`, '#c084fc'], arrowSeg(fsBi.rsi24, idx)
+          ]);
+          const yR = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
+          [[fsBi.rsi6, '#facc15'], [fsBi.rsi12, '#38bdf8'], [fsBi.rsi24, '#c084fc']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yR(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+        } else {
+          // 自訂通達信副圖公式直接支援分時圖
+          const f = formulaLib.sub.find(x => x.id === slotType);
+          if (!f) { renderFsSubSlot('VOL', top, h, slotIdx); return; }
+          const sx = drawFsSubBadge(top, f.name, slotIdx);
+          const res = runFormulaOnBars(s, fsBars, f.code, bigMin, smallMax);
+          if (!res.ok) { drawColoredSegs(sx, top - 4, [[res.error, '#fca5a5']]); return; }
+          const keys = Object.keys(res.lines);
+          const lStyles = res.lineStyles || {};
+          const segs = [];
+          keys.forEach((k, ki) => {
+            const st = lStyles[k] || {};
+            if (st.hideLabel) return;
+            const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+            const v = res.lines[k][idx];
+            segs.push([`${k}:${(v != null && isFinite(v)) ? Number(v).toFixed(2) : '-'} `, col], arrowSeg(res.lines[k], idx), [' ', '#94a3b8']);
+          });
+          drawColoredSegs(sx, top - 4, segs);
+          let mn = Infinity, mx = -Infinity;
+          keys.forEach(k => res.lines[k].forEach(v => { if (v != null && isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }));
+          if (!isFinite(mn)) { mn = 0; mx = 1; }
+          const sp = (mx - mn) * 0.12 || 1; mn -= sp; mx += sp;
+          const yS = v => top + (mx - v) / (mx - mn) * h;
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+          ctx.fillText(mx.toFixed(2), padL + 2, top + 9);
+          ctx.fillText(mn.toFixed(2), padL + 2, top + h - 2);
+          keys.forEach((k, ki) => {
+            const st = lStyles[k] || {};
+            const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+            const arr = res.lines[k];
+            if (st.colorStick || st.stick || st.volStick) {
+              const y0 = yS(0);
+              arr.forEach((v, i) => {
+                if (v == null || !isFinite(v)) return;
+                const yv = yS(v);
+                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
+                ctx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
+              });
+            } else {
+              ctx.save();
+              ctx.strokeStyle = col; ctx.lineWidth = st.lw || 1.2;
+              if (st.dot) ctx.setLineDash([4, 4]);
+              ctx.beginPath(); let started = false;
+              arr.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } const x = xOf(i), y = yS(v); if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); });
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+        }
+      };
+
+      renderFsSubSlot(fsSubSlots[0], volTop, volH, 0);
+      renderFsSubSlot(fsSubSlots[1], macdTop, macdH, 1);
 
       // 底部 X 軸時間／日期標籤
       ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
@@ -2987,7 +3125,7 @@
         `<span style="color:#f5a623">均:${curPt.avg.toFixed(pDec)}</span>` +
         `<span style="color:#cbd5e1">量:${Math.round(curPt.vol)}</span>`;
       document.getElementById('footRange').textContent =
-        `${fs.dayDate} · 基準 ${fs.prevClose.toFixed(pDec)} · 點擊或左右拖曳可查價`;
+        `${fs.dayDate} · 基準 ${fs.prevClose.toFixed(pDec)} · 點副圖左上角可切換指標`;
     }
 
     // =====================================================
