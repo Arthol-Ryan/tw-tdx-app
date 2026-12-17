@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -292,6 +293,69 @@ def fetch_bulk_institutional(session: requests.Session) -> dict[str, dict[str, i
         print(f"[TPEx] 三大法人：{tpex_cnt} 檔")
     except Exception as exc:
         print(f"[警告] TPEx 三大法人抓取失敗：{exc}")
+    return out
+
+
+def fetch_bulk_company_info(session: requests.Session) -> dict[str, dict[str, str]]:
+    """一次抓取全市場上市＋上櫃公司基本資料（全名、實收資本額、董總、成立／上市櫃日、官網）。"""
+    out: dict[str, dict[str, str]] = {}
+    def fmt_date(d: str) -> str:
+        s = re.sub(r"\D", "", str(d or ""))
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 else ""
+    def fmt_cap(val: Any) -> str:
+        num = to_float(val)
+        return f"{num / 1e8:.2f} 億" if num > 0 else "-"
+
+    try:
+        rows = session.get("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", timeout=35).json()
+        if isinstance(rows, list):
+            for r in rows:
+                code = str(r.get("公司代號", "")).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                nm = html.unescape(str(r.get("公司名稱", "")).strip())
+                ch = html.unescape(str(r.get("董事長", "")).strip())
+                gm = html.unescape(str(r.get("總經理", "")).strip())
+                inc = fmt_date(r.get("成立日期", ""))
+                lst = fmt_date(r.get("上市日期", ""))
+                web = str(r.get("網址", "")).strip()
+                parts = [p for p in [
+                    nm,
+                    f"董事長：{ch}" if ch else "",
+                    f"總經理：{gm}" if gm else "",
+                    f"成立：{inc}" if inc else "",
+                    f"上市：{lst}" if lst else "",
+                    f"官網：{web}" if web and web not in ("-", "無") else "",
+                ] if p]
+                out[code] = {"capital": fmt_cap(r.get("實收資本額")), "intro": "｜".join(parts)}
+    except Exception as exc:
+        print(f"[警告] TWSE 公司基本資料抓取失敗：{exc}")
+
+    try:
+        rows = session.get("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O", timeout=35).json()
+        if isinstance(rows, list):
+            for r in rows:
+                code = str(r.get("SecuritiesCompanyCode", "")).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                nm = html.unescape(str(r.get("CompanyName", "")).strip())
+                ch = html.unescape(str(r.get("Chairman", "")).strip())
+                gm = html.unescape(str(r.get("GeneralManager", "")).strip())
+                inc = fmt_date(r.get("DateOfIncorporation", ""))
+                lst = fmt_date(r.get("DateOfListing", ""))
+                web = str(r.get("WebAddress", "")).strip()
+                parts = [p for p in [
+                    nm,
+                    f"董事長：{ch}" if ch else "",
+                    f"總經理：{gm}" if gm else "",
+                    f"成立：{inc}" if inc else "",
+                    f"上櫃：{lst}" if lst else "",
+                    f"官網：{web}" if web and web not in ("-", "無") else "",
+                ] if p]
+                out[code] = {"capital": fmt_cap(r.get("Paidin.Capital.NTDollars")), "intro": "｜".join(parts)}
+    except Exception as exc:
+        print(f"[警告] TPEx 公司基本資料抓取失敗：{exc}")
+    print(f"[基本資料] 已載入 {len(out)} 檔公司股本與簡介。")
     return out
 
 
@@ -715,6 +779,7 @@ def main() -> None:
     finmind_token = os.getenv("FINMIND_TOKEN", "").strip()
     finmind_budget = int(os.getenv("FINMIND_BUDGET", "180" if finmind_token else "80"))
     val_map = fetch_bulk_valuation(session)
+    info_map = fetch_bulk_company_info(session)
     rev_map = fetch_bulk_revenues(session)
     news_map = fetch_bulk_news(session)
     tdcc_map = fetch_tdcc_latest(session)
@@ -821,6 +886,13 @@ def main() -> None:
                 if fm_qtrs[0].get("roe") is not None:
                     payload["roe"] = fm_qtrs[0]["roe"]
             finmind_budget -= 1
+
+        cinfo = info_map.get(code)
+        if cinfo:
+            if cinfo.get("capital") and cinfo["capital"] != "-":
+                payload["capital"] = cinfo["capital"]
+            if cinfo.get("intro"):
+                payload["intro"] = cinfo["intro"]
 
         val = val_map.get(code)
         if val:
