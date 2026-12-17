@@ -256,15 +256,20 @@
       flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); color: #7dd3fc;
       border-radius: 5px; padding: 4px 8px; font-family: monospace; font-size: 0.74rem; cursor: pointer;
     }
+    #panelFormula { overflow: hidden; }
+    #panelFormula .tri-tabs,
+    #panelFormula .form-row,
+    #panelFormula .snippet-strip { flex-shrink: 0; }
     textarea#formulaCode {
-      width: 100%; min-height: 145px; background: #05070a; color: #a5f3fc; border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.81rem; line-height: 1.5; resize: vertical; margin-bottom: 6px;
+      width: 100%; flex: 1; min-height: 0; background: #05070a; color: #a5f3fc; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem; line-height: 1.55; resize: none; margin-bottom: 6px;
     }
-    .compile-status { font-size: 0.76rem; margin-bottom: 6px; min-height: 18px; }
+    .compile-status { font-size: 0.76rem; margin-bottom: 5px; min-height: 16px; flex-shrink: 0; }
     .compile-status.ok { color: #4ade80; }
     .compile-status.err { color: #fca5a5; }
-    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 7px; }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 0; flex-shrink: 0; }
+    #formulaHelpCard { display: none; }
     .action-btn {
       border: 1px solid var(--border); background: var(--surface2); color: var(--text);
       border-radius: 8px; padding: 9px 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
