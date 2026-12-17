@@ -492,6 +492,17 @@
       border-radius: 5px; padding: 5px 6px; font-size: 0.8rem; font-variant-numeric: tabular-nums;
     }
 
+    .sector-jump {
+      cursor: pointer; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 4px; padding: 0 4px; align-items: center; transition: background 0.15s;
+    }
+    .sector-jump:active { background: rgba(245, 158, 11, 0.28); }
+    .sec-pill-btn {
+      background: #1c4e6b; border: 1px solid var(--accent); color: #e0f2fe;
+      border-radius: 5px; padding: 2px 7px; font-size: 0.7rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .sec-sort-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+
     /* Modal & Toast */
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-bg.open { display: flex; }
@@ -814,6 +825,23 @@
         <button class="dist-mkt-btn" data-mkt="櫃" type="button">上櫃</button>
       </div>
       <div class="dist-modal-list" id="distModalList"></div>
+    </div>
+  </div>
+
+  <!-- 類股成分股清單 Modal -->
+  <div class="modal-bg" id="sectorListModal">
+    <div class="modal" style="max-width:480px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <h3 id="secModalTitle" style="margin:0;">類股成分股</h3>
+        <button class="icon-btn" id="closeSecModalBtn" type="button">✕</button>
+      </div>
+      <div id="secModalStats" style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;"></div>
+      <div class="dist-mkt-tabs" id="secSortTabs">
+        <button class="dist-mkt-btn active" data-sort="up" type="button">領漲排行</button>
+        <button class="dist-mkt-btn" data-sort="dn" type="button">領跌排行</button>
+        <button class="dist-mkt-btn" data-sort="code" type="button">依股號</button>
+      </div>
+      <div class="dist-modal-list" id="secModalList"></div>
     </div>
   </div>
 
@@ -1927,6 +1955,268 @@
       dd.classList.add('open');
     }
 
+    // =====================================================
+    // 4B. 類股指數合成、波段龍頭(龍1/龍2/龍3)偵測與成分股清單
+    // =====================================================
+    let activeSectorModalName = '';
+    let activeSectorSort = 'up';
+
+    function getSectorMembers(sectorName) {
+      if (!sectorName) return [];
+      return Object.values(stockDB).filter(x => !x.isIndex && !x.isSector && (x.sector || '台股') === sectorName);
+    }
+
+    function getSectorStats(sectorName) {
+      const members = getSectorMembers(sectorName);
+      let up = 0, dn = 0, flat = 0, limitUp = 0, limitDn = 0, sumPct = 0, validPct = 0, totVol = 0;
+      const rows = [];
+      members.forEach(m => {
+        const q = getStockLatestQuote(m);
+        const lastBar = (m.dailyBars && m.dailyBars.length) ? m.dailyBars[m.dailyBars.length - 1] : null;
+        const vol = lastBar ? Number(lastBar.volume || 0) : 0;
+        totVol += vol;
+        if (q.hasPct) {
+          sumPct += q.pct; validPct++;
+          if (q.pct >= 9.5) { limitUp++; up++; }
+          else if (q.pct > 0.001) up++;
+          else if (q.pct <= -9.5) { limitDn++; dn++; }
+          else if (q.pct < -0.001) dn++;
+          else flat++;
+        }
+        rows.push({ stock: m, close: q.close, pct: q.hasPct ? q.pct : 0, hasPct: q.hasPct, vol });
+      });
+      const avgPct = validPct > 0 ? (sumPct / validPct) : 0;
+      return { sectorName, count: members.length, up, dn, flat, limitUp, limitDn, avgPct, totVol, rows };
+    }
+
+    function detectSectorWaves(secBars, loadedStocks) {
+      if (!secBars || secBars.length < 15 || !loadedStocks.length) return [];
+      const total = secBars.length;
+      const scanStart = Math.max(1, total - 110);
+      const candidates = [];
+
+      // 掃描 4~12 日波段漲跌幅，找出最具代表性的主升波段與急跌波段
+      for (let i = scanStart; i < total - 4; i++) {
+        for (let len = 4; len <= 12; len++) {
+          const j = i + len;
+          if (j >= total) break;
+          const p0 = secBars[i - 1].close, p1 = secBars[j].close;
+          if (!p0 || !p1) continue;
+          const ret = (p1 - p0) / p0 * 100;
+          if (Math.abs(ret) >= 2.2) {
+            candidates.push({ startIdx: i, endIdx: j, days: len + 1, ret, isUp: ret > 0 });
+          }
+        }
+      }
+      // 優先挑選最強 2 個上漲波段 + 1 個顯著回檔波段（互不重疊）
+      const picked = [];
+      const overlaps = (a, b) => !(a.endIdx < b.startIdx - 2 || a.startIdx > b.endIdx + 2);
+      const upCands = candidates.filter(c => c.isUp).sort((a, b) => b.ret - a.ret);
+      for (const c of upCands) {
+        if (picked.length >= 2) break;
+        if (!picked.some(p => overlaps(p, c))) picked.push(c);
+      }
+      const dnCands = candidates.filter(c => !c.isUp).sort((a, b) => a.ret - b.ret);
+      for (const c of dnCands) {
+        if (picked.length >= 3) break;
+        if (!picked.some(p => overlaps(p, c))) picked.push(c);
+      }
+
+      // 若波段較平緩無達標，至少取近 10 日領漲龍頭
+      if (!picked.length && total >= 12) {
+        const sIdx = total - 10, eIdx = total - 1;
+        const ret = ((secBars[eIdx].close - secBars[sIdx - 1].close) / (secBars[sIdx - 1].close || 1)) * 100;
+        picked.push({ startIdx: sIdx, endIdx: eIdx, days: 10, ret, isUp: ret >= 0 });
+      }
+
+      // 計算每個波段內的 龍1/龍2/龍3（或 弱1/弱2/弱3）
+      return picked.map(w => {
+        const dStart = secBars[w.startIdx].date;
+        const dBase = secBars[Math.max(0, w.startIdx - 1)].date;
+        const dEnd = secBars[w.endIdx].date;
+        const perf = [];
+        loadedStocks.forEach(st => {
+          const bs = st.dailyBars || [];
+          let b0 = null, b1 = null;
+          for (let k = bs.length - 1; k >= 0; k--) {
+            if (!b1 && bs[k].date <= dEnd) b1 = bs[k];
+            if (bs[k].date <= dBase) { b0 = bs[k]; break; }
+          }
+          if (b0 && b1 && b0.close > 0 && b1.date >= dStart) {
+            const pct = (b1.close - b0.close) / b0.close * 100;
+            if (isFinite(pct) && Math.abs(pct) < 300) {
+              perf.push({ code: st.code, name: st.name, pct });
+            }
+          }
+        });
+        if (w.isUp) perf.sort((a, b) => b.pct - a.pct);
+        else perf.sort((a, b) => a.pct - b.pct);
+        return {
+          ...w,
+          dStart, dEnd,
+          leaders: perf.slice(0, 3)
+        };
+      }).filter(w => w.leaders.length > 0).sort((a, b) => a.startIdx - b.startIdx);
+    }
+
+    function buildSectorIndexBars(sectorName, loadedStocks) {
+      const dateMap = new Map();
+      loadedStocks.forEach(st => {
+        const bs = st.dailyBars || [];
+        if (bs.length < 2) return;
+        const tail = bs.slice(-320);
+        for (let i = 1; i < tail.length; i++) {
+          const prevC = tail[i - 1].close;
+          const b = tail[i];
+          if (!prevC || prevC <= 0 || !b.close) continue;
+          let rec = dateMap.get(b.date);
+          if (!rec) { rec = { rO: 0, rH: 0, rL: 0, rC: 0, vol: 0, cnt: 0 }; dateMap.set(b.date, rec); }
+          rec.rO += (b.open - prevC) / prevC;
+          rec.rH += (b.high - prevC) / prevC;
+          rec.rL += (b.low - prevC) / prevC;
+          rec.rC += (b.close - prevC) / prevC;
+          rec.vol += Number(b.volume || 0);
+          rec.cnt += 1;
+        }
+      });
+      const dates = Array.from(dateMap.keys()).sort();
+      const out = [];
+      let idxClose = 1000.0;
+      for (const dt of dates) {
+        const r = dateMap.get(dt);
+        if (!r || r.cnt === 0) continue;
+        const o = +(idxClose * (1 + r.rO / r.cnt)).toFixed(2);
+        const c = +(idxClose * (1 + r.rC / r.cnt)).toFixed(2);
+        const h = +Math.max(o, c, idxClose * (1 + r.rH / r.cnt)).toFixed(2);
+        const l = +Math.min(o, c, idxClose * (1 + r.rL / r.cnt)).toFixed(2);
+        out.push({
+          date: dt, open: o, high: h, low: l, close: c,
+          rawOpen: o, rawHigh: h, rawLow: l, rawClose: c,
+          volume: Math.round(r.vol), foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0, tdcc: null
+        });
+        idxClose = c;
+      }
+      return out;
+    }
+
+    async function openSectorPage(sectorName) {
+      if (!sectorName) return;
+      const stats = getSectorStats(sectorName);
+      if (!stats.count) { showToast('查無此類股成分股'); return; }
+
+      // 優先挑選已載入 + 漲跌幅最顯著的最多 24 檔成分股平行抓取歷史日K
+      const sortedByMove = [...stats.rows].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+      const targets = sortedByMove.slice(0, 24).map(r => r.stock);
+      const pending = targets.filter(st => st._cloudPending);
+      if (pending.length) {
+        showToast(`載入「${sectorName}」類股指數與領漲龍頭…`);
+        await Promise.all(pending.map(async st => {
+          try {
+            const rs = await fetch('./data/stocks/' + st.code + '.json?t=' + Date.now());
+            if (rs.ok) {
+              const full = await rs.json();
+              if (full.dailyBars && full.dailyBars.length) st.dailyBars = full.dailyBars;
+              if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
+              if (full.pe !== undefined) st.pe = full.pe;
+              if (full.pb !== undefined) st.pb = full.pb;
+              if (full.dy !== undefined) st.dy = full.dy;
+              if (full.capital && full.capital !== '-') st.capital = full.capital;
+              st._cloudPending = false;
+              st.cache = {};
+            }
+          } catch (e) {}
+        }));
+      }
+
+      const loaded = getSectorMembers(sectorName).filter(st => st.dailyBars && st.dailyBars.length >= 10);
+      const secBars = buildSectorIndexBars(sectorName, loaded);
+      if (!secBars.length) { showToast('此類股尚無足夠歷史K線'); return; }
+
+      const freshStats = getSectorStats(sectorName);
+      const waves = detectSectorWaves(secBars, loaded);
+      const secCode = 'SEC_' + sectorName;
+      const lastBar = secBars[secBars.length - 1];
+      stockDB[secCode] = {
+        code: secCode,
+        name: sectorName,
+        market: '類股',
+        sector: sectorName,
+        source: `類股指數 (${freshStats.count}檔)`,
+        isIndex: true,
+        isSector: true,
+        sectorStats: freshStats,
+        sectorWaves: waves,
+        price: lastBar.close,
+        change_pct: freshStats.avgPct,
+        last_date: lastBar.date,
+        pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
+        tags: ['類股指數', `共${freshStats.count}檔`],
+        intro: `「${sectorName}」類股等權重綜合指數（統計 ${loaded.length}/${freshStats.count} 檔成分股歷史走勢與波段領漲龍頭）。`,
+        dailyBars: secBars,
+        quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false
+      };
+      selectStock(secCode);
+      switchTab('panelChart');
+    }
+
+    function renderSectorModalBody() {
+      const titleEl = document.getElementById('secModalTitle');
+      const statsEl = document.getElementById('secModalStats');
+      const listEl = document.getElementById('secModalList');
+      if (!activeSectorModalName || !listEl) return;
+      const st = getSectorStats(activeSectorModalName);
+      const pctCls = st.avgPct >= 0 ? 'tdx-up' : 'tdx-dn';
+      if (titleEl) titleEl.textContent = `${st.sectorName} 成分股（${st.count} 檔）`;
+      if (statsEl) {
+        statsEl.innerHTML = `均漲幅 <b class="${pctCls}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</b> · 漲停 <b class="tdx-up">${st.limitUp}</b> · 上漲 <b class="tdx-up">${st.up}</b> · 下跌 <b class="tdx-dn">${st.dn}</b>`;
+      }
+      const rows = [...st.rows];
+      if (activeSectorSort === 'up') rows.sort((a, b) => b.pct - a.pct);
+      else if (activeSectorSort === 'dn') rows.sort((a, b) => a.pct - b.pct);
+      else rows.sort((a, b) => String(a.stock.code).localeCompare(String(b.stock.code)));
+
+      listEl.innerHTML = rows.map((x, idx) => {
+        const s = x.stock;
+        const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+        const cls = x.pct > 0.001 ? 'tdx-up' : (x.pct < -0.001 ? 'tdx-dn' : '');
+        const pTxt = x.close > 0 ? x.close.toFixed(2) : '-';
+        const pctTxt = x.hasPct ? ((x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%') : '-';
+        const rankBadge = (activeSectorSort === 'up' && idx < 3 && x.pct > 0)
+          ? `<span style="background:#f23645;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">龍${idx + 1}</span>`
+          : ((activeSectorSort === 'dn' && idx < 3 && x.pct < 0)
+            ? `<span style="background:#0ea5e9;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">弱${idx + 1}</span>` : '');
+        return `<div class="dist-modal-row" data-code="${s.code}">
+          <div class="wl-left">
+            ${rankBadge}
+            <span class="wl-code">${s.code}</span>
+            <span class="wl-name">${s.name || ''}</span>
+            <span class="wl-mkt">(${mk})</span>
+          </div>
+          <div class="wl-right">
+            <span class="wl-price ${cls}">${pTxt}</span>
+            <span class="wl-pct ${cls}">${pctTxt}</span>
+          </div>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('.dist-modal-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const modal = document.getElementById('sectorListModal');
+          if (modal) modal.classList.remove('open');
+          selectStock(row.dataset.code);
+          switchTab('panelChart');
+        });
+      });
+    }
+
+    function openSectorListModal(sectorName) {
+      activeSectorModalName = sectorName;
+      activeSectorSort = 'up';
+      document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === 'up'));
+      renderSectorModalBody();
+      const modal = document.getElementById('sectorListModal');
+      if (modal) modal.classList.add('open');
+    }
+
     function renderHeaderAndQuote() {
       const s = stockDB[currentCode];
       if (!s) return;
@@ -1954,30 +2244,72 @@
 
       const hdr = document.getElementById('headerTitle');
       if (hdr) {
-        hdr.innerHTML = `
-          <span class="nm">${s.name}</span>
-          <span class="cd">${s.code}</span>
-          <span class="mkt-tag">${s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'))}</span>
-          <span class="demo-tag">${s.source || '範例行情'}</span>`;
+        if (s.isSector) {
+          const st = s.sectorStats || getSectorStats(s.sector);
+          hdr.innerHTML = `
+            <span class="nm">${s.name}</span>
+            <span class="mkt-tag">類股指數</span>
+            <button class="sec-pill-btn" id="hdrSecListBtn" type="button">📋 成分股(${st.count})</button>`;
+          const btn = document.getElementById('hdrSecListBtn');
+          if (btn) btn.addEventListener('click', () => openSectorListModal(s.sector));
+        } else {
+          hdr.innerHTML = `
+            <span class="nm">${s.name}</span>
+            <span class="cd">${s.code}</span>
+            <span class="mkt-tag">${s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'))}</span>
+            <span class="demo-tag">${s.source || '範例行情'}</span>`;
+        }
       }
       const qg = document.getElementById('quoteGrid');
       if (qg) {
-        qg.innerHTML = `
-          <div>
-            <div class="q-big ${cls}">${Number(last.close).toFixed(2)}</div>
-            <div class="q-diff ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>
-          </div>
-          <div class="q-right">
-            <span>今開<b>${Number(last.open).toFixed(2)}</b></span>
-            <span>量比<b>${volRatio.toFixed(2)}</b></span>
-            <span>量<b>${Math.round(last.volume || 0).toLocaleString()}張</b></span>
-            <span>最高<b>${Number(last.high).toFixed(2)}</b></span>
-            <span>本益比<b>${s.pe || '-'}</b></span>
-            <span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
-            <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
-            <span>換手率<b>${turnoverRate !== null ? turnoverRate.toFixed(2) + '%' : '-'}</b></span>
-            <span>類股<b>${s.sector || '台股'}</b></span>
-          </div>`;
+        if (s.isSector) {
+          const st = s.sectorStats || getSectorStats(s.sector);
+          const volTxt = last.volume >= 10000 ? ((last.volume / 10000).toFixed(1) + '萬張') : (Math.round(last.volume || 0).toLocaleString() + '張');
+          qg.innerHTML = `
+            <div>
+              <div class="q-big ${cls}">${Number(last.close).toFixed(2)}</div>
+              <div class="q-diff ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>
+            </div>
+            <div class="q-right">
+              <span>今開<b>${Number(last.open).toFixed(2)}</b></span>
+              <span>漲停<b class="up">${st.limitUp}</b></span>
+              <span>均漲<b class="${st.avgPct >= 0 ? 'up' : 'down'}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</b></span>
+              <span>最高<b>${Number(last.high).toFixed(2)}</b></span>
+              <span>上漲<b class="up">${st.up}</b></span>
+              <span>總量<b>${volTxt}</b></span>
+              <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
+              <span>下跌<b class="down">${st.dn}</b></span>
+              <span class="sector-jump" id="qgSecListBtn"><span style="color:#7dd3fc;font-weight:700;">成分股</span><b style="color:#fff;">清單 ▸</b></span>
+            </div>`;
+          const qb = document.getElementById('qgSecListBtn');
+          if (qb) qb.addEventListener('click', () => openSectorListModal(s.sector));
+        } else {
+          const secName = s.sector || '台股';
+          const secSt = !s.isIndex ? getSectorStats(secName) : null;
+          const secCls = secSt ? (secSt.avgPct >= 0 ? 'up' : 'down') : '';
+          const secPctTxt = secSt && secSt.count > 0 ? `${secSt.avgPct >= 0 ? '+' : ''}${secSt.avgPct.toFixed(2)}%` : '';
+          const secHtml = (!s.isIndex && secSt && secSt.count > 0)
+            ? `<span class="sector-jump" id="sectorJumpBtn" title="點此查看「${secName}」類股指數K線與領漲成分股"><span style="color:#f59e0b;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${secName}</span><b class="${secCls}">${secPctTxt}</b></span>`
+            : `<span>類股<b>${secName}</b></span>`;
+          qg.innerHTML = `
+            <div>
+              <div class="q-big ${cls}">${Number(last.close).toFixed(2)}</div>
+              <div class="q-diff ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>
+            </div>
+            <div class="q-right">
+              <span>今開<b>${Number(last.open).toFixed(2)}</b></span>
+              <span>量比<b>${volRatio.toFixed(2)}</b></span>
+              <span>量<b>${Math.round(last.volume || 0).toLocaleString()}張</b></span>
+              <span>最高<b>${Number(last.high).toFixed(2)}</b></span>
+              <span>本益比<b>${s.pe || '-'}</b></span>
+              <span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
+              <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
+              <span>換手率<b>${turnoverRate !== null ? turnoverRate.toFixed(2) + '%' : '-'}</b></span>
+              ${secHtml}
+            </div>`;
+          const sjb = document.getElementById('sectorJumpBtn');
+          if (sjb) sjb.addEventListener('click', () => openSectorPage(secName));
+        }
       }
     }
 
@@ -2579,6 +2911,78 @@
         ctx.textAlign = 'left';
       }
 
+      // 類股指數波段領漲／領跌龍頭浮動標記（龍1/龍2/龍3）
+      if (s.isSector && currentTf === '1d' && Array.isArray(s.sectorWaves) && s.sectorWaves.length) {
+        const visWaves = s.sectorWaves.filter(w => w.endIdx >= startIdx && w.startIdx < endIdx);
+        const placedBoxes = [];
+        visWaves.forEach((w, wi) => {
+          const vS = Math.max(0, w.startIdx - startIdx);
+          const vE = Math.min(bars.length - 1, w.endIdx - startIdx);
+          const x1 = Math.max(padL, xB(vS) - cw / 2);
+          const x2 = Math.min(W - padR, xB(vE) + cw / 2);
+          const bCol = w.isUp ? '#f23645' : '#00d2d3';
+          const bgBand = w.isUp ? 'rgba(242, 54, 69, 0.10)' : 'rgba(0, 210, 211, 0.09)';
+
+          // 半透明波段區間陰影＋虛線邊界
+          ctx.save();
+          ctx.fillStyle = bgBand;
+          ctx.fillRect(x1, padT, Math.max(4, x2 - x1), mainH);
+          ctx.strokeStyle = w.isUp ? 'rgba(242, 54, 69, 0.45)' : 'rgba(0, 210, 211, 0.45)';
+          ctx.setLineDash([3, 3]); ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(x1, padT); ctx.lineTo(x1, padT + mainH);
+          ctx.moveTo(x2, padT); ctx.lineTo(x2, padT + mainH);
+          ctx.stroke();
+          ctx.restore();
+
+          // 繪製龍1/龍2/龍3 卡片
+          const cardW = Math.min(148, plotW * 0.48);
+          const rowH = 12.5;
+          const cardH = 15 + w.leaders.length * rowH + 3;
+          let cx = Math.min(W - padR - cardW - 2, Math.max(padL + 2, (x1 + x2) / 2 - cardW / 2));
+          let cy = w.isUp ? (padT + 20) : (padT + mainH - cardH - 4);
+          // 避免與已放置卡片重疊
+          for (const pb of placedBoxes) {
+            if (cx < pb.x + pb.w + 3 && cx + cardW + 3 > pb.x && cy < pb.y + pb.h + 3 && cy + cardH + 3 > pb.y) {
+              cy = (cy + cardH + 4 < padT + mainH - cardH) ? (pb.y + pb.h + 4) : Math.max(padT + 20, pb.y - cardH - 4);
+            }
+          }
+          placedBoxes.push({ x: cx, y: cy, w: cardW, h: cardH });
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(13, 17, 23, 0.88)';
+          ctx.fillRect(cx, cy, cardW, cardH);
+          ctx.strokeStyle = bCol; ctx.lineWidth = 0.9;
+          ctx.strokeRect(cx, cy, cardW, cardH);
+
+          // 標題列：日期區間 + 天數
+          const hdrTxt = `${w.dStart.slice(5)}~${w.dEnd.slice(5)}  ${w.days}日`;
+          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 9px monospace';
+          ctx.fillText(hdrTxt, cx + 4, cy + 11);
+          const retStr = `${w.ret >= 0 ? '+' : ''}${w.ret.toFixed(1)}%`;
+          ctx.fillStyle = bCol; ctx.textAlign = 'right';
+          ctx.fillText(retStr, cx + cardW - 4, cy + 11);
+          ctx.textAlign = 'left';
+
+          // 龍1 / 龍2 / 龍3 列
+          w.leaders.forEach((ld, li) => {
+            const ry = cy + 14 + (li + 1) * rowH - 2;
+            const tag = (w.isUp ? '龍' : '弱') + (li + 1);
+            ctx.fillStyle = w.isUp ? '#ea580c' : '#0284c7';
+            ctx.fillRect(cx + 3, ry - 8.5, 20, 10.5);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillText(tag, cx + 5, ry);
+            ctx.fillStyle = '#e6edf3'; ctx.font = '9px sans-serif';
+            ctx.fillText(String(ld.name || ld.code).slice(0, 5), cx + 26, ry);
+            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#00d2d3';
+            ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right';
+            ctx.fillText(`${ld.pct >= 0 ? '+' : ''}${ld.pct.toFixed(1)}%`, cx + cardW - 4, ry);
+            ctx.textAlign = 'left';
+          });
+          ctx.restore();
+        });
+      }
+
       // 最高／最低價標籤
       ctx.font = 'bold 10px monospace';
       ctx.fillStyle = '#f23645'; ctx.fillText(hiVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(hiBarIdx) - 14)), Math.max(padT + 9, yP(hiVal) - 3));
@@ -2835,6 +3239,45 @@
     function renderInfoPage() {
       const s = stockDB[currentCode];
       const box = document.getElementById('infoContent');
+      if (s && s.isSector) {
+        const st = getSectorStats(s.sector);
+        const upTop = [...st.rows].sort((a, b) => b.pct - a.pct);
+        const dnTop = [...st.rows].sort((a, b) => a.pct - b.pct);
+        const pctCls = st.avgPct >= 0 ? 'tdx-up' : 'tdx-dn';
+        const mkRow = (x, badge) => {
+          const c = x.pct > 0.001 ? 'tdx-up' : (x.pct < -0.001 ? 'tdx-dn' : '');
+          return `<div class="dist-modal-row sec-info-row" data-code="${x.stock.code}">
+            <div class="wl-left">${badge}<span class="wl-code">${x.stock.code}</span><span class="wl-name">${x.stock.name}</span></div>
+            <div class="wl-right"><span class="wl-price ${c}">${x.close > 0 ? x.close.toFixed(2) : '-'}</span><span class="wl-pct ${c}">${x.hasPct ? ((x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%') : '-'}</span></div>
+          </div>`;
+        };
+        box.innerHTML = `
+          <div class="profile-card">
+            <div class="tag-row"><span class="cat-tag">類股指數</span><span class="cat-tag">共 ${st.count} 檔成分股</span></div>
+            <div class="kpi-grid" style="margin-bottom:0;">
+              <div class="kpi"><div class="lbl">類股均漲幅</div><div class="val ${pctCls}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</div></div>
+              <div class="kpi"><div class="lbl">漲停 / 跌停</div><div class="val"><span class="tdx-up">${st.limitUp}</span> / <span class="tdx-dn">${st.limitDn}</span></div></div>
+              <div class="kpi"><div class="lbl">上漲家數</div><div class="val tdx-up">${st.up}</div></div>
+              <div class="kpi"><div class="lbl">下跌家數</div><div class="val tdx-dn">${st.dn}</div></div>
+            </div>
+          </div>
+          <div class="profile-card">
+            <div style="font-size:0.84rem;font-weight:800;color:#f23645;margin-bottom:6px;">🔥 領漲龍頭（前 5 名）</div>
+            <div style="display:flex;flex-direction:column;gap:5px;">${upTop.slice(0, 5).map((x, i) => mkRow(x, `<span style="background:#f23645;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">龍${i+1}</span>`)).join('')}</div>
+          </div>
+          <div class="profile-card">
+            <div style="font-size:0.84rem;font-weight:800;color:#00d2d3;margin-bottom:6px;">❄️ 領跌個股（前 5 名）</div>
+            <div style="display:flex;flex-direction:column;gap:5px;">${dnTop.slice(0, 5).map((x, i) => mkRow(x, `<span style="background:#0284c7;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">弱${i+1}</span>`)).join('')}</div>
+          </div>
+          <div class="profile-card">
+            <div style="font-size:0.84rem;font-weight:800;color:#fff;margin-bottom:6px;">📋 全部成分股清單（${st.count} 檔）</div>
+            <div style="display:flex;flex-direction:column;gap:5px;">${upTop.map(x => mkRow(x, '')).join('')}</div>
+          </div>`;
+        box.querySelectorAll('.sec-info-row').forEach(row => {
+          row.addEventListener('click', () => { selectStock(row.dataset.code); switchTab('panelChart'); });
+        });
+        return;
+      }
       if (s && s.isIndex) {
         const md = marketData || {};
         const isTaiex = s.code === 'TAIEX';
@@ -3417,7 +3860,7 @@
       if (!scheme) return;
       const { bigMin, smallMax } = getThresholds();
       const matches = [];
-      const all = Object.values(stockDB);
+      const all = Object.values(stockDB).filter(x => !x.isIndex && !x.isSector);
       for (const s of all) {
         const bars = getBarsForTimeframe(s, '1d', isAdjusted);
         const res = runFormulaOnBars(s, bars, scheme.code, bigMin, smallMax);
@@ -4424,6 +4867,17 @@
         if (marketData) registerMarketIndices(marketData);
         if (stockDB['TPEX']) { selectStock('TPEX'); switchTab('panelChart'); }
         else showToast('櫃買指數資料載入中…');
+      });
+      const secModal = document.getElementById('sectorListModal');
+      const closeSecBtn = document.getElementById('closeSecModalBtn');
+      if (closeSecBtn && secModal) closeSecBtn.addEventListener('click', () => secModal.classList.remove('open'));
+      if (secModal) secModal.addEventListener('click', e => { if (e.target === secModal) secModal.classList.remove('open'); });
+      document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeSectorSort = btn.dataset.sort;
+          document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(x => x.classList.toggle('active', x === btn));
+          renderSectorModalBody();
+        });
       });
       const distModal = document.getElementById('distModal');
       const closeDistBtn = document.getElementById('closeDistModalBtn');
