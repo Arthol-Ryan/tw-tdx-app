@@ -349,10 +349,55 @@
     .nav-btn .ico { font-size: 1.08rem; }
     .nav-btn.active { color: var(--up); font-weight: 700; }
 
-    /* Home Tongdaxin Market Overview */
+    /* Home & Watchlist Header */
     body.on-home .quote-grid { display: none; }
     body.on-home #headerTitle { display: none; }
-    body.on-home .top-row { justify-content: flex-end; }
+    body.on-home .top-row { justify-content: space-between; }
+    #userSwitchWrap { display: none; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+    body.on-home #userSwitchWrap { display: flex; }
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 5px; max-width: 175px;
+      background: #141c27; border: 1px solid #2b3a4d; color: #e6edf3;
+      border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .user-pill:active { border-color: var(--accent); background: #1a2535; }
+    .user-pill .u-nm { overflow: hidden; text-overflow: ellipsis; max-width: 112px; display: inline-block; vertical-align: bottom; }
+
+    /* Watchlist Group Tabs */
+    .wl-group-bar {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+      scrollbar-width: none; padding-bottom: 2px;
+    }
+    .wl-group-bar::-webkit-scrollbar { display: none; }
+    .wl-gtab {
+      flex-shrink: 0; background: #121720; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: 5px 11px; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: all 0.12s;
+    }
+    .wl-gtab.active {
+      background: rgba(242, 54, 69, 0.16); border-color: var(--up); color: #fff;
+    }
+    .wl-gadd {
+      flex-shrink: 0; background: #141c27; border: 1px dashed #3b4b61; color: var(--accent);
+      border-radius: 999px; padding: 5px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .wl-head-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .um-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; margin-bottom: 10px; }
+    .um-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: #0a0e14; border: 1px solid #1e2733; border-radius: 8px; padding: 8px 10px;
+    }
+    .um-row.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.10); }
+    .um-main { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer; }
+    .um-name { font-size: 0.86rem; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .um-meta { font-size: 0.68rem; color: var(--muted); flex-shrink: 0; }
+    .um-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .sd-add-btn {
+      background: #142233; border: 1px solid #2b4c6f; color: #7dd3fc;
+      border-radius: 4px; padding: 2px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .sd-add-btn:active { background: #1c4e6b; color: #fff; }
     body.hide-stock-header .top-bar,
     body.hide-stock-header .quote-grid { display: none; }
     body:not(.on-chart) .period-bar { display: none; }
@@ -590,6 +635,11 @@
     <header class="top-bar">
       <div class="top-row" style="margin-bottom:0;">
         <div class="stk-head-title" id="headerTitle"></div>
+        <div id="userSwitchWrap">
+          <button class="user-pill" id="userSwitchBtn" type="button" title="切換或管理使用者">
+            <span>👤</span><span class="u-nm" id="activeUserName">預設使用者</span><span>▾</span>
+          </button>
+        </div>
         <div class="top-search">
           <input class="search-input" id="stockSearchInput" type="search" placeholder="🔍 股號/股名" autocomplete="off" />
           <select class="mkt-select" id="marketFilter">
@@ -720,12 +770,17 @@
         </div>
       </section>
 
-      <!-- 0B. 自選股獨立分頁 -->
+      <!-- 0B. 自選股獨立分頁（多使用者 × 多自選群組） -->
       <section class="panel" id="panelWatch">
+        <div class="wl-group-bar" id="wlGroupBar"></div>
         <div class="home-block">
           <div class="home-block-head">
-            <span>⭐ 自選股 <span class="sub" id="wlCount">(3)</span></span>
-            <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
+            <span>⭐ <span id="wlGroupTitle">預設自選</span> <span class="sub" id="wlCount">(3)</span></span>
+            <div class="wl-head-actions">
+              <button class="home-mini-btn" id="wlRenameGroupBtn" type="button" title="編輯群組名稱">✏️ 改名</button>
+              <button class="home-mini-btn" id="wlDelGroupBtn" type="button" style="color:#fca5a5;" title="刪除目前群組">🗑</button>
+              <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
+            </div>
           </div>
           <div class="wl-list" id="homeWatchlist"></div>
         </div>
@@ -970,6 +1025,39 @@
       <div class="btn-row" style="grid-template-columns:1fr 1fr;">
         <button class="action-btn" id="closeImportBtn">取消</button>
         <button class="action-btn primary" id="confirmImportBtn">匯入並看圖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用者切換與管理 Modal -->
+  <div class="modal-bg" id="userModal">
+    <div class="modal" style="max-width:440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="margin:0;">👤 使用者管理與切換</h3>
+        <button class="icon-btn" id="closeUserModalBtn" type="button">✕</button>
+      </div>
+      <p style="margin-bottom:8px;">每位使用者擁有獨立的自選群組與清單，點擊名稱即可切換。</p>
+      <div class="um-list" id="userModalList"></div>
+      <div class="form-row" style="margin-bottom:0;">
+        <input id="newUserNameInput" placeholder="輸入新使用者名稱（例：爸爸、波段帳號）" maxlength="16" />
+        <button class="action-btn primary" id="addUserConfirmBtn" type="button" style="flex:0 0 auto;padding:7px 14px;">＋ 新增</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯名稱通用 Modal（使用者改名／新增群組／群組改名） -->
+  <div class="modal-bg" id="nameEditModal">
+    <div class="modal" style="max-width:380px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 id="nameEditTitle" style="margin:0;">編輯名稱</h3>
+        <button class="icon-btn" id="closeNameEditBtn" type="button">✕</button>
+      </div>
+      <div class="form-row" style="margin-bottom:10px;">
+        <input id="nameEditInput" placeholder="請輸入名稱" maxlength="18" />
+      </div>
+      <div class="btn-row" style="grid-template-columns:1fr 1.3fr;">
+        <button class="action-btn" id="cancelNameEditBtn" type="button">取消</button>
+        <button class="action-btn primary" id="saveNameEditBtn" type="button">確定儲存</button>
       </div>
     </div>
   </div>
@@ -4814,36 +4902,211 @@
       if (modal) modal.classList.add('open');
     }
 
-    function getWatchlist() {
+    const USER_STORE_KEY = 'tw_tdx_users_v1';
+    let userStore = null;
+    let nameEditCallback = null;
+
+    function loadUserStore() {
+      if (userStore) return userStore;
       try {
-        const raw = localStorage.getItem(WATCHLIST_KEY);
+        const raw = localStorage.getItem(USER_STORE_KEY);
         if (raw) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr) && arr.length) return arr.map(String);
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.users) && parsed.users.length) {
+            userStore = parsed;
+            return userStore;
+          }
         }
       } catch (e) {}
-      return DEFAULT_WATCHLIST.slice();
+      // 首次升級：自動繼承原本的自選股清單
+      let legacyCodes = DEFAULT_WATCHLIST.slice();
+      try {
+        const oldRaw = localStorage.getItem(WATCHLIST_KEY);
+        if (oldRaw) {
+          const arr = JSON.parse(oldRaw);
+          if (Array.isArray(arr) && arr.length) legacyCodes = arr.map(String);
+        }
+      } catch (e) {}
+      userStore = {
+        activeUserId: 'u_default',
+        users: [{
+          id: 'u_default',
+          name: '預設使用者',
+          activeGroupId: 'g_default',
+          groups: [{ id: 'g_default', name: '預設自選', codes: legacyCodes }]
+        }]
+      };
+      saveUserStore();
+      return userStore;
+    }
+
+    function saveUserStore() {
+      try { localStorage.setItem(USER_STORE_KEY, JSON.stringify(userStore)); } catch (e) {}
+    }
+
+    function getActiveUser() {
+      const st = loadUserStore();
+      let u = st.users.find(x => x.id === st.activeUserId);
+      if (!u) { u = st.users[0]; st.activeUserId = u.id; }
+      if (!Array.isArray(u.groups) || !u.groups.length) {
+        u.groups = [{ id: 'g_' + Date.now(), name: '預設自選', codes: [] }];
+        u.activeGroupId = u.groups[0].id;
+      }
+      return u;
+    }
+
+    function getActiveGroup() {
+      const u = getActiveUser();
+      let g = u.groups.find(x => x.id === u.activeGroupId);
+      if (!g) { g = u.groups[0]; u.activeGroupId = g.id; }
+      if (!Array.isArray(g.codes)) g.codes = [];
+      return g;
+    }
+
+    function getWatchlist() {
+      return getActiveGroup().codes.slice();
     }
     function saveWatchlist(list) {
-      try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list)); } catch (e) {}
+      const g = getActiveGroup();
+      g.codes = list.map(String);
+      saveUserStore();
     }
     function addToWatchlist(code) {
       code = String(code || '').trim();
-      if (!code) return;
-      const list = getWatchlist();
-      if (!list.includes(code)) {
-        list.unshift(code);
-        saveWatchlist(list);
-        showToast('已加入自選：' + code);
+      if (!code || code.startsWith('SEC_') || code === 'TAIEX' || code === 'TPEX') return;
+      const g = getActiveGroup();
+      if (!g.codes.includes(code)) {
+        g.codes.unshift(code);
+        saveUserStore();
+        showToast(`已加入「${g.name}」：${code}`);
       } else {
-        showToast(code + ' 已在自選股中');
+        showToast(`${code} 已在「${g.name}」中`);
       }
       renderHomeWatchlist();
     }
     function removeFromWatchlist(code) {
-      const list = getWatchlist().filter(c => c !== String(code));
-      saveWatchlist(list);
+      const g = getActiveGroup();
+      g.codes = g.codes.filter(c => c !== String(code));
+      saveUserStore();
       renderHomeWatchlist();
+    }
+
+    function openNameEditModal(title, initVal, placeholder, onSave) {
+      const modal = document.getElementById('nameEditModal');
+      const tEl = document.getElementById('nameEditTitle');
+      const inp = document.getElementById('nameEditInput');
+      if (!modal || !inp) return;
+      if (tEl) tEl.textContent = title;
+      inp.value = initVal || '';
+      inp.placeholder = placeholder || '請輸入名稱';
+      nameEditCallback = onSave;
+      modal.classList.add('open');
+      setTimeout(() => { inp.focus(); inp.select(); }, 40);
+    }
+
+    function renderUserBar() {
+      const u = getActiveUser();
+      const nmEl = document.getElementById('activeUserName');
+      if (nmEl) nmEl.textContent = u.name;
+    }
+
+    function renderUserModal() {
+      const st = loadUserStore();
+      const listEl = document.getElementById('userModalList');
+      if (!listEl) return;
+      listEl.innerHTML = st.users.map(u => {
+        const isAct = u.id === st.activeUserId;
+        const gCnt = (u.groups || []).length;
+        const sCnt = (u.groups || []).reduce((acc, g) => acc + (g.codes ? g.codes.length : 0), 0);
+        return `<div class="um-row ${isAct ? 'active' : ''}" data-uid="${u.id}">
+          <div class="um-main" data-switch="${u.id}">
+            <span>${isAct ? '✅' : '👤'}</span>
+            <span class="um-name">${u.name}</span>
+            <span class="um-meta">${gCnt}群組·${sCnt}檔</span>
+          </div>
+          <div class="um-btns">
+            <button class="home-mini-btn" data-rename-u="${u.id}" type="button">改名</button>
+            ${st.users.length > 1 ? `<button class="home-mini-btn" data-del-u="${u.id}" type="button" style="color:#fca5a5;">刪除</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('[data-switch]').forEach(el => {
+        el.addEventListener('click', () => {
+          st.activeUserId = el.dataset.switch;
+          saveUserStore();
+          renderUserBar();
+          renderHomeWatchlist();
+          document.getElementById('userModal').classList.remove('open');
+          showToast('已切換使用者：' + getActiveUser().name);
+        });
+      });
+      listEl.querySelectorAll('[data-rename-u]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const u = st.users.find(x => x.id === btn.dataset.renameU);
+          if (!u) return;
+          openNameEditModal('修改使用者名稱', u.name, '輸入新名稱', val => {
+            u.name = val;
+            saveUserStore();
+            renderUserBar();
+            renderUserModal();
+            showToast('使用者已改名為：' + val);
+          });
+        });
+      });
+      listEl.querySelectorAll('[data-del-u]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          if (st.users.length <= 1) { showToast('至少需保留一位使用者'); return; }
+          const uid = btn.dataset.delU;
+          const u = st.users.find(x => x.id === uid);
+          st.users = st.users.filter(x => x.id !== uid);
+          if (st.activeUserId === uid) st.activeUserId = st.users[0].id;
+          saveUserStore();
+          renderUserBar();
+          renderUserModal();
+          renderHomeWatchlist();
+          showToast('已刪除使用者：' + (u ? u.name : ''));
+        });
+      });
+    }
+
+    function renderGroupBar() {
+      const bar = document.getElementById('wlGroupBar');
+      const titleEl = document.getElementById('wlGroupTitle');
+      const delBtn = document.getElementById('wlDelGroupBtn');
+      const u = getActiveUser();
+      const g = getActiveGroup();
+      if (titleEl) titleEl.textContent = g.name;
+      if (delBtn) delBtn.style.display = u.groups.length > 1 ? '' : 'none';
+      if (!bar) return;
+      bar.innerHTML = u.groups.map(grp => {
+        const isAct = grp.id === g.id;
+        const cnt = (grp.codes || []).length;
+        return `<button class="wl-gtab ${isAct ? 'active' : ''}" data-gid="${grp.id}" type="button">${grp.name} (${cnt})</button>`;
+      }).join('') + `<button class="wl-gadd" id="wlAddGroupBtn" type="button">＋ 新增群組</button>`;
+
+      bar.querySelectorAll('.wl-gtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          u.activeGroupId = btn.dataset.gid;
+          saveUserStore();
+          renderHomeWatchlist();
+        });
+      });
+      const addBtn = document.getElementById('wlAddGroupBtn');
+      if (addBtn) {
+        addBtn.addEventListener('click', () => {
+          openNameEditModal('新增自選群組', '', '例如：AI族群、存股、短線觀察', val => {
+            const newId = 'g_' + Date.now();
+            u.groups.push({ id: newId, name: val, codes: [] });
+            u.activeGroupId = newId;
+            saveUserStore();
+            renderHomeWatchlist();
+            showToast('已新增群組：' + val);
+          });
+        });
+      }
     }
 
     function getStockLatestQuote(s) {
@@ -5041,6 +5304,8 @@
     }
 
     function renderHomeWatchlist() {
+      renderUserBar();
+      renderGroupBar();
       const el = document.getElementById('homeWatchlist');
       const cntEl = document.getElementById('wlCount');
       if (!el) return;
@@ -5208,7 +5473,7 @@
         dd.innerHTML = list.map(s => {
           const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
           const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><span class="sd-price">${p}</span></div>`;
+          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
         }).join('') || '<div class="sd-empty">尚無個股資料</div>';
       } else {
         const list = Object.values(stockDB).filter(s => {
@@ -5222,12 +5487,17 @@
           ? list.map(s => {
               const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
               const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><span class="sd-price">${p}</span></div>`;
+          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
             }).join('')
           : '<div class="sd-empty">查無符合的個股</div>';
       }
       dd.querySelectorAll('.sd-item').forEach(item => {
-        item.addEventListener('click', () => {
+        item.addEventListener('click', e => {
+          if (e.target && e.target.dataset && e.target.dataset.addwl) {
+            e.stopPropagation();
+            addToWatchlist(e.target.dataset.addwl);
+            return;
+          }
           const code = item.dataset.code;
           dd.classList.remove('open');
           inp.value = '';
@@ -5611,6 +5881,84 @@
       }, { passive: false });
       const wlBtn = document.getElementById('wlAddCurrentBtn');
       if (wlBtn) wlBtn.addEventListener('click', () => addToWatchlist(currentCode));
+
+      const userSwitchBtn = document.getElementById('userSwitchBtn');
+      const userModal = document.getElementById('userModal');
+      const closeUserModalBtn = document.getElementById('closeUserModalBtn');
+      const addUserBtn = document.getElementById('addUserConfirmBtn');
+      const newUserInp = document.getElementById('newUserNameInput');
+      if (userSwitchBtn && userModal) {
+        userSwitchBtn.addEventListener('click', () => {
+          renderUserModal();
+          userModal.classList.add('open');
+        });
+      }
+      if (closeUserModalBtn && userModal) closeUserModalBtn.addEventListener('click', () => userModal.classList.remove('open'));
+      if (userModal) userModal.addEventListener('click', e => { if (e.target === userModal) userModal.classList.remove('open'); });
+      if (addUserBtn && newUserInp) {
+        const doAddUser = () => {
+          const nm = newUserInp.value.trim();
+          if (!nm) { showToast('請輸入使用者名稱'); return; }
+          const st = loadUserStore();
+          const uid = 'u_' + Date.now();
+          const gid = 'g_' + Date.now();
+          st.users.push({ id: uid, name: nm, activeGroupId: gid, groups: [{ id: gid, name: '預設自選', codes: [] }] });
+          st.activeUserId = uid;
+          saveUserStore();
+          newUserInp.value = '';
+          renderUserBar();
+          renderUserModal();
+          renderHomeWatchlist();
+          showToast('已新增並切換使用者：' + nm);
+        };
+        addUserBtn.addEventListener('click', doAddUser);
+        newUserInp.addEventListener('keydown', e => { if (e.key === 'Enter') doAddUser(); });
+      }
+
+      const wlRenameBtn = document.getElementById('wlRenameGroupBtn');
+      if (wlRenameBtn) {
+        wlRenameBtn.addEventListener('click', () => {
+          const g = getActiveGroup();
+          openNameEditModal('修改群組名稱', g.name, '輸入新群組名稱', val => {
+            g.name = val;
+            saveUserStore();
+            renderHomeWatchlist();
+            showToast('群組已改名為：' + val);
+          });
+        });
+      }
+      const wlDelBtn = document.getElementById('wlDelGroupBtn');
+      if (wlDelBtn) {
+        wlDelBtn.addEventListener('click', () => {
+          const u = getActiveUser();
+          if (u.groups.length <= 1) { showToast('至少需保留一個自選群組'); return; }
+          const g = getActiveGroup();
+          u.groups = u.groups.filter(x => x.id !== g.id);
+          u.activeGroupId = u.groups[0].id;
+          saveUserStore();
+          renderHomeWatchlist();
+          showToast('已刪除群組：' + g.name);
+        });
+      }
+
+      const nameModal = document.getElementById('nameEditModal');
+      const nameInp = document.getElementById('nameEditInput');
+      const closeNameBtn = document.getElementById('closeNameEditBtn');
+      const cancelNameBtn = document.getElementById('cancelNameEditBtn');
+      const saveNameBtn = document.getElementById('saveNameEditBtn');
+      const closeNameModal = () => { if (nameModal) nameModal.classList.remove('open'); nameEditCallback = null; };
+      if (closeNameBtn) closeNameBtn.addEventListener('click', closeNameModal);
+      if (cancelNameBtn) cancelNameBtn.addEventListener('click', closeNameModal);
+      if (nameModal) nameModal.addEventListener('click', e => { if (e.target === nameModal) closeNameModal(); });
+      const submitNameEdit = () => {
+        const val = (nameInp ? nameInp.value : '').trim();
+        if (!val) { showToast('名稱不能空白'); return; }
+        const cb = nameEditCallback;
+        closeNameModal();
+        if (typeof cb === 'function') cb(val);
+      };
+      if (saveNameBtn) saveNameBtn.addEventListener('click', submitNameEdit);
+      if (nameInp) nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') submitNameEdit(); });
       const cTaiex = document.getElementById('cardTaiex');
       const cTpex = document.getElementById('cardTpex');
       if (cTaiex) cTaiex.addEventListener('click', () => {
