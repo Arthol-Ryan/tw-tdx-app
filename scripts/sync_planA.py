@@ -437,13 +437,14 @@ def fetch_hist_institutional(session: requests.Session, dates_iso: list[str]) ->
     return by_code
 
 
-def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def fetch_finmind_5y(session: requests.Session, code: str, token: str = "") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    tok = f"&token={token}" if token else ""
     """透過 FinMind 免費公開端點取得近 5 年月營收、季度 EPS、毛利率%、營益率%、ROE%。"""
     revs: list[dict[str, Any]] = []
     qtrs: list[dict[str, Any]] = []
     try:
         r = session.get(
-            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={code}&start_date=2021-01-01",
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={code}&start_date=2021-01-01{tok}",
             timeout=18,
         ).json()
         rows = r.get("data") or []
@@ -467,7 +468,7 @@ def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[st
     q_data: dict[str, dict[str, float]] = {}
     try:
         r2 = session.get(
-            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={code}&start_date=2021-01-01",
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={code}&start_date=2021-01-01{tok}",
             timeout=18,
         ).json()
         for row in (r2.get("data") or []):
@@ -486,7 +487,7 @@ def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[st
     q_equity: dict[str, float] = {}
     try:
         r3 = session.get(
-            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockBalanceSheet&data_id={code}&start_date=2021-01-01",
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockBalanceSheet&data_id={code}&start_date=2021-01-01{tok}",
             timeout=18,
         ).json()
         for row in (r3.get("data") or []):
@@ -682,7 +683,8 @@ def main() -> None:
         if d not in sample_dates:
             sample_dates.append(d)
     hist_inst_map = fetch_hist_institutional(session, sorted(sample_dates)[-20:])
-    finmind_budget = 140
+    finmind_token = os.getenv("FINMIND_TOKEN", "").strip()
+    finmind_budget = int(os.getenv("FINMIND_BUDGET", "180" if finmind_token else "80"))
     val_map = fetch_bulk_valuation(session)
     rev_map = fetch_bulk_revenues(session)
     news_map = fetch_bulk_news(session)
@@ -777,7 +779,7 @@ def main() -> None:
                 bars[-1]["tdcc"] = tdcc
 
         if finmind_budget > 0 and (len(payload.get("revenues") or []) < 48 or len(payload.get("quarters") or []) < 16 or not any(q.get("gm") is not None for q in (payload.get("quarters") or []))):
-            fm_revs, fm_qtrs = fetch_finmind_5y(session, code)
+            fm_revs, fm_qtrs = fetch_finmind_5y(session, code, finmind_token)
             if fm_revs:
                 payload["revenues"] = fm_revs
             if fm_qtrs:
