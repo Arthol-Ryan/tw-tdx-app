@@ -302,10 +302,12 @@
     /* Top 2 Index Cards (加權指數 / 櫃買指數) */
     .idx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .idx-card {
-      position: relative; overflow: hidden;
+      position: relative; overflow: hidden; cursor: pointer;
       background: #0d1117; border: 1px solid var(--border); border-radius: 10px;
       padding: 10px 10px 6px; display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.1s ease, border-color 0.15s ease;
     }
+    .idx-card:active { transform: scale(0.98); border-color: var(--accent); }
     .idx-card.is-up { background: radial-gradient(120% 70% at 50% 0%, rgba(242, 54, 69, 0.22), #0b0e13 72%); border-color: rgba(242, 54, 69, 0.28); }
     .idx-card.is-down { background: radial-gradient(120% 70% at 50% 0%, rgba(34, 197, 94, 0.20), #0b0e13 72%); border-color: rgba(34, 197, 94, 0.26); }
     .idx-name { font-size: 0.84rem; font-weight: 700; color: #e6edf3; letter-spacing: 0.02em; }
@@ -341,7 +343,21 @@
       display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px;
       align-items: end; height: 118px; padding-top: 18px;
     }
-    .dist-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+    .dist-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; cursor: pointer; border-radius: 5px; padding: 2px 0; }
+    .dist-col:active { background: rgba(56, 189, 248, 0.16); }
+    .dist-mkt-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+    .dist-mkt-btn {
+      flex: 1; background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 5px 8px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    }
+    .dist-mkt-btn.active { background: #1c4e6b; border-color: var(--accent); color: #e0f2fe; }
+    .dist-modal-list { max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .dist-modal-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #080b10; border: 1px solid #1c2430; border-radius: 8px;
+      padding: 9px 10px; cursor: pointer; font-variant-numeric: tabular-nums;
+    }
+    .dist-modal-row:active { background: var(--surface2); border-color: var(--accent); }
     .dist-cnt { font-size: 0.66rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
     .dist-bar-slot { width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
     .dist-bar { width: 66%; max-width: 18px; min-height: 4px; border-radius: 3px 3px 1px 1px; transition: height 0.25s ease; }
@@ -472,7 +488,7 @@
         <!-- 中間：市場概況（總成交額、主力淨額、漲跌家數、市場情緒、11級漲跌幅分佈柱狀圖） -->
         <div class="mkt-card">
           <div class="mkt-head">
-            <div class="mkt-title">市場概況</div>
+            <div class="mkt-title">市場概況 <span style="font-size:0.68rem;color:var(--muted);font-weight:500;">點柱看名單</span></div>
             <div class="mkt-turnover">
               <span>總成交額</span>
               <span class="amt" id="mktTurnover">--</span>
@@ -613,6 +629,22 @@
       <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
       <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股 (<span id="navScreenCnt">0</span>)</span></button>
     </nav>
+  </div>
+
+  <!-- 漲跌幅區間個股清單 Modal -->
+  <div class="modal-bg" id="distModal">
+    <div class="modal" style="max-width:480px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 id="distModalTitle" style="margin:0;">區間個股清單</h3>
+        <button class="icon-btn" id="closeDistModalBtn" type="button">✕</button>
+      </div>
+      <div class="dist-mkt-tabs" id="distMktTabs">
+        <button class="dist-mkt-btn active" data-mkt="ALL" type="button">全部</button>
+        <button class="dist-mkt-btn" data-mkt="市" type="button">上市</button>
+        <button class="dist-mkt-btn" data-mkt="櫃" type="button">上櫃</button>
+      </div>
+      <div class="dist-modal-list" id="distModalList"></div>
+    </div>
   </div>
 
   <!-- CSV Import Modal -->
@@ -1613,6 +1645,82 @@
     function renderInfoPage() {
       const s = stockDB[currentCode];
       const box = document.getElementById('infoContent');
+      if (s && s.isIndex) {
+        const md = marketData || {};
+        const isTaiex = s.code === 'TAIEX';
+        const idxObj = isTaiex ? md.taiex : md.tpex;
+        const bars = s.dailyBars || [];
+        const last = bars[bars.length - 1] || { close: s.price || 0, date: md.date || '-' };
+        const p5 = bars.length >= 6 ? ((last.close - bars[bars.length - 6].close) / bars[bars.length - 6].close * 100) : null;
+        const p20 = bars.length >= 21 ? ((last.close - bars[bars.length - 21].close) / bars[bars.length - 21].close * 100) : null;
+        const ma60 = bars.length >= 60 ? bars.slice(-60).reduce((a, b) => a + b.close, 0) / 60 : null;
+        const bias60 = ma60 ? ((last.close - ma60) / ma60 * 100) : null;
+        const fPct = v => v === null ? '-' : `<b class="${v >= 0 ? 'tdx-up' : 'tdx-dn'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
+        const fYi = v => `<b class="${Number(v) >= 0 ? 'tdx-up' : 'tdx-dn'}">${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(2)}億</b>`;
+        const toYi = idxObj && idxObj.turnover_yi ? `${Number(idxObj.turnover_yi).toFixed(2)}億` : '-';
+        const totTo = md.total_turnover_yi ? `${Math.round(md.total_turnover_yi)}億` : '-';
+        const totDiff = md.turnover_diff_yi !== undefined ? fYi(md.turnover_diff_yi) : '-';
+        const qKw = encodeURIComponent(isTaiex ? '台股 加權指數 大盤' : '台股 櫃買指數 OTC');
+        if (infoTab === 'fund') {
+          box.innerHTML = `
+            <div class="card" style="padding:12px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <span class="mkt-tag">大盤指數</span>
+                <span class="mkt-tag">${isTaiex ? '集中市場 TWSE' : '上櫃市場 TPEx'}</span>
+                <span class="mkt-tag">最新 ${last.date}</span>
+              </div>
+              <p style="font-size:0.84rem;line-height:1.55;color:#dbe4ee;margin-bottom:10px;">${s.intro || ''}</p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="kpi"><div class="kl">${isTaiex ? '上市成交金額' : '上櫃成交金額'}</div><div class="kv" style="color:#f59e0b;">${toYi}</div></div>
+                <div class="kpi"><div class="kl">上市＋上櫃總成交</div><div class="kv">${totTo} <span style="font-size:0.72rem;">(${totDiff})</span></div></div>
+                <div class="kpi"><div class="kl">近 5 日漲跌幅</div><div class="kv">${fPct(p5)}</div></div>
+                <div class="kpi"><div class="kl">近 20 日漲跌幅</div><div class="kv">${fPct(p20)}</div></div>
+              </div>
+            </div>
+            <div class="card" style="padding:12px;margin-top:8px;">
+              <div style="font-size:0.88rem;font-weight:800;color:#f59e0b;margin-bottom:8px;">大盤技術與法人重點整理</div>
+              <ul style="padding-left:16px;font-size:0.82rem;line-height:1.65;color:#dbe4ee;">
+                <li><b>位階趨勢</b>：最新收盤 <b>${Number(last.close).toFixed(2)}</b>（${last.date}），近 5 日 ${fPct(p5)}、近 20 日 ${fPct(p20)}${bias60 !== null ? `，位於季線(60MA: ${ma60.toFixed(1)}) ${bias60 >= 0 ? '上方' : '下方'}（乖離 ${fPct(bias60)}）` : ''}。</li>
+                <li><b>三大法人買賣超</b>：集中市場三大法人合計 ${fYi(md.inst_net_yi || 0)}（外資 ${fYi(md.foreign_net_yi || 0)}、投信 ${fYi(md.trust_net_yi || 0)}、自營商 ${fYi(md.dealer_net_yi || 0)}）。</li>
+                <li><b>量能變化</b>：上市＋上櫃合計成交額 <b>${totTo}</b>，較前一交易日 ${totDiff}。</li>
+              </ul>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+                <a class="icon-btn" style="text-align:center;text-decoration:none;padding:8px;" target="_blank" rel="noopener" href="https://tw.stock.yahoo.com/${isTaiex ? 'quote/%5ETWII' : 'quote/%5ETWOII'}">Yahoo 大盤行情 ↗</a>
+                <a class="icon-btn" style="text-align:center;text-decoration:none;padding:8px;" target="_blank" rel="noopener" href="https://news.google.com/search?q=${qKw}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant">Google 大盤新聞 ↗</a>
+              </div>
+            </div>`;
+          return;
+        }
+        if (infoTab === 'chips') {
+          box.innerHTML = `
+            <div class="card" style="padding:12px;">
+              <div style="font-size:0.9rem;font-weight:800;margin-bottom:10px;">三大法人買賣超金額（集中市場 · ${md.date || last.date}）</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="kpi"><div class="kl">三大法人合計</div><div class="kv">${fYi(md.inst_net_yi || 0)}</div></div>
+                <div class="kpi"><div class="kl">外資及陸資</div><div class="kv">${fYi(md.foreign_net_yi || 0)}</div></div>
+                <div class="kpi"><div class="kl">投信</div><div class="kv">${fYi(md.trust_net_yi || 0)}</div></div>
+                <div class="kpi"><div class="kl">自營商合計</div><div class="kv">${fYi(md.dealer_net_yi || 0)}</div></div>
+              </div>
+              <p style="font-size:0.76rem;color:var(--muted);margin-top:10px;line-height:1.5;">註：大盤指數無單一公司集保千張大戶分級表；三大法人金額來自臺灣證券交易所 BFI82U 每日盤後官方統計。</p>
+            </div>`;
+          return;
+        }
+        if (infoTab === 'fin') {
+          box.innerHTML = `<div class="card" style="padding:18px;text-align:center;color:var(--muted);font-size:0.84rem;line-height:1.6;">
+            <b>${s.name}</b> 為全市場股價指數，無單一公司季報 EPS 與月營收資料。<br/>請切回「基本」或「籌碼」檢視成交額與三大法人動向。
+          </div>`;
+          return;
+        }
+        box.innerHTML = `
+          <div class="card" style="padding:12px;">
+            <div style="font-size:0.9rem;font-weight:800;margin-bottom:8px;">${s.name} 即時盤勢新聞</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <a class="icon-btn" style="text-align:center;text-decoration:none;padding:10px;" target="_blank" rel="noopener" href="https://news.google.com/search?q=${qKw}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant">Google 大盤新聞 ↗</a>
+              <a class="icon-btn" style="text-align:center;text-decoration:none;padding:10px;" target="_blank" rel="noopener" href="https://tw.stock.yahoo.com/tw-market/">Yahoo 台股新聞 ↗</a>
+            </div>
+          </div>`;
+        return;
+      }
       const { bigMin, smallMax } = getThresholds();
       const fmt = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '<span style="color:var(--muted)">-</span>' : `<span class="${Number(v) >= 0 ? 'up' : 'down'}">${Number(v) >= 0 ? '+' : ''}${Math.round(Number(v)).toLocaleString()}</span>`;
 
@@ -2156,6 +2264,101 @@
     const WATCHLIST_KEY = 'tw_tdx_watchlist_v1';
     const DEFAULT_WATCHLIST = ['5410', '3006', '8112'];
     let marketData = null;
+    let lastDistBuckets = [];
+    let activeDistBucketIdx = -1;
+    let activeDistMktFilter = 'ALL';
+
+    function registerMarketIndices(md) {
+      if (!md) return;
+      const toBars = arr => (arr || []).map(b => ({
+        date: b.date,
+        open: Number(b.open), high: Number(b.high), low: Number(b.low), close: Number(b.close),
+        rawOpen: Number(b.open), rawHigh: Number(b.high), rawLow: Number(b.low), rawClose: Number(b.close),
+        volume: Number(b.volume || 0),
+        inst: 0, foreign: 0, trust: 0, dealer: 0, mainNet: 0,
+      }));
+      if (md.taiex && md.taiex.bars && md.taiex.bars.length) {
+        stockDB['TAIEX'] = {
+          code: 'TAIEX', name: '加權指數', market: '大盤', sector: '台灣加權股價指數',
+          source: '官方大盤數據', isIndex: true,
+          price: md.taiex.close, change_pct: md.taiex.pct, last_date: md.date,
+          pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
+          tags: ['加權指數', '集中市場'],
+          intro: `台灣加權股價指數（^TWII）為臺灣證券交易所編製之集中市場整體股價指標。`,
+          dailyBars: toBars(md.taiex.bars),
+          quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false,
+        };
+      }
+      if (md.tpex && md.tpex.bars && md.tpex.bars.length) {
+        stockDB['TPEX'] = {
+          code: 'TPEX', name: '櫃買指數', market: '大盤', sector: '台灣櫃買中心指數',
+          source: '官方大盤數據', isIndex: true,
+          price: md.tpex.close, change_pct: md.tpex.pct, last_date: md.date,
+          pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
+          tags: ['櫃買指數', 'OTC 上櫃'],
+          intro: `櫃買指數（TPEx）為證券櫃檯買賣中心編製之上櫃股票整體股價指標，反映台灣中小型與科技成長股動能。`,
+          dailyBars: toBars(md.tpex.bars),
+          quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false,
+        };
+      }
+    }
+
+    function renderDistModalBody() {
+      const titleEl = document.getElementById('distModalTitle');
+      const listEl = document.getElementById('distModalList');
+      const bucket = lastDistBuckets[activeDistBucketIdx];
+      if (!bucket || !listEl) return;
+      let items = bucket.stocks || [];
+      if (activeDistMktFilter !== 'ALL') {
+        items = items.filter(x => (x.stock.market || '市') === activeDistMktFilter);
+      }
+      if (titleEl) {
+        const mktTag = activeDistMktFilter === 'ALL' ? '' : (activeDistMktFilter === '市' ? ' · 上市' : ' · 上櫃');
+        titleEl.textContent = `${bucket.fullTitle}${mktTag}（${items.length} 家）`;
+      }
+      if (!items.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:24px;font-size:0.82rem;">此區間目前無符合個股</div>';
+        return;
+      }
+      listEl.innerHTML = items.map(x => {
+        const s = x.stock;
+        const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+        const cls = x.pct > 0.001 ? 'tdx-up' : (x.pct < -0.001 ? 'tdx-dn' : '');
+        const pTxt = x.close > 0 ? x.close.toFixed(2) : '-';
+        const pctTxt = (x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%';
+        return `<div class="dist-modal-row" data-code="${s.code}">
+          <div class="wl-left">
+            <span class="wl-code">${s.code}</span>
+            <span class="wl-name">${s.name || ''}</span>
+            <span class="wl-mkt">(${mk})</span>
+          </div>
+          <div class="wl-right">
+            <span class="wl-price ${cls}">${pTxt}</span>
+            <span class="wl-pct ${cls}">${pctTxt}</span>
+          </div>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('.dist-modal-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const modal = document.getElementById('distModal');
+          if (modal) modal.classList.remove('open');
+          selectStock(row.dataset.code);
+          switchTab('panelChart');
+        });
+      });
+    }
+
+    function openDistModal(idx) {
+      if (!lastDistBuckets[idx]) return;
+      activeDistBucketIdx = idx;
+      activeDistMktFilter = 'ALL';
+      document.querySelectorAll('#distMktTabs .dist-mkt-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mkt === 'ALL');
+      });
+      renderDistModalBody();
+      const modal = document.getElementById('distModal');
+      if (modal) modal.classList.add('open');
+    }
 
     function getWatchlist() {
       try {
@@ -2276,40 +2479,48 @@
     }
 
     function renderMarketOverview() {
-      const stocks = Object.values(stockDB);
+      const stocks = Object.values(stockDB).filter(s => !s.isIndex);
       const buckets = [
-        { lbl: '漲停', type: 'u', cnt: 0 },
-        { lbl: '>7%',  type: 'u', cnt: 0 },
-        { lbl: '5-7',  type: 'u', cnt: 0 },
-        { lbl: '3-5',  type: 'u', cnt: 0 },
-        { lbl: '0-3',  type: 'u', cnt: 0 },
-        { lbl: '平',   type: 'f', cnt: 0 },
-        { lbl: '0-3',  type: 'd', cnt: 0 },
-        { lbl: '3-5',  type: 'd', cnt: 0 },
-        { lbl: '5-7',  type: 'd', cnt: 0 },
-        { lbl: '>7%',  type: 'd', cnt: 0 },
-        { lbl: '跌停', type: 'd', cnt: 0 },
+        { lbl: '漲停', fullTitle: '漲停（≥9.5%）',   type: 'u', cnt: 0, stocks: [] },
+        { lbl: '>7%',  fullTitle: '大漲 7%～9.5%',   type: 'u', cnt: 0, stocks: [] },
+        { lbl: '5-7',  fullTitle: '上漲 5%～7%',     type: 'u', cnt: 0, stocks: [] },
+        { lbl: '3-5',  fullTitle: '上漲 3%～5%',     type: 'u', cnt: 0, stocks: [] },
+        { lbl: '0-3',  fullTitle: '上漲 0%～3%',     type: 'u', cnt: 0, stocks: [] },
+        { lbl: '平',   fullTitle: '平盤（0%）',       type: 'f', cnt: 0, stocks: [] },
+        { lbl: '0-3',  fullTitle: '下跌 0%～3%',     type: 'd', cnt: 0, stocks: [] },
+        { lbl: '3-5',  fullTitle: '下跌 3%～5%',     type: 'd', cnt: 0, stocks: [] },
+        { lbl: '5-7',  fullTitle: '下跌 5%～7%',     type: 'd', cnt: 0, stocks: [] },
+        { lbl: '>7%',  fullTitle: '大跌 7%～9.5%',   type: 'd', cnt: 0, stocks: [] },
+        { lbl: '跌停', fullTitle: '跌停（≤-9.5%）',  type: 'd', cnt: 0, stocks: [] },
       ];
       let up = 0, flat = 0, dn = 0, latestDate = '';
       stocks.forEach(s => {
         const qt = getStockLatestQuote(s);
         if (qt.hasPct) {
           const p = qt.pct;
-          if (p >= 9.5) { buckets[0].cnt++; up++; }
-          else if (p >= 7) { buckets[1].cnt++; up++; }
-          else if (p >= 5) { buckets[2].cnt++; up++; }
-          else if (p >= 3) { buckets[3].cnt++; up++; }
-          else if (p > 0.001) { buckets[4].cnt++; up++; }
-          else if (p >= -0.001) { buckets[5].cnt++; flat++; }
-          else if (p > -3) { buckets[6].cnt++; dn++; }
-          else if (p > -5) { buckets[7].cnt++; dn++; }
-          else if (p > -7) { buckets[8].cnt++; dn++; }
-          else if (p > -9.5) { buckets[9].cnt++; dn++; }
-          else { buckets[10].cnt++; dn++; }
+          let bi = 5;
+          if (p >= 9.5) { bi = 0; up++; }
+          else if (p >= 7) { bi = 1; up++; }
+          else if (p >= 5) { bi = 2; up++; }
+          else if (p >= 3) { bi = 3; up++; }
+          else if (p > 0.001) { bi = 4; up++; }
+          else if (p >= -0.001) { bi = 5; flat++; }
+          else if (p > -3) { bi = 6; dn++; }
+          else if (p > -5) { bi = 7; dn++; }
+          else if (p > -7) { bi = 8; dn++; }
+          else if (p > -9.5) { bi = 9; dn++; }
+          else { bi = 10; dn++; }
+          buckets[bi].cnt++;
+          buckets[bi].stocks.push({ stock: s, close: qt.close, pct: p });
         }
         const d = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : (s.last_date || '');
         if (d && d > latestDate) latestDate = d;
       });
+      buckets.forEach((b, i) => {
+        if (i <= 5) b.stocks.sort((a, c) => c.pct - a.pct);
+        else b.stocks.sort((a, c) => a.pct - c.pct);
+      });
+      lastDistBuckets = buckets;
 
       const total = up + flat + dn;
       const sentPct = total > 0 ? Math.round((up / total) * 100) : 0;
@@ -2349,16 +2560,19 @@
       const wrap = document.getElementById('mktDistWrap');
       if (wrap) {
         const maxCnt = Math.max(1, ...buckets.map(b => b.cnt));
-        wrap.innerHTML = buckets.map(b => {
+        wrap.innerHTML = buckets.map((b, i) => {
           const hPct = b.cnt > 0 ? Math.max(7, Math.round((b.cnt / maxCnt) * 100)) : 4;
           const cntCls = b.type === 'u' ? 'tdx-up' : (b.type === 'd' ? 'tdx-dn' : '');
           const lblCls = (b.lbl === '漲停') ? 'u' : ((b.lbl === '跌停') ? 'd' : '');
-          return `<div class="dist-col">
+          return `<div class="dist-col" data-bidx="${i}" title="點擊查看 ${b.fullTitle} 名單">
             <span class="dist-cnt ${cntCls}">${b.cnt}</span>
             <div class="dist-bar-slot"><div class="dist-bar ${b.type}" style="height:${hPct}%;"></div></div>
             <span class="dist-lbl ${lblCls}">${b.lbl}</span>
           </div>`;
         }).join('');
+        wrap.querySelectorAll('.dist-col').forEach(col => {
+          col.addEventListener('click', () => openDistModal(Number(col.dataset.bidx)));
+        });
       }
 
       const elUpC = document.getElementById('tugUpCnt');
@@ -2417,6 +2631,7 @@
     }
 
     function renderHome() {
+      if (marketData) registerMarketIndices(marketData);
       renderIndexCards();
       renderMarketOverview();
       renderHomeWatchlist();
@@ -2741,6 +2956,29 @@
       }, { passive: false });
       const wlBtn = document.getElementById('wlAddCurrentBtn');
       if (wlBtn) wlBtn.addEventListener('click', () => addToWatchlist(currentCode));
+      const cTaiex = document.getElementById('cardTaiex');
+      const cTpex = document.getElementById('cardTpex');
+      if (cTaiex) cTaiex.addEventListener('click', () => {
+        if (marketData) registerMarketIndices(marketData);
+        if (stockDB['TAIEX']) { selectStock('TAIEX'); switchTab('panelChart'); }
+        else showToast('加權指數資料載入中…');
+      });
+      if (cTpex) cTpex.addEventListener('click', () => {
+        if (marketData) registerMarketIndices(marketData);
+        if (stockDB['TPEX']) { selectStock('TPEX'); switchTab('panelChart'); }
+        else showToast('櫃買指數資料載入中…');
+      });
+      const distModal = document.getElementById('distModal');
+      const closeDistBtn = document.getElementById('closeDistModalBtn');
+      if (closeDistBtn && distModal) closeDistBtn.addEventListener('click', () => distModal.classList.remove('open'));
+      if (distModal) distModal.addEventListener('click', e => { if (e.target === distModal) distModal.classList.remove('open'); });
+      document.querySelectorAll('#distMktTabs .dist-mkt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDistMktFilter = btn.dataset.mkt;
+          document.querySelectorAll('#distMktTabs .dist-mkt-btn').forEach(x => x.classList.toggle('active', x === btn));
+          renderDistModalBody();
+        });
+      });
       window.addEventListener('resize', () => { drawChart(); renderIndexCards(); if (infoTab === 'chips') renderInfoPage(); });
     }
 
@@ -2874,6 +3112,7 @@
             const rm = await fetch('./data/market.json?t=' + Date.now());
             if (rm.ok) {
               marketData = await rm.json();
+              if (typeof registerMarketIndices === 'function') registerMarketIndices(marketData);
             }
           } catch (e) {}
           if (typeof renderHome === 'function') renderHome();
