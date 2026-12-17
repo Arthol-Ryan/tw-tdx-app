@@ -1486,20 +1486,102 @@
         setTimeout(() => drawChipComboChart(recent), 20);
 
       } else if (infoTab === 'fund') {
+        const ySfx = s.market === '櫃' ? 'TWO' : 'TW';
+        const bars = s.dailyBars || [];
+        const last = bars[bars.length - 1] || {};
+        const b5 = bars.length > 5 ? bars[bars.length - 6] : null;
+        const b20 = bars.length > 20 ? bars[bars.length - 21] : null;
+        const chg5 = (b5 && b5.close) ? ((last.close - b5.close) / b5.close * 100) : null;
+        const chg20 = (b20 && b20.close) ? ((last.close - b20.close) / b20.close * 100) : null;
+        const ma60Bars = bars.slice(-60);
+        const ma60 = ma60Bars.length >= 20 ? (ma60Bars.reduce((a, b) => a + (b.close || 0), 0) / ma60Bars.length) : null;
+        const bias60 = (ma60 && last.close) ? ((last.close - ma60) / ma60 * 100) : null;
+
+        const r5 = bars.slice(-5);
+        const r20 = bars.slice(-20);
+        const sumK = (arr, k) => arr.reduce((a, b) => a + (Number(b[k]) || 0), 0);
+        const inst5 = sumK(r5, 'inst'), inst20 = sumK(r20, 'inst');
+        const for5 = sumK(r5, 'foreign'), tru5 = sumK(r5, 'trust');
+        const lastFp = Number.isFinite(Number(last.foreignPct)) ? Number(last.foreignPct).toFixed(2) + '%' : null;
+        const tdLast = calcTdccPct(last.tdcc, bigMin, smallMax);
+
+        const latestRev = (s.revenues || [])[0] || null;
+        const latestQ = (s.quarters || [])[0] || null;
+        const newsList = (s.news || []).slice(0, 5);
+
+        const pctStr = v => v === null ? '-' : `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+        const lotStr = v => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString()}張</span>`;
+
+        const points = [];
+        if (last.close) {
+          let t = `最新收盤 <b>${Number(last.close).toFixed(2)}</b>（${last.date || '-'}）`;
+          if (chg5 !== null) t += `，近5日 ${pctStr(chg5)}`;
+          if (chg20 !== null) t += `、近20日 ${pctStr(chg20)}`;
+          if (bias60 !== null) t += `，目前位於季線(60MA)<b>${bias60 >= 0 ? '上方' : '下方'}</b>（乖離 ${pctStr(bias60)}）`;
+          points.push(`<li><b>價量趨勢：</b>${t}。</li>`);
+        }
+        if (r5.length) {
+          let c = `近5日三大法人合計 ${lotStr(inst5)}（外資 ${lotStr(for5)}、投信 ${lotStr(tru5)}），近20日累計 ${lotStr(inst20)}`;
+          if (lastFp) c += `；最新外資持股 <b>${lastFp}</b>`;
+          if (tdLast.big !== null) c += `、大戶(≥${bigMin}張) <b>${tdLast.big}%</b>／散戶(≤${smallMax}張) <b>${tdLast.small}%</b>`;
+          points.push(`<li><b>籌碼動向：</b>${c}。</li>`);
+        }
+        if (latestRev || latestQ) {
+          const fp = [];
+          if (latestRev) fp.push(`${latestRev.m} 單月營收 <b>${latestRev.rev}</b>（月增 ${pctStr(Number(latestRev.mom))}／年增 ${pctStr(Number(latestRev.yoy))}）`);
+          if (latestQ) {
+            let qs = `${latestQ.q} 單季 EPS <b>${latestQ.eps}元</b>`;
+            if (latestQ.gm !== null && latestQ.gm !== undefined) qs += `、毛利率 <b>${latestQ.gm}%</b>`;
+            if (latestQ.om !== null && latestQ.om !== undefined) qs += `、營益率 <b>${latestQ.om}%</b>`;
+            if (latestQ.roe !== null && latestQ.roe !== undefined) qs += `、ROE <b>${latestQ.roe}%</b>`;
+            fp.push(qs);
+          }
+          points.push(`<li><b>營運財報：</b>${fp.join('；')}。</li>`);
+        }
+        if (s.pe || s.pb || s.dy) {
+          points.push(`<li><b>評價水準：</b>本益比 <b>${s.pe || '-'}</b>、股價淨值比 <b>${s.pb || '-'}</b>、現金殖利率 <b>${s.dy ? s.dy + '%' : '-'}</b>。</li>`);
+        }
+
+        const newsDigestHtml = newsList.length
+          ? `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
+              <div style="font-size:0.76rem;color:#7dd3fc;font-weight:700;margin-bottom:5px;">最新相關新聞與重訊（${newsList.length} 則）</div>
+              <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:0.76rem;line-height:1.45;">
+                ${newsList.map(n => `<li>${n.url ? `<a href="${n.url}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none;">${n.title} ↗</a>` : `<span>${n.title}</span>`} <span style="color:var(--muted);font-size:0.68rem;">(${n.source || '公告'} ${String(n.time || '').slice(0, 10)})</span></li>`).join('')}
+              </ul>
+            </div>`
+          : `<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;font-size:0.75rem;color:var(--muted);">暫無已快取之近期新聞，可點下方按鈕即時查看最新報導。</div>`;
+
+        const bizHtml = s.business
+          ? `<div style="margin-bottom:6px;line-height:1.55;color:#e6edf3;">${s.business}</div>`
+          : '';
+        const introHtml = `<div style="font-size:0.76rem;color:var(--muted);line-height:1.5;">${s.intro || '暫無個股介紹'}</div>`;
+
         box.innerHTML = `
           <div class="profile-card">
             <div class="tag-row">
               <span class="cat-tag">${s.market === '市' ? '上市' : '上櫃'} · ${s.sector}</span>
-              <span class="cat-tag">股本 ${s.capital}</span>
+              <span class="cat-tag">股本 ${s.capital || '-'}</span>
               ${(s.tags || []).map(t => `<span class="cat-tag">#${t}</span>`).join('')}
             </div>
-            <div>${s.intro || '暫無個股介紹'}</div>
+            ${bizHtml}
+            ${introHtml}
+            <div style="margin-top:8px;display:flex;gap:6px;">
+              <a href="https://tw.stock.yahoo.com/quote/${s.code}.${ySfx}/profile" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">詳細公司業務 (Yahoo) ↗</a>
+              <a href="https://news.google.com/search?q=${encodeURIComponent((s.name || '') + ' ' + s.code)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">Google 即時新聞 ↗</a>
+            </div>
           </div>
           <div class="kpi-grid">
             <div class="kpi"><div class="lbl">本益比 PE</div><div class="val">${s.pe || '-'}</div></div>
             <div class="kpi"><div class="lbl">淨值比 PB</div><div class="val">${s.pb || '-'}</div></div>
             <div class="kpi"><div class="lbl">現金殖利率</div><div class="val">${s.dy ? s.dy + '%' : '-'}</div></div>
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
+          </div>
+          <div class="profile-card" style="margin-top:8px;">
+            <div style="font-size:0.84rem;font-weight:800;color:#fcd34d;margin-bottom:6px;">近期動態與綜合重點整理</div>
+            <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:0.78rem;line-height:1.5;color:#dbeafe;">
+              ${points.join('') || '<li>尚無足夠歷史資料可整理。</li>'}
+            </ul>
+            ${newsDigestHtml}
           </div>`;
 
       } else if (infoTab === 'fin') {
@@ -2307,6 +2389,12 @@
                   if (full.revenues && full.revenues.length) stockDB[code].revenues = full.revenues;
                   if (full.quarters && full.quarters.length) stockDB[code].quarters = full.quarters;
                   if (full.eps !== undefined) stockDB[code].eps = full.eps;
+                  if (full.gm !== undefined) stockDB[code].gm = full.gm;
+                  if (full.om !== undefined) stockDB[code].om = full.om;
+                  if (full.roe !== undefined) stockDB[code].roe = full.roe;
+                  if (full.capital && full.capital !== '-') stockDB[code].capital = full.capital;
+                  if (full.intro) stockDB[code].intro = full.intro;
+                  if (full.business) stockDB[code].business = full.business;
                   if (full.news && full.news.length) stockDB[code].news = full.news;
                   stockDB[code].source = '雲端真實數據';
                   stockDB[code].cache = {};
