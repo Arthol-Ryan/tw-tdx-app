@@ -1077,6 +1077,47 @@
       modal.classList.add('open');
     }
 
+    function renderHeaderAndQuote() {
+      const s = stockDB[currentCode];
+      if (!s) return;
+      const bars = getBarsForTimeframe(s, '1d', isAdjusted);
+      const last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
+      const prev = bars.length > 1 ? bars[bars.length - 2] : last;
+      const diff = last.close - prev.close;
+      const pct = prev.close ? (diff / prev.close * 100) : 0;
+      const cls = diff >= 0 ? 'up' : 'down';
+      const volAvg5 = bars.slice(-6, -1).reduce((a, b) => a + (b.volume || 0), 0) / Math.max(1, Math.min(5, bars.length - 1));
+      const volRatio = volAvg5 > 0 ? (last.volume / volAvg5) : 1;
+
+      const hdr = document.getElementById('headerTitle');
+      if (hdr) {
+        hdr.innerHTML = `
+          <span class="nm">${s.name}</span>
+          <span class="cd">${s.code}</span>
+          <span class="mkt-tag">${s.market || '市'}</span>
+          <span class="demo-tag">${s.source || '範例行情'}</span>`;
+      }
+      const qg = document.getElementById('quoteGrid');
+      if (qg) {
+        qg.innerHTML = `
+          <div>
+            <div class="q-big ${cls}">${Number(last.close).toFixed(2)}</div>
+            <div class="q-diff ${cls}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)} ${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>
+          </div>
+          <div class="q-right">
+            <span>今開<b>${Number(last.open).toFixed(2)}</b></span>
+            <span>量比<b>${volRatio.toFixed(2)}</b></span>
+            <span>量<b>${Math.round(last.volume || 0).toLocaleString()}張</b></span>
+            <span>最高<b>${Number(last.high).toFixed(2)}</b></span>
+            <span>本益比<b>${s.pe || '-'}</b></span>
+            <span>殖利率<b>${s.dy ? s.dy + '%' : '-'}</b></span>
+            <span>最低<b>${Number(last.low).toFixed(2)}</b></span>
+            <span>淨值比<b>${s.pb || '-'}</b></span>
+            <span>類股<b>${s.sector || '台股'}</b></span>
+          </div>`;
+      }
+    }
+
     function renderEmaStrip() {
       const el = document.getElementById('emaStrip');
       el.innerHTML = EMA_CONFIG.map((ec, i) => `
