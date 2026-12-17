@@ -510,7 +510,6 @@
         </div>
       </div>
       <button class="adj-btn on" id="adjToggleBtn">還原權息</button>
-      <button class="adj-btn" id="chartCfgBtn" type="button" title="K線設定" style="margin-left:4px;padding:3px 7px;">⚙️</button>
     </div>
 
     <main class="main-view">
@@ -692,37 +691,6 @@
       <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
       <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股 (<span id="navScreenCnt">0</span>)</span></button>
     </nav>
-  </div>
-
-  <!-- K線設定 Modal（通達信通用設置） -->
-  <div class="modal-bg" id="chartCfgModal">
-    <div class="modal" style="max-width:440px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <h3 style="margin:0;">⚙️ K 線圖表設定</h3>
-        <button class="icon-btn" id="closeChartCfgBtn" type="button">✕</button>
-      </div>
-      <div class="cfg-row">
-        <div class="cfg-txt">
-          <div class="ct">主圖指標不影響座標</div>
-          <div class="cd">Y 軸僅依 K 線高低價縮放，避免遠離均線壓縮 K 棒</div>
-        </div>
-        <label class="tdx-switch"><input type="checkbox" id="cfgNoAffectAxis" checked /><span class="tdx-slider"></span></label>
-      </div>
-      <div class="cfg-row">
-        <div class="cfg-txt">
-          <div class="ct">指標輸出值漲跌箭頭</div>
-          <div class="cd">在主圖與副圖指標數值後方顯示紅 ↑ / 綠 ↓ 方向箭頭</div>
-        </div>
-        <label class="tdx-switch"><input type="checkbox" id="cfgValArrow" checked /><span class="tdx-slider"></span></label>
-      </div>
-      <div class="cfg-row">
-        <div class="cfg-txt">
-          <div class="ct">未回補跳空缺口標記</div>
-          <div class="cd">以通達信灰色長條標示尚未回補的向上／向下跳空缺口</div>
-        </div>
-        <label class="tdx-switch"><input type="checkbox" id="cfgShowGaps" checked /><span class="tdx-slider"></span></label>
-      </div>
-    </div>
   </div>
 
   <!-- 漲跌幅區間個股清單 Modal -->
@@ -2434,15 +2402,7 @@
     let marketData = null;
     let lastDistBuckets = [];
     let mktMode = 'breadth'; // 'inst' | 'breadth' | 'sentiment'
-    const CHART_CFG_KEY = 'tw_tdx_chart_cfg_v1';
-    let chartCfg = { indNoAffectAxis: true, indValArrow: true, showGaps: true };
-    try {
-      const savedCfg = JSON.parse(localStorage.getItem(CHART_CFG_KEY) || 'null');
-      if (savedCfg && typeof savedCfg === 'object') chartCfg = Object.assign(chartCfg, savedCfg);
-    } catch (e) {}
-    function saveChartCfg() {
-      try { localStorage.setItem(CHART_CFG_KEY, JSON.stringify(chartCfg)); } catch (e) {}
-    }
+    const chartCfg = { indNoAffectAxis: true, indValArrow: true, showGaps: true };
 
     function setMktMode(mode) {
       mktMode = mode;
@@ -3363,30 +3323,7 @@
       document.querySelectorAll('.mkt-kpi[data-mktmode]').forEach(kpi => {
         kpi.addEventListener('click', () => setMktMode(kpi.dataset.mktmode));
       });
-      const cfgBtn = document.getElementById('chartCfgBtn');
-      const cfgModal = document.getElementById('chartCfgModal');
-      const closeCfgBtn = document.getElementById('closeChartCfgBtn');
-      const cbNoAxis = document.getElementById('cfgNoAffectAxis');
-      const cbArrow = document.getElementById('cfgValArrow');
-      const cbGaps = document.getElementById('cfgShowGaps');
-      if (cbNoAxis) cbNoAxis.checked = !!chartCfg.indNoAffectAxis;
-      if (cbArrow) cbArrow.checked = !!chartCfg.indValArrow;
-      if (cbGaps) cbGaps.checked = !!chartCfg.showGaps;
-      if (cfgBtn && cfgModal) cfgBtn.addEventListener('click', () => cfgModal.classList.add('open'));
-      if (closeCfgBtn && cfgModal) closeCfgBtn.addEventListener('click', () => cfgModal.classList.remove('open'));
-      if (cfgModal) cfgModal.addEventListener('click', e => { if (e.target === cfgModal) cfgModal.classList.remove('open'); });
-      [
-        [cbNoAxis, 'indNoAffectAxis'],
-        [cbArrow, 'indValArrow'],
-        [cbGaps, 'showGaps'],
-      ].forEach(([cb, key]) => {
-        if (!cb) return;
-        cb.addEventListener('change', () => {
-          chartCfg[key] = cb.checked;
-          saveChartCfg();
-          drawChart();
-        });
-      });
+
       window.addEventListener('resize', () => { drawChart(); renderIndexCards(); if (mktMode === 'inst') drawMktInstChart(); if (mktMode === 'sentiment') drawMktSentimentChart(); if (infoTab === 'chips') renderInfoPage(); });
     }
 
