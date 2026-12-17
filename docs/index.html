@@ -315,17 +315,37 @@
     .badge.buy { background: var(--up-bg); color: var(--up); }
     .badge.match { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
 
-    /* Bottom Navigation */
+    /* Bottom Navigation (6 tabs) */
     .bottom-nav {
       height: 48px; background: var(--surface); border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(5, 1fr); flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(6, 1fr); flex-shrink: 0;
       padding-bottom: env(safe-area-inset-bottom);
     }
     .nav-btn {
       background: transparent; border: none; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; font-size: 0.68rem; white-space: nowrap; cursor: pointer;
+      gap: 2px; font-size: 0.63rem; white-space: nowrap; cursor: pointer;
     }
+    #panelWatch { gap: 10px; padding: 4px 2px 10px; overflow-y: auto; }
+
+    /* Sector Heatmap (通達信風格熱門類股熱力圖) */
+    .hm-grid-up {
+      display: grid; grid-template-columns: 1.18fr 1.06fr 1fr 0.93fr 0.88fr;
+      gap: 3px;
+    }
+    .hm-grid-dn {
+      display: grid; grid-template-columns: 0.88fr 0.93fr 1fr 1.06fr 1.18fr;
+      gap: 3px; margin-top: 6px;
+    }
+    .hm-tile {
+      border-radius: 3px; padding: 10px 3px; text-align: center; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 58px; line-height: 1.25; transition: transform 0.1s ease, filter 0.12s;
+      user-select: none;
+    }
+    .hm-tile:active { transform: scale(0.96); filter: brightness(1.08); }
+    .hm-nm { font-size: 0.72rem; font-weight: 800; word-break: keep-all; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .hm-pct { font-size: 0.72rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .nav-btn .ico { font-size: 1.08rem; }
     .nav-btn.active { color: var(--up); font-weight: 700; }
 
@@ -690,7 +710,18 @@
           </div>
         </div>
 
-        <!-- 下方：自選股 -->
+        <!-- 下方：熱門類股熱力圖 -->
+        <div class="home-block">
+          <div class="home-block-head">
+            <span>🔥 熱門類股 <span class="sub" id="hmSub">點類股看K線與龍頭</span></span>
+            <span class="sub" id="hmCount"></span>
+          </div>
+          <div id="homeSectorHeatmap"></div>
+        </div>
+      </section>
+
+      <!-- 0B. 自選股獨立分頁 -->
+      <section class="panel" id="panelWatch">
         <div class="home-block">
           <div class="home-block-head">
             <span>⭐ 自選股 <span class="sub" id="wlCount">(3)</span></span>
@@ -792,10 +823,11 @@
 
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="panelHome"><span class="ico">🏠</span><span>首頁</span></button>
+      <button class="nav-btn" data-tab="panelWatch"><span class="ico">⭐</span><span>自選</span></button>
       <button class="nav-btn" data-tab="panelChart"><span class="ico">📈</span><span>K線</span></button>
       <button class="nav-btn" data-tab="panelInfo"><span class="ico">📰</span><span>資訊</span></button>
       <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
-      <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股 (<span id="navScreenCnt">0</span>)</span></button>
+      <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股(<span id="navScreenCnt">0</span>)</span></button>
     </nav>
   </div>
 
@@ -3195,11 +3227,11 @@
           const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
           const v = Math.max(0, Number(pt.vol || 0));
           const isBuy = pt.price > prevP ? true : (pt.price < prevP ? false : (pt.price >= pt.avg));
-          const r = avgV > 0 ? (v / avgV) : 1;
+          const barAmtWan = (Number(pt.price || 0) * v) / 10.0;
           let wXL = 0, wL = 0, wM = 0, wS = 0;
-          if (r >= 2.2) { wXL = 0.45; wL = 0.30; wM = 0.15; wS = 0.10; }
-          else if (r >= 1.3) { wXL = 0.15; wL = 0.38; wM = 0.27; wS = 0.20; }
-          else if (r >= 0.7) { wXL = 0.04; wL = 0.18; wM = 0.42; wS = 0.36; }
+          if (barAmtWan >= 600) { wXL = 0.45; wL = 0.30; wM = 0.15; wS = 0.10; }
+          else if (barAmtWan >= 200) { wXL = 0.18; wL = 0.38; wM = 0.26; wS = 0.18; }
+          else if (barAmtWan >= 60) { wXL = 0.05; wL = 0.20; wM = 0.40; wS = 0.35; }
           else { wXL = 0.0; wL = 0.08; wM = 0.28; wS = 0.64; }
           if (isBuy) {
             acc.outer += v; acc.xlBuy += v * wXL; acc.lBuy += v * wL; acc.mBuy += v * wM; acc.sBuy += v * wS;
@@ -3271,7 +3303,7 @@
           <div class="of-tier-top"><span class="nm" style="color:#facc15;">主力淨</span><b>${fmtNet(mainNet)}</b></div>
           <div class="of-tier-sub"><span>特大+大單</span><span style="color:#cbd5e1;">佔${mainShare.toFixed(0)}%</span></div>
         </div>
-        <div class="of-foot">單位：張<br/>特大≥50 · 大≥15<br/>中5–14 · 小&lt;5</div>`;
+        <div class="of-foot">單位：張(單筆金額)<br/>特大≥300萬 · 大≥100萬<br/>中30–100萬 · 小&lt;30萬</div>`;
     }
 
     // =====================================================
@@ -5052,10 +5084,81 @@
       });
     }
 
+    function renderHomeSectorHeatmap() {
+      const box = document.getElementById('homeSectorHeatmap');
+      const cntEl = document.getElementById('hmCount');
+      if (!box) return;
+      const map = {};
+      Object.values(stockDB).forEach(s => {
+        if (!s || s.isIndex || s.isSector) return;
+        const sec = (s.sector || '').trim();
+        if (!sec || sec === '其他' || sec === '匯入') return;
+        const q = getStockLatestQuote(s);
+        if (!q.hasPct) return;
+        if (!map[sec]) map[sec] = { name: sec, sum: 0, cnt: 0 };
+        map[sec].sum += q.pct;
+        map[sec].cnt += 1;
+      });
+      const allSecs = Object.values(map)
+        .filter(x => x.cnt >= 2)
+        .map(x => ({ name: x.name, avgPct: x.sum / x.cnt, cnt: x.cnt }));
+      if (!allSecs.length) {
+        box.innerHTML = '<div style="font-size:0.76rem;color:var(--muted);padding:12px 4px;text-align:center;">類股資料載入中…</div>';
+        return;
+      }
+      if (cntEl) cntEl.textContent = `共 ${allSecs.length} 類股`;
+
+      const upSecs = allSecs.filter(x => x.avgPct > 0).sort((a, b) => b.avgPct - a.avgPct).slice(0, 10);
+      const dnRaw = allSecs.filter(x => x.avgPct < 0).sort((a, b) => a.avgPct - b.avgPct).slice(0, 10);
+      // 綠區依通達信排版：左邊小跌(淺綠) → 右邊大跌(深綠)
+      const dnRow1 = dnRaw.slice(5, 10).reverse();
+      const dnRow2 = dnRaw.slice(0, 5).reverse();
+      const dnOrdered = dnRaw.length > 5 ? dnRow1.concat(dnRow2) : dnRaw.slice().reverse();
+
+      const upStyle = p => {
+        if (p >= 2.5) return 'background:#e5484d;color:#ffffff;';
+        if (p >= 1.7) return 'background:#ee6868;color:#ffffff;';
+        if (p >= 1.1) return 'background:#f48d8d;color:#ffffff;';
+        if (p >= 0.5) return 'background:#f9b8b8;color:#b91c1c;';
+        return 'background:#fde0e0;color:#c53030;';
+      };
+      const dnStyle = p => {
+        if (p <= -2.5) return 'background:#48b050;color:#ffffff;';
+        if (p <= -1.7) return 'background:#69c46f;color:#ffffff;';
+        if (p <= -1.1) return 'background:#92d996;color:#14532d;';
+        if (p <= -0.5) return 'background:#bfe9c1;color:#166534;';
+        return 'background:#dff6e1;color:#166534;';
+      };
+
+      const renderTiles = (arr, styleFn) => arr.map(x => {
+        const s = styleFn(x.avgPct);
+        const pctTxt = `${x.avgPct > 0 ? '+' : ''}${x.avgPct.toFixed(2)}%`;
+        return `<div class="hm-tile" data-sec="${x.name}" style="${s}" title="${x.name} (${x.cnt}檔) ${pctTxt}">
+          <span class="hm-nm">${x.name}</span>
+          <span class="hm-pct">${pctTxt}</span>
+        </div>`;
+      }).join('');
+
+      let out = '';
+      if (upSecs.length) {
+        const cols = upSecs.length >= 5 ? '' : ` style="grid-template-columns:repeat(${upSecs.length},1fr);"`;
+        out += `<div class="hm-grid-up"${cols}>${renderTiles(upSecs, upStyle)}</div>`;
+      }
+      if (dnOrdered.length) {
+        const cols = dnOrdered.length >= 5 ? '' : ` style="grid-template-columns:repeat(${dnOrdered.length},1fr);"`;
+        out += `<div class="hm-grid-dn"${cols}>${renderTiles(dnOrdered, dnStyle)}</div>`;
+      }
+      box.innerHTML = out;
+      box.querySelectorAll('.hm-tile').forEach(tile => {
+        tile.addEventListener('click', () => openSectorPage(tile.dataset.sec));
+      });
+    }
+
     function renderHome() {
       if (marketData) registerMarketIndices(marketData);
       renderIndexCards();
       renderMarketOverview();
+      renderHomeSectorHeatmap();
       renderHomeWatchlist();
       if (mktMode === 'inst') drawMktInstChart();
       if (mktMode === 'sentiment') drawMktSentimentChart();
@@ -5066,10 +5169,11 @@
       const target = document.getElementById(tabId);
       if (target) target.classList.add('active');
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
-      document.body.classList.toggle('on-home', tabId === 'panelHome');
+      document.body.classList.toggle('on-home', tabId === 'panelHome' || tabId === 'panelWatch');
       document.body.classList.toggle('on-chart', tabId === 'panelChart');
       document.body.classList.toggle('hide-stock-header', tabId === 'panelFormula' || tabId === 'panelScreener');
       if (tabId === 'panelHome') setTimeout(renderHome, 30);
+      if (tabId === 'panelWatch') setTimeout(renderHomeWatchlist, 30);
       if (tabId === 'panelChart') setTimeout(drawChart, 30);
       if (tabId === 'panelInfo') renderInfoPage();
     }
