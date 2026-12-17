@@ -1122,22 +1122,254 @@
       return { emas, ma5, ma10, ma20, ma60, bollUp, bollLo, volMa5, volMa10, K, D, J, DIF, DEA, OSC, rsi6, rsi12, rsi24 };
     }
 
-    function createFormulaFuncs(bars) {
-      const n = bars.length, C = bars.map(b => b.close), H = bars.map(b => b.high), L = bars.map(b => b.low);
-      const MA = (x, p) => computeMAArray(makeSeries(x, n), p);
-      const EMA = (x, p) => computeEMAArray(makeSeries(x, n), p);
-      const REF = (x, p = 1) => { const s = makeSeries(x, n), k = Math.max(0, Math.round(p)); return s.map((_, i) => i - k >= 0 ? s[i - k] : null); };
-      const HHV = (x, p) => { const s = makeSeries(x, n), k = Math.max(1, Math.round(p)); return s.map((_, i) => { let m = -Infinity; for (let j = Math.max(0, i - k + 1); j <= i; j++) if (s[j] != null) m = Math.max(m, s[j]); return isFinite(m) ? m : null; }); };
-      const LLV = (x, p) => { const s = makeSeries(x, n), k = Math.max(1, Math.round(p)); return s.map((_, i) => { let m = Infinity; for (let j = Math.max(0, i - k + 1); j <= i; j++) if (s[j] != null) m = Math.min(m, s[j]); return isFinite(m) ? m : null; }); };
-      const SUM = (x, p) => { const s = makeSeries(x, n), k = Math.max(1, Math.round(p)); return s.map((_, i) => { let t = 0; for (let j = Math.max(0, i - k + 1); j <= i; j++) t += (s[j] ?? 0); return t; }); };
-      const STD = (x, p) => { const s = makeSeries(x, n), k = Math.max(1, Math.round(p)), ma = MA(s, k); return s.map((_, i) => { if (i < k - 1 || ma[i] == null) return null; let v = 0; for (let j = i - k + 1; j <= i; j++) v += Math.pow((s[j] ?? 0) - ma[i], 2); return Math.sqrt(v / k); }); };
+    // =====================================================
+    // 2B. 通達信高相容公式編譯引擎（支援多行語句、{註解}、修飾符、核心函數與繪圖函數）
+    // =====================================================
+    const TDX_COLORS = {
+      COLORRED: '#f23645', COLORLIRED: '#fb7185',
+      COLORGREEN: '#22c55e', COLORLIGREEN: '#4ade80',
+      COLORBLUE: '#3b82f6', COLORLIBLUE: '#60a5fa',
+      COLORYELLOW: '#facc15', COLORWHITE: '#ffffff',
+      COLORGRAY: '#94a3b8', COLORLIGRAY: '#cbd5e1',
+      COLORMAGENTA: '#e879f9', COLORLIMAGENTA: '#f0abfc',
+      COLORCYAN: '#22d3ee', COLORLICYAN: '#67e8f9',
+      COLORBROWN: '#d97706', COLORORANGE: '#f97316',
+      COLORBLACK: '#64748b'
+    };
+
+    function createFormulaFuncs(bars, graphicsOut) {
+      const n = bars.length;
+      const C = bars.map(b => b.close), H = bars.map(b => b.high), L = bars.map(b => b.low), O = bars.map(b => b.open), V = bars.map(b => b.volume);
+      const asNum = (x, def = 1) => {
+        if (Array.isArray(x)) {
+          for (let i = x.length - 1; i >= 0; i--) if (x[i] != null && isFinite(x[i])) return Number(x[i]);
+          return def;
+        }
+        return (x != null && isFinite(Number(x))) ? Number(x) : def;
+      };
+      const MA = (x, p) => computeMAArray(makeSeries(x, n), asNum(p, 5));
+      const EMA = (x, p) => computeEMAArray(makeSeries(x, n), asNum(p, 12));
+      const EXPMA = (x, p) => EMA(x, p);
+      // 通達信 SMA(X, N, M): Y = (M*X + (N-M)*Y') / N
+      const SMA = (x, p, m = 1) => {
+        const s = makeSeries(x, n), N = Math.max(1, asNum(p, 5)), M = Math.max(0.0001, asNum(m, 1));
+        const out = new Array(n).fill(null);
+        let prev = null;
+        for (let i = 0; i < n; i++) {
+          const v = s[i];
+          if (v == null || !isFinite(v)) continue;
+          prev = prev === null ? v : (M * v + (N - M) * prev) / N;
+          out[i] = prev;
+        }
+        return out;
+      };
+      const WMA = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(1, Math.round(asNum(p, 5))), out = new Array(n).fill(null);
+        const den = k * (k + 1) / 2;
+        for (let i = k - 1; i < n; i++) {
+          let sum = 0, ok = true;
+          for (let j = 0; j < k; j++) { const v = s[i - j]; if (v == null) { ok = false; break; } sum += v * (k - j); }
+          if (ok) out[i] = sum / den;
+        }
+        return out;
+      };
+      const DMA = (x, a) => {
+        const sx = makeSeries(x, n), sa = makeSeries(a, n), out = new Array(n).fill(null);
+        let prev = null;
+        for (let i = 0; i < n; i++) {
+          const vx = sx[i], va = Math.max(0, Math.min(1, sa[i] ?? 0));
+          if (vx == null || !isFinite(vx)) continue;
+          prev = prev === null ? vx : va * vx + (1 - va) * prev;
+          out[i] = prev;
+        }
+        return out;
+      };
+      const REF = (x, p = 1) => {
+        const s = makeSeries(x, n);
+        if (Array.isArray(p)) {
+          return s.map((_, i) => { const k = Math.max(0, Math.round(p[i] ?? 0)); return i - k >= 0 ? s[i - k] : null; });
+        }
+        const k = Math.max(0, Math.round(asNum(p, 1)));
+        return s.map((_, i) => i - k >= 0 ? s[i - k] : null);
+      };
+      const HHV = (x, p) => {
+        const s = makeSeries(x, n), k = Math.round(asNum(p, 0));
+        return s.map((_, i) => {
+          const st = k <= 0 ? 0 : Math.max(0, i - k + 1);
+          let m = -Infinity;
+          for (let j = st; j <= i; j++) if (s[j] != null && isFinite(s[j])) m = Math.max(m, s[j]);
+          return isFinite(m) ? m : null;
+        });
+      };
+      const LLV = (x, p) => {
+        const s = makeSeries(x, n), k = Math.round(asNum(p, 0));
+        return s.map((_, i) => {
+          const st = k <= 0 ? 0 : Math.max(0, i - k + 1);
+          let m = Infinity;
+          for (let j = st; j <= i; j++) if (s[j] != null && isFinite(s[j])) m = Math.min(m, s[j]);
+          return isFinite(m) ? m : null;
+        });
+      };
+      const HHVBARS = (x, p) => {
+        const s = makeSeries(x, n), k = Math.round(asNum(p, 0));
+        return s.map((_, i) => {
+          const st = k <= 0 ? 0 : Math.max(0, i - k + 1);
+          let m = -Infinity, best = i;
+          for (let j = st; j <= i; j++) if (s[j] != null && s[j] >= m) { m = s[j]; best = j; }
+          return isFinite(m) ? (i - best) : null;
+        });
+      };
+      const LLVBARS = (x, p) => {
+        const s = makeSeries(x, n), k = Math.round(asNum(p, 0));
+        return s.map((_, i) => {
+          const st = k <= 0 ? 0 : Math.max(0, i - k + 1);
+          let m = Infinity, best = i;
+          for (let j = st; j <= i; j++) if (s[j] != null && s[j] <= m) { m = s[j]; best = j; }
+          return isFinite(m) ? (i - best) : null;
+        });
+      };
+      const SUM = (x, p) => {
+        const s = makeSeries(x, n), k = Math.round(asNum(p, 0));
+        return s.map((_, i) => {
+          const st = k <= 0 ? 0 : Math.max(0, i - k + 1);
+          let t = 0; for (let j = st; j <= i; j++) t += (s[j] ?? 0);
+          return t;
+        });
+      };
+      const STD = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(1, Math.round(asNum(p, 20))), ma = MA(s, k);
+        return s.map((_, i) => {
+          if (i < k - 1 || ma[i] == null) return null;
+          let v = 0; for (let j = i - k + 1; j <= i; j++) v += Math.pow((s[j] ?? 0) - ma[i], 2);
+          return k > 1 ? Math.sqrt(v / (k - 1)) : 0;
+        });
+      };
+      const STDP = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(1, Math.round(asNum(p, 20))), ma = MA(s, k);
+        return s.map((_, i) => {
+          if (i < k - 1 || ma[i] == null) return null;
+          let v = 0; for (let j = i - k + 1; j <= i; j++) v += Math.pow((s[j] ?? 0) - ma[i], 2);
+          return Math.sqrt(v / k);
+        });
+      };
+      const VAR = (x, p) => STD(x, p).map(v => v == null ? null : v * v);
+      const AVEDEV = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(1, Math.round(asNum(p, 14))), ma = MA(s, k);
+        return s.map((_, i) => {
+          if (i < k - 1 || ma[i] == null) return null;
+          let v = 0; for (let j = i - k + 1; j <= i; j++) v += Math.abs((s[j] ?? 0) - ma[i]);
+          return v / k;
+        });
+      };
       const COUNT = (c, p) => SUM(makeSeries(c, n).map(v => v ? 1 : 0), p);
+      const BARSLAST = c => {
+        const sc = makeSeries(c, n), out = new Array(n).fill(null);
+        let last = -1;
+        for (let i = 0; i < n; i++) { if (sc[i]) last = i; out[i] = last >= 0 ? (i - last) : null; }
+        return out;
+      };
+      const BARSLASTCOUNT = c => {
+        const sc = makeSeries(c, n), out = new Array(n).fill(0);
+        let cnt = 0;
+        for (let i = 0; i < n; i++) { cnt = sc[i] ? cnt + 1 : 0; out[i] = cnt; }
+        return out;
+      };
+      const BARSCOUNT = x => {
+        const s = makeSeries(x, n), out = new Array(n).fill(0);
+        let first = -1;
+        for (let i = 0; i < n; i++) { if (first < 0 && s[i] != null && isFinite(s[i])) first = i; out[i] = first >= 0 ? (i - first + 1) : 0; }
+        return out;
+      };
+      const EXIST = (c, p) => COUNT(c, p).map(v => v > 0 ? 1 : 0);
+      const EVERY = (c, p) => { const k = Math.max(1, Math.round(asNum(p, 1))); return COUNT(c, k).map((v, i) => (i >= k - 1 && v >= k) ? 1 : 0); };
+      const LAST = (c, a, b) => {
+        const sc = makeSeries(c, n), ka = Math.round(asNum(a, 5)), kb = Math.round(asNum(b, 0));
+        return sc.map((_, i) => {
+          const e = i - Math.max(0, kb), st = ka <= 0 ? 0 : Math.max(0, i - ka);
+          if (e < st || st < 0) return 0;
+          for (let j = st; j <= e; j++) if (!sc[j]) return 0;
+          return 1;
+        });
+      };
       const CROSS = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((_, i) => (i > 0 && sa[i - 1] != null && sb[i - 1] != null && sa[i] != null && sb[i] != null && sa[i - 1] <= sb[i - 1] && sa[i] > sb[i]) ? 1 : 0); };
+      const LONGCROSS = (a, b, p) => {
+        const sa = makeSeries(a, n), sb = makeSeries(b, n), k = Math.max(1, Math.round(asNum(p, 5)));
+        return sa.map((_, i) => {
+          if (i < k || sa[i] == null || sb[i] == null || sa[i] <= sb[i]) return 0;
+          for (let j = i - k; j < i; j++) if (sa[j] == null || sb[j] == null || sa[j] >= sb[j]) return 0;
+          return 1;
+        });
+      };
+      const FILTER = (c, p) => {
+        const sc = makeSeries(c, n), k = Math.max(0, Math.round(asNum(p, 5))), out = new Array(n).fill(0);
+        let cool = 0;
+        for (let i = 0; i < n; i++) {
+          if (cool > 0) { cool--; continue; }
+          if (sc[i]) { out[i] = 1; cool = k; }
+        }
+        return out;
+      };
+      const VALUEWHEN = (c, x) => {
+        const sc = makeSeries(c, n), sx = makeSeries(x, n), out = new Array(n).fill(null);
+        let cur = null;
+        for (let i = 0; i < n; i++) { if (sc[i]) cur = sx[i]; out[i] = cur; }
+        return out;
+      };
+      const BETWEEN = (x, a, b) => {
+        const sx = makeSeries(x, n), sa = makeSeries(a, n), sb = makeSeries(b, n);
+        return sx.map((v, i) => {
+          if (v == null || sa[i] == null || sb[i] == null) return 0;
+          const lo = Math.min(sa[i], sb[i]), hi = Math.max(sa[i], sb[i]);
+          return (v >= lo && v <= hi) ? 1 : 0;
+        });
+      };
+      const UPNDAY = (x, p) => { const s = makeSeries(x, n); return EVERY(s.map((v, i) => (i > 0 && v != null && s[i - 1] != null && v > s[i - 1]) ? 1 : 0), p); };
+      const DOWNNDAY = (x, p) => { const s = makeSeries(x, n); return EVERY(s.map((v, i) => (i > 0 && v != null && s[i - 1] != null && v < s[i - 1]) ? 1 : 0), p); };
+      const NDAY = (x, y, p) => { const sx = makeSeries(x, n), sy = makeSeries(y, n); return EVERY(sx.map((v, i) => (v != null && sy[i] != null && v > sy[i]) ? 1 : 0), p); };
+      const SLOPE = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(2, Math.round(asNum(p, 10))), out = new Array(n).fill(null);
+        for (let i = k - 1; i < n; i++) {
+          let sx = 0, sy = 0, sxy = 0, sx2 = 0, ok = true;
+          for (let j = 0; j < k; j++) {
+            const v = s[i - k + 1 + j]; if (v == null) { ok = false; break; }
+            sx += j; sy += v; sxy += j * v; sx2 += j * j;
+          }
+          if (ok) { const den = k * sx2 - sx * sx; out[i] = den ? (k * sxy - sx * sy) / den : 0; }
+        }
+        return out;
+      };
+      const FORCAST = (x, p) => {
+        const s = makeSeries(x, n), k = Math.max(2, Math.round(asNum(p, 10))), out = new Array(n).fill(null);
+        for (let i = k - 1; i < n; i++) {
+          let sx = 0, sy = 0, sxy = 0, sx2 = 0, ok = true;
+          for (let j = 0; j < k; j++) {
+            const v = s[i - k + 1 + j]; if (v == null) { ok = false; break; }
+            sx += j; sy += v; sxy += j * v; sx2 += j * j;
+          }
+          if (ok) { const den = k * sx2 - sx * sx; const sl = den ? (k * sxy - sx * sy) / den : 0; const ic = (sy - sl * sx) / k; out[i] = ic + sl * (k - 1); }
+        }
+        return out;
+      };
       const ABS = x => makeSeries(x, n).map(v => v == null ? null : Math.abs(v));
-      const MAX = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => Math.max(v ?? -Infinity, sb[i] ?? -Infinity)); };
-      const MIN = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => Math.min(v ?? Infinity, sb[i] ?? Infinity)); };
+      const MAX = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => (v == null && sb[i] == null) ? null : Math.max(v ?? -Infinity, sb[i] ?? -Infinity)); };
+      const MIN = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => (v == null && sb[i] == null) ? null : Math.min(v ?? Infinity, sb[i] ?? Infinity)); };
+      const POW = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => (v == null || sb[i] == null) ? null : Math.pow(v, sb[i])); };
+      const SQRT = x => makeSeries(x, n).map(v => (v == null || v < 0) ? null : Math.sqrt(v));
+      const LOG = x => makeSeries(x, n).map(v => (v == null || v <= 0) ? null : Math.log10(v));
+      const LN = x => makeSeries(x, n).map(v => (v == null || v <= 0) ? null : Math.log(v));
+      const EXP = x => makeSeries(x, n).map(v => v == null ? null : Math.exp(v));
+      const INTPART = x => makeSeries(x, n).map(v => v == null ? null : Math.trunc(v));
+      const FLOOR = x => makeSeries(x, n).map(v => v == null ? null : Math.floor(v));
+      const CEIL = x => makeSeries(x, n).map(v => v == null ? null : Math.ceil(v));
+      const ROUND = x => makeSeries(x, n).map(v => v == null ? null : Math.round(v));
+      const SGN = x => makeSeries(x, n).map(v => v == null ? null : (v > 0 ? 1 : (v < 0 ? -1 : 0)));
+      const MOD = (a, b) => { const sa = makeSeries(a, n), sb = makeSeries(b, n); return sa.map((v, i) => (v == null || !sb[i]) ? null : (v % sb[i])); };
+      const REVERSE = x => makeSeries(x, n).map(v => v == null ? null : -v);
       const IF = (c, a, b) => { const sc = makeSeries(c, n), sa = makeSeries(a, n), sb = makeSeries(b, n); return sc.map((v, i) => v ? sa[i] : sb[i]); };
-      const RSI = (x = C, p = 14) => computeRSIArray(makeSeries(x, n), p);
+      const IFF = IF;
+      const IFELSE = IF;
+      const IFN = (c, a, b) => { const sc = makeSeries(c, n), sa = makeSeries(a, n), sb = makeSeries(b, n); return sc.map((v, i) => v ? sb[i] : sa[i]); };
+      const RSI = (x = C, p = 14) => computeRSIArray(makeSeries(x, n), asNum(p, 14));
       const MACD_DIF = (x = C, f = 12, sl = 26) => { const e1 = EMA(x, f), e2 = EMA(x, sl); return e1.map((v, i) => v - e2[i]); };
       const MACD_DEA = (x = C, f = 12, sl = 26, sig = 9) => EMA(MACD_DIF(x, f, sl), sig);
       const MACD_HIST = (x = C, f = 12, sl = 26, sig = 9) => { const d = MACD_DIF(x, f, sl), e = MACD_DEA(x, f, sl, sig); return d.map((v, i) => v - e[i]); };
@@ -1151,7 +1383,32 @@
         }
         return { K, D, J };
       };
-      return { MA, EMA, REF, HHV, LLV, SUM, STD, COUNT, CROSS, ABS, MAX, MIN, IF, RSI, MACD_DIF, MACD_DEA, MACD_HIST, KDJ_K: (p = 9) => calcKDJ(p).K, KDJ_D: (p = 9) => calcKDJ(p).D, KDJ_J: (p = 9) => calcKDJ(p).J };
+      // 通達信繪圖函數
+      const STICKLINE = (cond, p1, p2, w = 2, empty = 0) => {
+        const sc = makeSeries(cond, n), s1 = makeSeries(p1, n), s2 = makeSeries(p2, n);
+        if (graphicsOut) graphicsOut.push({ kind: 'stick', cond: sc, p1: s1, p2: s2, w: asNum(w, 2), empty: asNum(empty, 0), color: null });
+        return new Array(n).fill(null);
+      };
+      const DRAWICON = (cond, price, iconType = 1) => {
+        const sc = makeSeries(cond, n), sp = makeSeries(price, n);
+        if (graphicsOut) graphicsOut.push({ kind: 'icon', cond: sc, price: sp, iconType: Math.round(asNum(iconType, 1)), color: null });
+        return new Array(n).fill(null);
+      };
+      const DRAWTEXT = (cond, price, txt = '') => {
+        const sc = makeSeries(cond, n), sp = makeSeries(price, n);
+        if (graphicsOut) graphicsOut.push({ kind: 'text', cond: sc, price: sp, text: String(txt ?? ''), color: null });
+        return new Array(n).fill(null);
+      };
+      const DRAWNULL = () => new Array(n).fill(null);
+      return {
+        MA, EMA, EXPMA, SMA, WMA, DMA, REF, HHV, LLV, HHVBARS, LLVBARS, SUM, STD, STDP, VAR, AVEDEV,
+        COUNT, BARSLAST, BARSLASTCOUNT, BARSCOUNT, EXIST, EVERY, LAST, CROSS, LONGCROSS, FILTER,
+        VALUEWHEN, BETWEEN, UPNDAY, DOWNNDAY, NDAY, SLOPE, FORCAST,
+        ABS, MAX, MIN, POW, SQRT, LOG, LN, EXP, INTPART, FLOOR, CEIL, ROUND, SGN, MOD, REVERSE,
+        IF, IFF, IFELSE, IFN, RSI, MACD_DIF, MACD_DEA, MACD_HIST,
+        KDJ_K: (p = 9) => calcKDJ(p).K, KDJ_D: (p = 9) => calcKDJ(p).D, KDJ_J: (p = 9) => calcKDJ(p).J,
+        STICKLINE, DRAWICON, DRAWTEXT, DRAWNULL
+      };
     }
 
     function tokenizeExpr(str) {
@@ -1159,10 +1416,22 @@
       while (i < str.length) {
         const ch = str[i];
         if (/\s/.test(ch)) { i++; continue; }
-        if (/[0-9.]/.test(ch)) { let j = i; while (j < str.length && /[0-9.]/.test(str[j])) j++; tokens.push({ t: 'NUM', v: parseFloat(str.slice(i, j)) }); i = j; continue; }
+        if (ch === "'" || ch === '"') {
+          const q = ch; let j = i + 1, s = '';
+          while (j < str.length && str[j] !== q) { s += str[j]; j++; }
+          tokens.push({ t: 'STR', v: s }); i = j + 1; continue;
+        }
+        if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(str[i + 1] || ''))) {
+          let j = i; while (j < str.length && /[0-9.]/.test(str[j])) j++;
+          tokens.push({ t: 'NUM', v: parseFloat(str.slice(i, j)) }); i = j; continue;
+        }
         const two = str.slice(i, i + 2);
-        if (['>=', '<=', '==', '!=', '&&', '||'].includes(two)) { tokens.push({ t: 'OP', v: two }); i += 2; continue; }
-        if ('+-*/><(),='.includes(ch)) { tokens.push({ t: ch === '(' || ch === ')' || ch === ',' ? ch : 'OP', v: ch === '=' ? '==' : ch }); i++; continue; }
+        if (['>=', '<=', '==', '!=', '<>', '&&', '||'].includes(two)) {
+          tokens.push({ t: 'OP', v: two === '<>' ? '!=' : two }); i += 2; continue;
+        }
+        if ('+-*/^><(),='.includes(ch)) {
+          tokens.push({ t: ch === '(' || ch === ')' || ch === ',' ? ch : 'OP', v: ch === '=' ? '==' : ch }); i++; continue;
+        }
         if (/[A-Za-z_\u4e00-\u9fa5]/.test(ch)) {
           let j = i; while (j < str.length && /[A-Za-z0-9_\u4e00-\u9fa5]/.test(str[j])) j++;
           const word = str.slice(i, j), up = word.toUpperCase();
@@ -1185,11 +1454,13 @@
       function parseAnd() { let l = parseCmp(); while (peek()?.v === '&&') { consume(); l = vecOp(l, parseCmp(), (a, b) => (a && b) ? 1 : 0); } return l; }
       function parseCmp() { let l = parseAdd(); while (peek() && ['>', '>=', '<', '<=', '==', '!='].includes(peek().v)) { const op = consume().v; l = vecOp(l, parseAdd(), (a, b) => op === '>' ? (a > b ? 1 : 0) : op === '>=' ? (a >= b ? 1 : 0) : op === '<' ? (a < b ? 1 : 0) : op === '<=' ? (a <= b ? 1 : 0) : op === '==' ? (a === b ? 1 : 0) : (a !== b ? 1 : 0)); } return l; }
       function parseAdd() { let l = parseMul(); while (peek() && (peek().v === '+' || peek().v === '-')) { const op = consume().v; l = vecOp(l, parseMul(), (a, b) => op === '+' ? a + b : a - b); } return l; }
-      function parseMul() { let l = parseUnary(); while (peek() && (peek().v === '*' || peek().v === '/')) { const op = consume().v; l = vecOp(l, parseUnary(), (a, b) => op === '*' ? a * b : (b === 0 ? null : a / b)); } return l; }
+      function parseMul() { let l = parsePow(); while (peek() && (peek().v === '*' || peek().v === '/')) { const op = consume().v; l = vecOp(l, parsePow(), (a, b) => op === '*' ? a * b : (b === 0 ? null : a / b)); } return l; }
+      function parsePow() { let l = parseUnary(); while (peek()?.v === '^') { consume(); l = vecOp(l, parseUnary(), (a, b) => Math.pow(a, b)); } return l; }
       function parseUnary() { if (peek() && ['-', '+', '!'].includes(peek().v)) { const op = consume().v, v = makeSeries(parseUnary(), len); return op === '-' ? v.map(x => x == null ? null : -x) : op === '!' ? v.map(x => x ? 0 : 1) : v; } return parsePrimary(); }
       function parsePrimary() {
         const tok = peek(); if (!tok) throw new Error('表達式不完整');
         if (tok.t === 'NUM') { consume(); return tok.v; }
+        if (tok.t === 'STR') { consume(); return tok.v; }
         if (tok.t === '(') { consume(); const v = parseOr(); if (peek()?.t !== ')') throw new Error('缺少右括號'); consume(); return v; }
         if (tok.t === 'ID') {
           const id = consume().v;
@@ -1212,9 +1483,47 @@
       return makeSeries(res, len);
     }
 
+    function splitTopLevel(str, sepChar) {
+      const parts = []; let cur = '', depth = 0, inQ = null;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (inQ) { cur += ch; if (ch === inQ) inQ = null; continue; }
+        if (ch === "'" || ch === '"') { inQ = ch; cur += ch; continue; }
+        if (ch === '(') depth++;
+        else if (ch === ')' && depth > 0) depth--;
+        if (depth === 0 && ch === sepChar) { parts.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      if (cur.trim()) parts.push(cur.trim());
+      return parts;
+    }
+
+    function parseTdxModifiers(mods) {
+      const style = { color: null, lw: 1.3, dot: false, stick: false, colorStick: false, volStick: false, nodraw: false, hideLabel: false };
+      for (const raw of mods) {
+        const m = raw.trim().toUpperCase();
+        if (!m) continue;
+        if (TDX_COLORS[m]) { style.color = TDX_COLORS[m]; continue; }
+        if (/^COLOR[0-9A-F]{6}$/.test(m)) {
+          // 通達信自訂色為 COLORBBGGRR，轉為標準 #RRGGBB
+          const h = m.slice(5);
+          style.color = '#' + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2);
+          continue;
+        }
+        if (/^LINETHICK([1-9])$/.test(m)) { style.lw = Math.min(4, 0.8 + Number(m.slice(9)) * 0.55); continue; }
+        if (m === 'DOTLINE' || m === 'POINTDOT' || m === 'CIRCLEDOT') { style.dot = true; continue; }
+        if (m === 'COLORSTICK') { style.colorStick = true; continue; }
+        if (m === 'VOLSTICK') { style.volStick = true; continue; }
+        if (m === 'STICK' || m === 'LINESTICK') { style.stick = true; continue; }
+        if (m === 'NODRAW') { style.nodraw = true; continue; }
+        if (m === 'NOTEXT') { style.hideLabel = true; continue; }
+      }
+      return style;
+    }
+
     function runFormulaOnBars(stock, bars, code, bigMin, smallMax) {
       const len = bars.length;
-      if (!len) return { ok: false, error: '無資料', lines: {}, buyIdx: [], sellIdx: [], matched: false };
+      if (!len) return { ok: false, error: '無資料', lines: {}, lineStyles: {}, graphics: [], buyIdx: [], sellIdx: [], matched: false };
       const bigArr = bars.map(b => calcTdccPct(b.tdcc, bigMin, smallMax).big);
       const smallArr = bars.map(b => calcTdccPct(b.tdcc, bigMin, smallMax).small);
       const env = {
@@ -1223,38 +1532,107 @@
         L: bars.map(b => b.low), LOW: bars.map(b => b.low),
         C: bars.map(b => b.close), CLOSE: bars.map(b => b.close),
         V: bars.map(b => b.volume), VOL: bars.map(b => b.volume),
+        AMOUNT: bars.map(b => b.close * (b.volume || 0)), AMO: bars.map(b => b.close * (b.volume || 0)),
+        ISUP: bars.map(b => b.close > b.open ? 1 : 0),
+        ISDOWN: bars.map(b => b.close < b.open ? 1 : 0),
+        ISEQUAL: bars.map(b => b.close === b.open ? 1 : 0),
+        CURRBARSCOUNT: bars.map((_, i) => len - i),
+        TOTALBARSCOUNT: makeSeries(len, len),
+        BARPOS: bars.map((_, i) => i + 1),
+        DRAWNULL: new Array(len).fill(null),
         FOREIGN: bars.map(b => b.foreign || 0), TRUST: bars.map(b => b.trust || 0),
         DEALER: bars.map(b => b.dealer || 0), INST: bars.map(b => b.inst || 0),
         MAIN_NET: bars.map(b => b.mainNet || 0),
         BIG_PCT: bigArr, SMALL_PCT: smallArr,
         PE: makeSeries(stock.pe || 0, len), PB: makeSeries(stock.pb || 0, len), YIELD: makeSeries(stock.dy || 0, len)
       };
-      const funcs = createFormulaFuncs(bars);
-      const cleaned = code.split(/\r?\n/).map(l => l.replace(/(\/\/|#).*$/, '').trim()).filter(Boolean).join('\n');
-      const stmts = cleaned.split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
-      const lines = {}; let buySer = null, sellSer = null, filterSer = null;
+      const graphics = [];
+      const funcs = createFormulaFuncs(bars, graphics);
+      // 1. 移除通達信 { ... } 區塊註解與 // / # 單行註解
+      const noBlock = String(code || '').replace(/\{[\s\S]*?\}/g, ' ');
+      const cleaned = noBlock.split(/\r?\n/).map(l => l.replace(/(\/\/|#).*$/, '').trim()).filter(Boolean).join('\n');
+      // 2. 依頂層分號切割多行語句（若未寫分號則依頂層換行切割）
+      let stmts = [];
+      if (cleaned.includes(';')) {
+        stmts = splitTopLevel(cleaned, ';');
+      } else {
+        stmts = splitTopLevel(cleaned, '\n');
+      }
+      const lines = {}, lineStyles = {};
+      let buySer = null, sellSer = null, filterSer = null, anonIdx = 0;
       try {
-        for (const stmt of stmts) {
-          let lhs, rhs, isPlot;
-          if (stmt.includes(':=')) { [lhs, rhs] = stmt.split(':=', 2); isPlot = false; }
-          else if (stmt.includes(':')) { [lhs, rhs] = stmt.split(':', 2); isPlot = true; }
-          else { lhs = 'FILTER'; rhs = stmt; isPlot = true; }
-          const name = lhs.trim(), ser = evalExpr(rhs.trim(), env, funcs, len);
-          env[name] = ser; env[name.toUpperCase()] = ser;
-          const up = name.toUpperCase();
-          if (up === 'BUY') buySer = ser;
-          else if (up === 'SELL') sellSer = ser;
-          else if (up === 'FILTER') filterSer = ser;
-          else if (isPlot) lines[name] = ser.map(v => (v == null || !isFinite(v)) ? null : +v.toFixed(2));
+        for (const rawStmt of stmts) {
+          const stmt = rawStmt.replace(/\s+/g, ' ').trim();
+          if (!stmt) continue;
+          // 找出頂層賦值符號 := 或 :（忽略括號或字串內的冒號）
+          let lhs = null, rhsAll = stmt, isPlot = true;
+          let depth = 0, inQ = null, assignPos = -1, isAssignOnly = false;
+          for (let i = 0; i < stmt.length; i++) {
+            const ch = stmt[i];
+            if (inQ) { if (ch === inQ) inQ = null; continue; }
+            if (ch === "'" || ch === '"') { inQ = ch; continue; }
+            if (ch === '(') depth++;
+            else if (ch === ')' && depth > 0) depth--;
+            else if (depth === 0 && ch === ':') {
+              assignPos = i;
+              isAssignOnly = (stmt[i + 1] === '=');
+              break;
+            }
+          }
+          if (assignPos >= 0) {
+            lhs = stmt.slice(0, assignPos).trim();
+            rhsAll = stmt.slice(assignPos + (isAssignOnly ? 2 : 1)).trim();
+            isPlot = !isAssignOnly;
+          }
+          // 拆分右側主表達式與通達信修飾符（COLORRED, LINETHICK2, DOTLINE, NODRAW...）
+          const rhsParts = splitTopLevel(rhsAll, ',');
+          const exprStr = rhsParts[0] || '';
+          const mods = rhsParts.slice(1);
+          const style = parseTdxModifiers(mods);
+          const gBefore = graphics.length;
+          const ser = evalExpr(exprStr, env, funcs, len);
+          // 若是 STICKLINE / DRAWICON / DRAWTEXT，把修飾顏色套用到剛加入的圖形物件
+          if (graphics.length > gBefore) {
+            for (let gi = gBefore; gi < graphics.length; gi++) {
+              if (style.color) graphics[gi].color = style.color;
+            }
+            continue;
+          }
+          if (lhs !== null) {
+            env[lhs] = ser; env[lhs.toUpperCase()] = ser;
+            const up = lhs.toUpperCase();
+            if (up === 'BUY') buySer = ser;
+            else if (up === 'SELL') sellSer = ser;
+            else if (up === 'FILTER') filterSer = ser;
+            else if (isPlot && !style.nodraw) {
+              lines[lhs] = ser.map(v => (v == null || !isFinite(v)) ? null : +v.toFixed(3));
+              lineStyles[lhs] = style;
+            }
+          } else {
+            // 無變數名的獨立語句：若有畫線修飾符或為純數字參考線（如 0, COLORGRAY, DOTLINE;）則畫線；否則視為選股條件
+            const isConstRef = /^-?[0-9.]+$/.test(exprStr);
+            if (mods.length > 0 || isConstRef) {
+              if (!style.nodraw) {
+                anonIdx++;
+                const key = isConstRef ? `_REF_${anonIdx}` : `LINE${anonIdx}`;
+                if (isConstRef) style.hideLabel = true;
+                lines[key] = ser.map(v => (v == null || !isFinite(v)) ? null : +v.toFixed(3));
+                lineStyles[key] = style;
+              }
+            } else {
+              filterSer = ser;
+              env['FILTER'] = ser;
+            }
+          }
         }
       } catch (err) {
-        return { ok: false, error: '編譯錯誤：' + err.message, lines: {}, buyIdx: [], sellIdx: [], matched: false };
+        return { ok: false, error: '編譯錯誤：' + err.message, lines: {}, lineStyles: {}, graphics: [], buyIdx: [], sellIdx: [], matched: false };
       }
       const buyIdx = [], sellIdx = [];
       if (buySer) buySer.forEach((v, i) => { if (v) buyIdx.push(i); });
       if (sellSer) sellSer.forEach((v, i) => { if (v) sellIdx.push(i); });
       return {
-        ok: true, error: '', lines, buyIdx, sellIdx,
+        ok: true, error: '', lines, lineStyles, graphics, buyIdx, sellIdx,
         matched: filterSer ? Boolean(filterSer[len - 1]) : (buySer ? Boolean(buySer[len - 1]) : false),
         latestBuy: buySer ? Boolean(buySer[len - 1]) : false
       };
@@ -1594,10 +1972,50 @@
           mainLegend += `<span style="color:${c}">${lb}:${a[gIdx]?.toFixed(1) ?? '-'}${arrArrowHtml(a, gIdx)}</span>`;
         });
       } else if (customMainRes?.ok) {
+        const lStyles = customMainRes.lineStyles || {};
         Object.entries(customMainRes.lines).forEach(([k, arr], ki) => {
-          const col = LINE_COLORS[ki % LINE_COLORS.length];
-          drawPriceLine(arr, col, 1.3);
-          mainLegend += `<span style="color:${col}">${k}:${arr[gIdx] ?? '-'}${arrArrowHtml(arr, gIdx)}</span>`;
+          const st = lStyles[k] || {};
+          const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+          ctx.save();
+          if (st.dot) ctx.setLineDash([4, 4]);
+          drawPriceLine(arr, col, st.lw || 1.3);
+          ctx.restore();
+          if (!st.hideLabel) {
+            const vStr = (arr[gIdx] != null && isFinite(arr[gIdx])) ? Number(arr[gIdx]).toFixed(2) : '-';
+            mainLegend += `<span style="color:${col}">${k}:${vStr}${arrArrowHtml(arr, gIdx)}</span>`;
+          }
+        });
+        (customMainRes.graphics || []).forEach(gr => {
+          ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+          if (gr.kind === 'stick') {
+            const bw = Math.max(1.5, Math.min(cw, cw * (gr.w / 3)));
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.p1[gi] == null || gr.p2[gi] == null) continue;
+              const y1 = yP(gr.p1[gi]), y2 = yP(gr.p2[gi]);
+              ctx.fillStyle = gr.color || '#f23645'; ctx.strokeStyle = gr.color || '#f23645';
+              if (gr.empty) ctx.strokeRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+              else ctx.fillRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+            }
+          } else if (gr.kind === 'icon') {
+            ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.price[gi] == null) continue;
+              const isSell = gr.iconType === 2 || gr.iconType === 8 || gr.iconType === 15;
+              ctx.fillStyle = gr.color || (isSell ? '#22c55e' : '#f23645');
+              ctx.fillText(isSell ? '▼' : '▲', xB(i), yP(gr.price[gi]) + (isSell ? -3 : 10));
+            }
+          } else if (gr.kind === 'text') {
+            ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.price[gi] == null) continue;
+              ctx.fillStyle = gr.color || '#facc15';
+              ctx.fillText(gr.text, xB(i), yP(gr.price[gi]) - 3);
+            }
+          }
+          ctx.restore();
         });
         ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
         customMainRes.buyIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#f23645'; ctx.fillText('▲買', xB(i), Math.min(padT + mainH - 2, yP(bars[i].low) + 11)); } });
@@ -1741,24 +2159,82 @@
           const mAbs = Math.max(10, ...arr.map(Math.abs)), y0 = top + h / 2;
           arr.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const hb2 = (Math.abs(v) / mAbs) * (h / 2 - 2); ctx.fillRect(xB(i) - cw / 2, v >= 0 ? y0 - hb2 : y0, cw, Math.max(1, hb2)); });
         } else {
-          // 自訂副圖指標
+          // 自訂副圖指標（支援通達信 COLOR / LINETHICK / DOTLINE / COLORSTICK / STICKLINE / DRAWICON / DRAWTEXT）
           const f = formulaLib.sub.find(x => x.id === slotType);
           if (!f) return;
           const res = runFormulaOnBars(s, allBars, f.code, bigMin, smallMax);
           if (!res.ok) { drawSubHeader(top, f.name, res.error); return; }
           const keys = Object.keys(res.lines);
-          const valsTxt = keys.map(k => `${k}:${res.lines[k][gIdx] ?? '-'}${arrArrowTxt(res.lines[k], gIdx)}`).join('  ');
+          const lStyles = res.lineStyles || {};
+          const visKeys = keys.filter(k => !(lStyles[k] && lStyles[k].hideLabel));
+          const valsTxt = visKeys.map(k => {
+            const v = res.lines[k][gIdx];
+            const vs = (v != null && isFinite(v)) ? Number(v).toFixed(2) : '-';
+            return `${k}:${vs}${arrArrowTxt(res.lines[k], gIdx)}`;
+          }).join('  ');
           drawSubHeader(top, f.name, valsTxt);
           let mn = Infinity, mx = -Infinity;
-          keys.forEach(k => res.lines[k].slice(startIdx, endIdx).forEach(v => { if (v != null) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }));
+          keys.forEach(k => res.lines[k].slice(startIdx, endIdx).forEach(v => { if (v != null && isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }));
+          (res.graphics || []).forEach(gr => {
+            if (gr.kind === 'stick') {
+              for (let i = startIdx; i < endIdx; i++) {
+                if (!gr.cond[i]) continue;
+                if (gr.p1[i] != null) { mn = Math.min(mn, gr.p1[i]); mx = Math.max(mx, gr.p1[i]); }
+                if (gr.p2[i] != null) { mn = Math.min(mn, gr.p2[i]); mx = Math.max(mx, gr.p2[i]); }
+              }
+            }
+          });
           if (!isFinite(mn)) { mn = 0; mx = 1; }
           const sp = (mx - mn) * 0.12 || 1; mn -= sp; mx += sp;
           const yS = v => top + (mx - v) / (mx - mn) * h;
-          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(mx.toFixed(1), W - padR + 4, top + 9); ctx.fillText(mn.toFixed(1), W - padR + 4, top + h);
+          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(mx.toFixed(2), W - padR + 4, top + 9); ctx.fillText(mn.toFixed(2), W - padR + 4, top + h);
+          (res.graphics || []).forEach(gr => {
+            if (gr.kind === 'stick') {
+              const bw = Math.max(1.5, Math.min(cw, cw * (gr.w / 3)));
+              for (let i = 0; i < bars.length; i++) {
+                const gi = startIdx + i;
+                if (!gr.cond[gi] || gr.p1[gi] == null || gr.p2[gi] == null) continue;
+                const y1 = yS(gr.p1[gi]), y2 = yS(gr.p2[gi]);
+                ctx.fillStyle = gr.color || '#f23645'; ctx.strokeStyle = gr.color || '#f23645';
+                if (gr.empty) ctx.strokeRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+                else ctx.fillRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+              }
+            }
+          });
           keys.forEach((k, ki) => {
-            ctx.strokeStyle = LINE_COLORS[ki % LINE_COLORS.length]; ctx.lineWidth = 1.25; ctx.beginPath(); let st = false;
-            res.lines[k].slice(startIdx, endIdx).forEach((v, i) => { if (v == null) { st = false; return; } const x = xB(i), y = yS(v); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); });
-            ctx.stroke();
+            const st = lStyles[k] || {};
+            const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+            const slice = res.lines[k].slice(startIdx, endIdx);
+            if (st.colorStick || st.stick || st.volStick) {
+              const y0 = yS(0);
+              slice.forEach((v, i) => {
+                if (v == null || !isFinite(v)) return;
+                const yv = yS(v);
+                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : (st.volStick ? (bars[i].close >= bars[i].open ? '#f23645' : '#00d2d3') : col);
+                ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
+              });
+            } else {
+              ctx.save();
+              ctx.strokeStyle = col; ctx.lineWidth = st.lw || 1.3;
+              if (st.dot) ctx.setLineDash([4, 4]);
+              ctx.beginPath(); let started = false;
+              slice.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } const x = xB(i), y = yS(v); if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); });
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+          (res.graphics || []).forEach(gr => {
+            if (gr.kind === 'icon' || gr.kind === 'text') {
+              ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+              for (let i = 0; i < bars.length; i++) {
+                const gi = startIdx + i;
+                if (!gr.cond[gi] || gr.price[gi] == null) continue;
+                const isSell = gr.kind === 'icon' && (gr.iconType === 2 || gr.iconType === 8 || gr.iconType === 15);
+                ctx.fillStyle = gr.color || (gr.kind === 'text' ? '#facc15' : (isSell ? '#22c55e' : '#f23645'));
+                ctx.fillText(gr.kind === 'text' ? gr.text : (isSell ? '▼' : '▲'), xB(i), yS(gr.price[gi]));
+              }
+              ctx.textAlign = 'left';
+            }
           });
         }
       };
