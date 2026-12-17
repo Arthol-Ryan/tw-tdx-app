@@ -1476,6 +1476,105 @@
             <tbody>${rRows}</tbody>
           </table></div>`;
 
+        const drawEpsGrossCombo = (canvasId, title, items) => {
+          const cv = document.getElementById(canvasId);
+          if (!cv || !items.length) return;
+          const rect = cv.getBoundingClientRect();
+          if (rect.width < 40 || rect.height < 40) return;
+          const dpr = window.devicePixelRatio || 1;
+          const W = rect.width, H = rect.height;
+          cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+          const ctx = cv.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const padL = 38, padR = 42, padT = 26, padB = 22;
+          const pW = W - padL - padR, pH = H - padT - padB;
+          const ordered = [...items].reverse();
+          const epsVals = ordered.map(q => Number(q.eps || 0));
+          const gmRaw = ordered.map(q => (q.gm !== null && q.gm !== undefined && Number.isFinite(Number(q.gm))) ? Number(q.gm) : null);
+          const gmValid = gmRaw.filter(v => v !== null);
+
+          const maxE = Math.max(0.01, ...epsVals) * 1.1;
+          const minE = Math.min(0, ...epsVals) * (Math.min(0, ...epsVals) < 0 ? 1.1 : 1);
+          const spanE = (maxE - minE) || 1;
+          const yE = v => padT + ((maxE - v) / spanE) * pH;
+          const yZ = yE(0);
+
+          ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
+          ctx.fillText(title, 8, 15);
+          ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+          ctx.fillStyle = '#ef5350'; ctx.fillText('■EPS(Y1)', W - 118, 15);
+          ctx.fillStyle = '#facc15'; ctx.fillText('●毛利率(Y2)', W - 64, 15);
+
+          // Y1 left axis (EPS)
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+          ctx.fillText(maxE.toFixed(2), 4, padT + 7);
+          ctx.fillText('0.00', 4, Math.min(padT + pH, Math.max(padT + 14, yZ + 3)));
+          if (minE < 0) ctx.fillText(minE.toFixed(2), 4, padT + pH);
+
+          // Zero baseline
+          ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+
+          const step = pW / ordered.length, bw = Math.max(2, Math.min(18, step * 0.64));
+          const tickCount = Math.min(5, ordered.length);
+          const tickSet = new Set();
+          if (tickCount === 1) tickSet.add(0);
+          else {
+            for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (ordered.length - 1) / (tickCount - 1)));
+          }
+
+          // Bars for EPS (Y1)
+          ordered.forEach((it, i) => {
+            const v = epsVals[i], x = padL + i * step + (step - bw) / 2;
+            const yV = yE(v);
+            ctx.fillStyle = v >= 0 ? 'rgba(239,83,80,0.86)' : 'rgba(38,166,154,0.86)';
+            ctx.fillRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
+            if (tickSet.has(i)) {
+              const lbl = String(it.q || '').replace(/^20/, '');
+              ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
+              const tw = ctx.measureText(lbl).width;
+              const tx = Math.max(padL, Math.min(W - padR - tw, x + bw / 2 - tw / 2));
+              ctx.fillText(lbl, tx, H - 6);
+            }
+          });
+
+          // Line overlay for Gross Margin % (Y2)
+          if (gmValid.length > 0) {
+            let maxG = Math.max(...gmValid), minG = Math.min(...gmValid);
+            const padG = Math.max(2, (maxG - minG) * 0.25);
+            maxG += padG; minG = Math.max(0, minG - padG);
+            const spanG = (maxG - minG) || 1;
+            const yG = v => padT + ((maxG - v) / spanG) * pH;
+
+            ctx.fillStyle = '#facc15'; ctx.font = '9px monospace';
+            ctx.fillText(maxG.toFixed(1) + '%', W - padR + 3, padT + 7);
+            ctx.fillText(minG.toFixed(1) + '%', W - padR + 3, padT + pH);
+
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            let started = false;
+            ordered.forEach((_, i) => {
+              const v = gmRaw[i];
+              if (v === null) return;
+              const cx = padL + (i + 0.5) * step, cy = yG(v);
+              if (!started) { ctx.moveTo(cx, cy); started = true; }
+              else ctx.lineTo(cx, cy);
+            });
+            ctx.stroke();
+
+            ctx.fillStyle = '#facc15';
+            ordered.forEach((_, i) => {
+              const v = gmRaw[i];
+              if (v === null) return;
+              const cx = padL + (i + 0.5) * step, cy = yG(v);
+              ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+            });
+          } else {
+            ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+            ctx.fillText('無毛利率', W - padR + 2, padT + pH / 2);
+          }
+        };
+
         const drawMiniBar = (canvasId, title, items, valFn, labelFn, unit) => {
           const cv = document.getElementById(canvasId);
           if (!cv || !items.length) return;
@@ -1525,14 +1624,7 @@
         const qChart = qList.slice(0, 20);
         const rChart = rList.slice(0, 60);
         requestAnimationFrame(() => {
-          drawMiniBar(
-            'epsBarCanvas',
-            `近5年季度 EPS 趨勢 (元 · 共${qChart.length}季)`,
-            qChart,
-            q => Number(q.eps || 0),
-            q => String(q.q || '').replace(/^20/, ''),
-            ''
-          );
+          drawEpsGrossCombo('epsBarCanvas', `EPS / 毛利率 (${qChart.length}季)`, qChart);
           drawMiniBar(
             'revBarCanvas',
             `近5年月營收趨勢 (億元 · 共${rChart.length}月)`,
