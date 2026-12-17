@@ -96,10 +96,25 @@
 
     /* Period Bar */
     .period-bar {
-      display: flex; align-items: center; gap: 3px; padding: 4px 8px;
+      display: flex; align-items: center; gap: 4px; padding: 4px 8px;
       background: var(--surface); border-bottom: 1px solid var(--border);
-      overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
+      overflow: visible; position: relative; flex-shrink: 0; z-index: 25;
     }
+    .tf-dd-wrap { position: relative; display: inline-flex; align-items: center; }
+    .tf-dd-menu {
+      position: absolute; top: 30px; left: 0; min-width: 82px;
+      background: #0d1117; border: 1px solid var(--accent); border-radius: 8px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.85); display: none; flex-direction: column;
+      overflow: hidden; z-index: 45;
+    }
+    .tf-dd-menu.open { display: flex; }
+    .tf-dd-item {
+      background: transparent; border: none; border-bottom: 1px solid var(--border);
+      color: var(--text); padding: 8px 12px; font-size: 0.8rem; font-weight: 600;
+      text-align: left; cursor: pointer; white-space: nowrap;
+    }
+    .tf-dd-item:last-child { border-bottom: none; }
+    .tf-dd-item.active { color: var(--up); background: rgba(242, 54, 69, 0.14); }
     .period-bar::-webkit-scrollbar { display: none; }
     .tf-btn {
       flex-shrink: 0; background: transparent; border: none; border-bottom: 2px solid transparent;
@@ -479,16 +494,21 @@
 
     <div class="quote-grid" id="quoteGrid"></div>
 
-    <!-- 週期列 + 還原權息 -->
+    <!-- 週期列 + 還原權息 + K線設定 -->
     <div class="period-bar">
-      <button class="tf-btn" data-tf="5m">5分</button>
-      <button class="tf-btn" data-tf="15m">15分</button>
-      <button class="tf-btn" data-tf="30m">30分</button>
-      <button class="tf-btn" data-tf="60m">60分</button>
-      <button class="tf-btn" data-tf="120m">120分</button>
       <button class="tf-btn active" data-tf="1d">日K</button>
       <button class="tf-btn" data-tf="1w">週K</button>
       <button class="tf-btn" data-tf="1M">月K</button>
+      <div class="tf-dd-wrap">
+        <button class="tf-btn" id="minTfTrigger" type="button">分鐘 ▾</button>
+        <div class="tf-dd-menu" id="minTfMenu">
+          <button class="tf-dd-item" data-tf="5m" type="button">5分</button>
+          <button class="tf-dd-item" data-tf="15m" type="button">15分</button>
+          <button class="tf-dd-item" data-tf="30m" type="button">30分</button>
+          <button class="tf-dd-item" data-tf="60m" type="button">60分</button>
+          <button class="tf-dd-item" data-tf="120m" type="button">120分</button>
+        </div>
+      </div>
       <button class="adj-btn on" id="adjToggleBtn">還原權息</button>
       <button class="adj-btn" id="chartCfgBtn" type="button" title="K線設定" style="margin-left:4px;padding:3px 7px;">⚙️</button>
     </div>
@@ -3042,14 +3062,38 @@
     function bindEvents() {
       document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
-      // 週期與還原權息
-      document.querySelectorAll('.period-bar .tf-btn').forEach(b => {
+      // 週期（日/週/月 + 分鐘折疊選單）與還原權息
+      const minTrigger = document.getElementById('minTfTrigger');
+      const minMenu = document.getElementById('minTfMenu');
+      document.querySelectorAll('.period-bar .tf-btn[data-tf]').forEach(b => {
         b.addEventListener('click', () => {
           currentTf = b.dataset.tf; viewEndOffset = 0; hoverIdx = -1;
           document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
+          document.querySelectorAll('#minTfMenu .tf-dd-item').forEach(x => x.classList.remove('active'));
+          if (minTrigger) minTrigger.textContent = '分鐘 ▾';
+          if (minMenu) minMenu.classList.remove('open');
           b.classList.add('active'); drawChart();
         });
       });
+      if (minTrigger && minMenu) {
+        minTrigger.addEventListener('click', e => {
+          e.stopPropagation();
+          minMenu.classList.toggle('open');
+        });
+        minMenu.querySelectorAll('.tf-dd-item').forEach(item => {
+          item.addEventListener('click', e => {
+            e.stopPropagation();
+            currentTf = item.dataset.tf; viewEndOffset = 0; hoverIdx = -1;
+            document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
+            minMenu.querySelectorAll('.tf-dd-item').forEach(x => x.classList.toggle('active', x === item));
+            minTrigger.textContent = item.textContent + ' ▾';
+            minTrigger.classList.add('active');
+            minMenu.classList.remove('open');
+            drawChart();
+          });
+        });
+        document.addEventListener('click', () => minMenu.classList.remove('open'));
+      }
       document.getElementById('adjToggleBtn').addEventListener('click', e => {
         isAdjusted = !isAdjusted; e.target.classList.toggle('on', isAdjusted);
         e.target.textContent = isAdjusted ? '還原權息' : '不還原';
