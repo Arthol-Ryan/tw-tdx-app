@@ -2,8 +2,8 @@ name: 台股全市場真實數據自動同步（方案A）
 
 on:
   schedule:
-    # 每週一至週五 台灣時間 14:50（UTC 06:50）自動執行
-    - cron: '50 6 * * 1-5'
+    # 每週一至週五 台灣時間 17:30（UTC 09:30）自動執行（待證交所／櫃買收盤與三大法人資料發布後）
+    - cron: '30 9 * * 1-5'
   workflow_dispatch:
     inputs:
       batch_limit:
