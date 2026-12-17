@@ -1036,21 +1036,89 @@ def main() -> None:
             "last_date": last["date"],
         }
 
-    # 同步台灣加權指數 (^TWII) 日 K 線至 docs/data/taiex.json
+    # 同步大盤總覽（加權指數、櫃買指數、總成交額、三大法人淨額）至 docs/data/market.json
     try:
         twii_bars = fetch_stock_full_history("^TWII")
-        if twii_bars:
-            taiex_path = DATA_DIR / "taiex.json"
-            taiex_payload = {
-                "symbol": "^TWII",
-                "name": "台灣加權指數",
-                "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
-                "bars": twii_bars[-500:],
-            }
-            taiex_path.write_text(json.dumps(taiex_payload, ensure_ascii=False), encoding="utf-8")
-            print(f"[加權指數 ^TWII] 已更新：{len(twii_payload['bars'])} 根日K（最新 {twii_bars[-1]['date']} 收 {twii_bars[-1]['close']}）")
+        twse_to_yi, twse_prev_to_yi = 0.0, 0.0
+        taiex_close = twii_bars[-1]["close"] if twii_bars else 0.0
+        taiex_diff = round(twii_bars[-1]["close"] - twii_bars[-2]["close"], 2) if len(twii_bars) >= 2 else 0.0
+        try:
+            r_fmt = session.get("https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?response=json", timeout=20)
+            fmt_rows = r_fmt.json().get("data", []) if r_fmt.ok else []
+            if len(fmt_rows) >= 1:
+                twse_to_yi = round(to_float(fmt_rows[-1][2]) / 1e8, 2)
+                taiex_close = round(to_float(fmt_rows[-1][4]), 2) or taiex_close
+                taiex_diff = round(to_float(fmt_rows[-1][5]), 2)
+            if len(fmt_rows) >= 2:
+                twse_prev_to_yi = round(to_float(fmt_rows[-2][2]) / 1e8, 2)
+        except Exception:
+            pass
+        taiex_prev = taiex_close - taiex_diff
+        taiex_pct = round((taiex_diff / taiex_prev * 100.0), 2) if taiex_prev else 0.0
+
+        tpex_bars, tpex_to_yi, tpex_prev_to_yi = [], 0.0, 0.0
+        tpex_close, tpex_diff, tpex_pct = 0.0, 0.0, 0.0
+        try:
+            start_dt = (datetime.now(TW_TZ) - timedelta(days=150)).strftime("%Y-%m-%d")
+            r_tpex = session.get(
+                f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=TPEx&start_date={start_dt}",
+                timeout=20,
+            )
+            t_rows = r_tpex.json().get("data", []) if r_tpex.ok else []
+            for r in t_rows:
+                tpex_bars.append({
+                    "date": r["date"],
+                    "open": round(float(r["open"]), 2),
+                    "high": round(float(r["max"]), 2),
+                    "low": round(float(r["min"]), 2),
+                    "close": round(float(r["close"]), 2),
+                    "volume": int(r.get("Trading_Volume") or 0),
+                })
+            if tpex_bars:
+                tpex_close = tpex_bars[-1]["close"]
+                tpex_prev = tpex_bars[-2]["close"] if len(tpex_bars) >= 2 else tpex_close
+                tpex_diff = round(tpex_close - tpex_prev, 2)
+                tpex_pct = round((tpex_diff / tpex_prev * 100.0), 2) if tpex_prev else 0.0
+                tpex_to_yi = round(float(t_rows[-1].get("Trading_money") or 0) / 1e8, 2)
+                tpex_prev_to_yi = round(float(t_rows[-2].get("Trading_money") or 0) / 1e8, 2) if len(t_rows) >= 2 else tpex_to_yi
+        except Exception:
+            pass
+
+        inst_net_yi, foreign_net_yi, trust_net_yi, dealer_net_yi = 0.0, 0.0, 0.0, 0.0
+        try:
+            r_bfi = session.get("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", timeout=20)
+            for row in (r_bfi.json().get("data", []) if r_bfi.ok else []):
+                nm = str(row[0])
+                net = to_float(row[3]) / 1e8
+                if "合計" in nm:
+                    inst_net_yi = round(net, 2)
+                elif "外資及陸資" in nm or "外資自營商" in nm:
+                    foreign_net_yi = round(foreign_net_yi + net, 2)
+                elif "投信" in nm:
+                    trust_net_yi = round(trust_net_yi + net, 2)
+                elif "自營商" in nm:
+                    dealer_net_yi = round(dealer_net_yi + net, 2)
+        except Exception:
+            pass
+
+        total_to = round(twse_to_yi + tpex_to_yi, 2)
+        prev_total_to = round(twse_prev_to_yi + tpex_prev_to_yi, 2)
+        market_payload = {
+            "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+            "date": twii_bars[-1]["date"] if twii_bars else "",
+            "taiex": {"name": "加權指數", "close": taiex_close, "diff": taiex_diff, "pct": taiex_pct, "turnover_yi": twse_to_yi, "bars": twii_bars[-90:]},
+            "tpex": {"name": "櫃買指數", "close": tpex_close, "diff": tpex_diff, "pct": tpex_pct, "turnover_yi": tpex_to_yi, "bars": tpex_bars[-90:]},
+            "total_turnover_yi": total_to,
+            "turnover_diff_yi": round(total_to - prev_total_to, 2),
+            "inst_net_yi": inst_net_yi,
+            "foreign_net_yi": foreign_net_yi,
+            "trust_net_yi": trust_net_yi,
+            "dealer_net_yi": dealer_net_yi,
+        }
+        (DATA_DIR / "market.json").write_text(json.dumps(market_payload, ensure_ascii=False), encoding="utf-8")
+        print(f"[大盤市場概況] 加權 {taiex_close} ({taiex_pct:+.2f}%) | 櫃買 {tpex_close} ({tpex_pct:+.2f}%) | 總成交額 {total_to}億 | 三大法人 {inst_net_yi:+.2f}億")
     except Exception as exc:
-        print(f"[警告] 加權指數 ^TWII 抓取失敗：{exc}")
+        print(f"[警告] 大盤市場概況抓取失敗：{exc}")
 
     index_payload = {
         "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
