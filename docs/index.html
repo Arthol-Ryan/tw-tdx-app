@@ -1096,7 +1096,7 @@
         hdr.innerHTML = `
           <span class="nm">${s.name}</span>
           <span class="cd">${s.code}</span>
-          <span class="mkt-tag">${s.market || '市'}</span>
+          <span class="mkt-tag">${s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'))}</span>
           <span class="demo-tag">${s.source || '範例行情'}</span>`;
       }
       const qg = document.getElementById('quoteGrid');
@@ -1652,6 +1652,8 @@
               <div class="news-detail-body">${item.body}</div>
             </div>`;
           document.getElementById('backNewsBtn').addEventListener('click', () => { activeNewsId = null; renderInfoPage(); });
+        } else if (!list.length) {
+          box.innerHTML = '<div class="news-item" style="text-align:center;color:var(--muted);padding:20px 12px;">近期無公開重大訊息公告</div>';
         } else {
           box.innerHTML = list.map(n => `
             <div class="news-item" data-nid="${n.id}">
@@ -1855,7 +1857,8 @@
         const list = Object.values(stockDB).slice(0, 30);
         dd.innerHTML = list.map(s => {
           const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
-          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">${s.market || '市'}</span></div><span class="sd-price">${p}</span></div>`;
+          const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><span class="sd-price">${p}</span></div>`;
         }).join('') || '<div class="sd-empty">尚無個股資料</div>';
       } else {
         const list = Object.values(stockDB).filter(s => {
@@ -1868,7 +1871,8 @@
         dd.innerHTML = list.length
           ? list.map(s => {
               const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
-              return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">${s.market || '市'}</span></div><span class="sd-price">${p}</span></div>`;
+              const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><span class="sd-price">${p}</span></div>`;
             }).join('')
           : '<div class="sd-empty">查無符合的個股</div>';
       }
