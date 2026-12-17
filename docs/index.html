@@ -398,6 +398,16 @@
       border-radius: 4px; padding: 2px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
     }
     .sd-add-btn:active { background: #1c4e6b; color: #fff; }
+    .wl-edit-sres {
+      max-height: 155px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 7px; background: #06090e; margin-bottom: 10px; display: none;
+    }
+    .wl-edit-sres.open { display: block; }
+    .wl-edit-srow {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 9px; border-bottom: 1px solid #161d27; font-size: 0.78rem;
+    }
+    .wl-edit-srow:last-child { border-bottom: none; }
     body.hide-stock-header .top-bar,
     body.hide-stock-header .quote-grid { display: none; }
     body:not(.on-chart) .period-bar { display: none; }
@@ -776,11 +786,7 @@
         <div class="home-block">
           <div class="home-block-head">
             <span>⭐ <span id="wlGroupTitle">預設自選</span> <span class="sub" id="wlCount">(3)</span></span>
-            <div class="wl-head-actions">
-              <button class="home-mini-btn" id="wlRenameGroupBtn" type="button" title="編輯群組名稱">✏️ 改名</button>
-              <button class="home-mini-btn" id="wlDelGroupBtn" type="button" style="color:#fca5a5;" title="刪除目前群組">🗑</button>
-              <button class="home-mini-btn" id="wlAddCurrentBtn" type="button">+ 加入目前</button>
-            </div>
+            <button class="home-mini-btn" id="wlEditGroupBtn" type="button">✏️ 編輯</button>
           </div>
           <div class="wl-list" id="homeWatchlist"></div>
         </div>
@@ -1059,6 +1065,30 @@
         <button class="action-btn" id="cancelNameEditBtn" type="button">取消</button>
         <button class="action-btn primary" id="saveNameEditBtn" type="button">確定儲存</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 自選群組清單編輯 Modal（改名／搜尋新增／排序／刪除） -->
+  <div class="modal-bg" id="wlEditModal">
+    <div class="modal" style="max-width:460px;max-height:86vh;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="margin:0;">✏️ 編輯自選群組</h3>
+        <button class="icon-btn" id="closeWlEditBtn" type="button">✕</button>
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <input id="wlEditNameInput" placeholder="群組名稱" maxlength="18" />
+        <button class="action-btn primary" id="wlEditSaveNameBtn" type="button" style="flex:0 0 auto;padding:6px 10px;font-size:0.75rem;">改名</button>
+        <button class="action-btn" id="wlEditDelGroupBtn" type="button" style="flex:0 0 auto;padding:6px 9px;font-size:0.75rem;color:#fca5a5;">刪群組</button>
+      </div>
+      <div class="form-row" style="margin-bottom:6px;">
+        <input id="wlEditSearchInput" type="search" placeholder="🔍 輸入股號或股名，點＋直接加入本群組" autocomplete="off" />
+      </div>
+      <div class="wl-edit-sres" id="wlEditSearchRes"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.73rem;color:var(--muted);margin-bottom:5px;">
+        <span>群組內個股（<span id="wlEditListCnt">0</span> 檔）</span>
+        <span>可點 ↑↓ 調整順序或刪除</span>
+      </div>
+      <div class="um-list" id="wlEditStockList" style="flex:1;min-height:110px;margin-bottom:0;"></div>
     </div>
   </div>
 
@@ -5303,6 +5333,110 @@
       }
     }
 
+    function renderWlEditSearch() {
+      const inp = document.getElementById('wlEditSearchInput');
+      const box = document.getElementById('wlEditSearchRes');
+      if (!inp || !box) return;
+      const q = (inp.value || '').trim().toUpperCase();
+      if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
+      const g = getActiveGroup();
+      const matches = Object.values(stockDB).filter(s => {
+        if (!s || s.isIndex || s.isSector) return false;
+        return String(s.code || '').toUpperCase().includes(q)
+          || String(s.name || '').toUpperCase().includes(q)
+          || String(s.sector || '').toUpperCase().includes(q);
+      }).slice(0, 25);
+      if (!matches.length) {
+        box.innerHTML = '<div class="wl-edit-srow" style="color:var(--muted);justify-content:center;">查無符合的個股</div>';
+        box.classList.add('open');
+        return;
+      }
+      box.innerHTML = matches.map(s => {
+        const exists = g.codes.includes(String(s.code));
+        const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || ''));
+        return `<div class="wl-edit-srow">
+          <div class="wl-left"><span class="wl-code">${s.code}</span><span class="wl-name">${s.name || ''}</span>${mk ? `<span class="wl-mkt">(${mk})</span>` : ''}</div>
+          ${exists
+            ? `<button class="home-mini-btn" data-edit-rem="${s.code}" type="button" style="color:#fca5a5;">✓ 移除</button>`
+            : `<button class="sd-add-btn" data-edit-add="${s.code}" type="button">＋ 加入</button>`}
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-edit-add]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          addToWatchlist(btn.dataset.editAdd);
+          renderWlEditModal();
+          renderWlEditSearch();
+        });
+      });
+      box.querySelectorAll('[data-edit-rem]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          removeFromWatchlist(btn.dataset.editRem);
+          renderWlEditModal();
+          renderWlEditSearch();
+        });
+      });
+      box.classList.add('open');
+    }
+
+    function renderWlEditModal() {
+      const u = getActiveUser();
+      const g = getActiveGroup();
+      const nameInp = document.getElementById('wlEditNameInput');
+      const delGrpBtn = document.getElementById('wlEditDelGroupBtn');
+      const cntEl = document.getElementById('wlEditListCnt');
+      const listEl = document.getElementById('wlEditStockList');
+      if (nameInp && document.activeElement !== nameInp) nameInp.value = g.name;
+      if (delGrpBtn) delGrpBtn.style.display = u.groups.length > 1 ? '' : 'none';
+      if (cntEl) cntEl.textContent = String(g.codes.length);
+      if (!listEl) return;
+      if (!g.codes.length) {
+        listEl.innerHTML = '<div style="font-size:0.78rem;color:var(--muted);padding:18px 6px;text-align:center;">本群組目前沒有個股，請在上方輸入股號或股名加入</div>';
+        return;
+      }
+      listEl.innerHTML = g.codes.map((code, idx) => {
+        const s = stockDB[code];
+        const nm = s ? (s.name || '') : (code === '5410' ? '國眾' : code === '3006' ? '晶豪科' : code === '8112' ? '至上' : '');
+        const mk = s ? (s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : '')) : '';
+        return `<div class="um-row">
+          <div class="um-main" style="cursor:default;">
+            <span class="wl-code">${code}</span>
+            <span class="um-name">${nm}</span>
+            ${mk ? `<span class="um-meta">${mk}</span>` : ''}
+          </div>
+          <div class="um-btns">
+            <button class="home-mini-btn" data-mv-up="${idx}" type="button" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
+            <button class="home-mini-btn" data-mv-dn="${idx}" type="button" ${idx === g.codes.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
+            <button class="home-mini-btn" data-del-c="${code}" type="button" style="color:#fca5a5;">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('[data-mv-up]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.mvUp);
+          if (i > 0) {
+            const tmp = g.codes[i - 1]; g.codes[i - 1] = g.codes[i]; g.codes[i] = tmp;
+            saveUserStore(); renderHomeWatchlist(); renderWlEditModal();
+          }
+        });
+      });
+      listEl.querySelectorAll('[data-mv-dn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.mvDn);
+          if (i < g.codes.length - 1) {
+            const tmp = g.codes[i + 1]; g.codes[i + 1] = g.codes[i]; g.codes[i] = tmp;
+            saveUserStore(); renderHomeWatchlist(); renderWlEditModal();
+          }
+        });
+      });
+      listEl.querySelectorAll('[data-del-c]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          removeFromWatchlist(btn.dataset.delC);
+          renderWlEditModal();
+          renderWlEditSearch();
+        });
+      });
+    }
+
     function renderHomeWatchlist() {
       renderUserBar();
       renderGroupBar();
@@ -5879,8 +6013,55 @@
         visibleCount = Math.max(20, Math.min(500, visibleCount + (e.deltaY > 0 ? step : -step)));
         clampOffset(); drawChart();
       }, { passive: false });
-      const wlBtn = document.getElementById('wlAddCurrentBtn');
-      if (wlBtn) wlBtn.addEventListener('click', () => addToWatchlist(currentCode));
+      const wlEditBtn = document.getElementById('wlEditGroupBtn');
+      const wlEditModal = document.getElementById('wlEditModal');
+      const closeWlEditBtn = document.getElementById('closeWlEditBtn');
+      const wlEditNameInp = document.getElementById('wlEditNameInput');
+      const wlEditSaveNameBtn = document.getElementById('wlEditSaveNameBtn');
+      const wlEditDelGroupBtn = document.getElementById('wlEditDelGroupBtn');
+      const wlEditSearchInp = document.getElementById('wlEditSearchInput');
+      const wlEditSearchRes = document.getElementById('wlEditSearchRes');
+
+      if (wlEditBtn && wlEditModal) {
+        wlEditBtn.addEventListener('click', () => {
+          if (wlEditSearchInp) wlEditSearchInp.value = '';
+          if (wlEditSearchRes) { wlEditSearchRes.classList.remove('open'); wlEditSearchRes.innerHTML = ''; }
+          renderWlEditModal();
+          wlEditModal.classList.add('open');
+        });
+      }
+      if (closeWlEditBtn && wlEditModal) closeWlEditBtn.addEventListener('click', () => wlEditModal.classList.remove('open'));
+      if (wlEditModal) wlEditModal.addEventListener('click', e => { if (e.target === wlEditModal) wlEditModal.classList.remove('open'); });
+      if (wlEditSaveNameBtn && wlEditNameInp) {
+        const doSaveGrpName = () => {
+          const val = wlEditNameInp.value.trim();
+          if (!val) { showToast('群組名稱不能空白'); return; }
+          const g = getActiveGroup();
+          g.name = val;
+          saveUserStore();
+          renderHomeWatchlist();
+          showToast('群組已改名為：' + val);
+        };
+        wlEditSaveNameBtn.addEventListener('click', doSaveGrpName);
+        wlEditNameInp.addEventListener('keydown', e => { if (e.key === 'Enter') doSaveGrpName(); });
+      }
+      if (wlEditDelGroupBtn && wlEditModal) {
+        wlEditDelGroupBtn.addEventListener('click', () => {
+          const u = getActiveUser();
+          if (u.groups.length <= 1) { showToast('至少需保留一個自選群組'); return; }
+          const g = getActiveGroup();
+          u.groups = u.groups.filter(x => x.id !== g.id);
+          u.activeGroupId = u.groups[0].id;
+          saveUserStore();
+          wlEditModal.classList.remove('open');
+          renderHomeWatchlist();
+          showToast('已刪除群組：' + g.name);
+        });
+      }
+      if (wlEditSearchInp) {
+        wlEditSearchInp.addEventListener('input', renderWlEditSearch);
+        wlEditSearchInp.addEventListener('focus', renderWlEditSearch);
+      }
 
       const userSwitchBtn = document.getElementById('userSwitchBtn');
       const userModal = document.getElementById('userModal');
