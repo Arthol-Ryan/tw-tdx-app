@@ -121,6 +121,73 @@ def merge_intraday_20d(stock_obj: dict, trade_date: str, pts: list[list], max_da
     stock_obj["intraday1m"] = store
     return True
 
+
+def fetch_fugle_order_flow(session: requests.Session, code: str, api_key: str) -> tuple[str, dict]:
+    """透過 Fugle 逐筆成交紀錄分類外盤/內盤與特大單(>=50張)/大單(15-49)/中單(5-14)/小單(<5)。"""
+    url = f"https://api.fugle.tw/marketdata/v1.0/stock/intraday/trades/{code}"
+    headers = {"X-API-KEY": api_key}
+    try:
+        r = session.get(url, params={"limit": 500}, headers=headers, timeout=15)
+        if r.status_code != 200:
+            return "", {}
+        payload = r.json()
+        trade_date = str(payload.get("date") or "")[:10]
+        rows = payload.get("data") or []
+        if not rows:
+            return "", {}
+        of = {"outer": 0.0, "inner": 0.0, "xlBuy": 0.0, "xlSell": 0.0, "lBuy": 0.0, "lSell": 0.0, "mBuy": 0.0, "mSell": 0.0, "sBuy": 0.0, "sSell": 0.0}
+        prev_p = None
+        last_side = 1
+        for row in reversed(rows):
+            p = row.get("price")
+            sz = float(row.get("size") or row.get("volume") or 0)
+            if p is None or sz <= 0:
+                continue
+            p = float(p)
+            bid = row.get("bid")
+            ask = row.get("ask")
+            if ask is not None and p >= float(ask):
+                side = 1
+            elif bid is not None and p <= float(bid):
+                side = -1
+            elif prev_p is not None:
+                side = 1 if p > prev_p else (-1 if p < prev_p else last_side)
+            else:
+                side = last_side
+            prev_p = p
+            last_side = side
+            lots = sz / 1000.0 if sz >= 1000 and row.get("volume") and not row.get("size") else sz
+            if side >= 0:
+                of["outer"] += lots
+                if lots >= 50: of["xlBuy"] += lots
+                elif lots >= 15: of["lBuy"] += lots
+                elif lots >= 5: of["mBuy"] += lots
+                else: of["sBuy"] += lots
+            else:
+                of["inner"] += lots
+                if lots >= 50: of["xlSell"] += lots
+                elif lots >= 15: of["lSell"] += lots
+                elif lots >= 5: of["mSell"] += lots
+                else: of["sSell"] += lots
+        return trade_date, {k: round(v, 1) for k, v in of.items()}
+    except Exception:
+        return "", {}
+
+
+def merge_order_flow_20d(stock_obj: dict, trade_date: str, of_dict: dict, max_days: int = 20) -> bool:
+    if not trade_date or not of_dict or (of_dict.get("outer", 0) + of_dict.get("inner", 0) <= 0):
+        return False
+    store = stock_obj.get("orderFlow")
+    if not isinstance(store, dict):
+        store = {}
+    store[trade_date] = of_dict
+    keys = sorted(store.keys())
+    if len(keys) > max_days:
+        for old_k in keys[:-max_days]:
+            store.pop(old_k, None)
+    stock_obj["orderFlow"] = store
+    return True
+
 def main() -> None:
     api_key = os.getenv("FUGLE_API_KEY", "").strip()
     if not api_key:
@@ -156,6 +223,8 @@ def main() -> None:
                 try:
                     _fs_dt, _fs_pts = fetch_fugle_intraday_1m(session, code, api_key)
                     merge_intraday_20d(data, _fs_dt, _fs_pts, max_days=20)
+                    _of_dt, _of_val = fetch_fugle_order_flow(session, code, api_key)
+                    merge_order_flow_20d(data, _of_dt, _of_val, max_days=20)
                 except Exception:
                     pass
                 stock_file.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
