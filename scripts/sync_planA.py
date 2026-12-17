@@ -36,7 +36,7 @@ CONFIG_PATH = ROOT_DIR / "config.yaml"
 
 TWSE_LIST_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2"
 TPEX_LIST_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4"
-TDCC_CSV_URL = "https://smart.tdcc.com.tw/opendata/getOD.ashx?id=1-5"
+TDCC_CSV_URL = "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5"
 
 TWSE_DAY_ALL_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
 TWSE_QFII_URL = "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?response=json&selectType=ALLBUT0999"
@@ -437,11 +437,14 @@ def fetch_hist_institutional(session: requests.Session, dates_iso: list[str]) ->
 
 
 def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """透過 FinMind 免費公開端點取得近 5 年月營收與季度 EPS。"""
+    """透過 FinMind 免費公開端點取得近 5 年月營收、季度 EPS、毛利率%、營益率%、ROE%。"""
     revs: list[dict[str, Any]] = []
     qtrs: list[dict[str, Any]] = []
     try:
-        r = session.get(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={code}&start_date=2021-01-01", timeout=15).json()
+        r = session.get(
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockMonthRevenue&data_id={code}&start_date=2021-01-01",
+            timeout=18,
+        ).json()
         rows = r.get("data") or []
         by_ym: dict[str, float] = {}
         for row in rows:
@@ -459,41 +462,94 @@ def fetch_finmind_5y(session: requests.Session, code: str) -> tuple[list[dict[st
         revs.sort(key=lambda x: x["m"], reverse=True)
     except Exception:
         pass
+
+    q_data: dict[str, dict[str, float]] = {}
     try:
-        r2 = session.get(f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={code}&start_date=2021-01-01", timeout=15).json()
-        q_eps: dict[str, float] = {}
+        r2 = session.get(
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockFinancialStatements&data_id={code}&start_date=2021-01-01",
+            timeout=18,
+        ).json()
         for row in (r2.get("data") or []):
-            if row.get("type") == "EPS":
-                d = str(row.get("date", ""))
-                y, mo = d[:4], int(d[5:7]) if len(d) >= 7 else 12
-                q = f"{y}Q{(mo - 1)//3 + 1}"
-                q_eps[q] = round(float(row["value"]), 2)
-        for q in sorted(q_eps.keys(), reverse=True)[:20]:
-            qtrs.append({"q": q, "eps": q_eps[q], "gm": None, "om": None, "roe": None})
+            t = row.get("type")
+            if t not in ("EPS", "Revenue", "GrossProfit", "OperatingIncome", "IncomeAfterTaxes"):
+                continue
+            d = str(row.get("date", ""))
+            if len(d) < 7:
+                continue
+            y, mo = d[:4], int(d[5:7])
+            q = f"{y}Q{(mo - 1)//3 + 1}"
+            q_data.setdefault(q, {})[t] = float(row["value"])
     except Exception:
         pass
+
+    q_equity: dict[str, float] = {}
+    try:
+        r3 = session.get(
+            f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockBalanceSheet&data_id={code}&start_date=2021-01-01",
+            timeout=18,
+        ).json()
+        for row in (r3.get("data") or []):
+            t = row.get("type")
+            if t not in ("EquityAttributableToOwnersOfParent", "Equity"):
+                continue
+            d = str(row.get("date", ""))
+            if len(d) < 7:
+                continue
+            y, mo = d[:4], int(d[5:7])
+            q = f"{y}Q{(mo - 1)//3 + 1}"
+            if t == "EquityAttributableToOwnersOfParent" or q not in q_equity:
+                q_equity[q] = float(row["value"])
+    except Exception:
+        pass
+
+    for q in sorted(q_data.keys(), reverse=True)[:20]:
+        qd = q_data[q]
+        eps = round(qd["EPS"], 2) if "EPS" in qd else None
+        if eps is None:
+            continue
+        rev = qd.get("Revenue")
+        gp = qd.get("GrossProfit")
+        oi = qd.get("OperatingIncome")
+        ni = qd.get("IncomeAfterTaxes")
+        eq = q_equity.get(q)
+        gm = round(gp / rev * 100.0, 2) if (rev and gp is not None and rev != 0) else None
+        om = round(oi / rev * 100.0, 2) if (rev and oi is not None and rev != 0) else None
+        roe = round(ni / eq * 100.0, 2) if (eq and ni is not None and eq > 0) else None
+        qtrs.append({"q": q, "eps": eps, "gm": gm, "om": om, "roe": roe})
     return revs[:60], qtrs
 
 def fetch_tdcc_latest(session: requests.Session) -> dict[str, list[float]]:
     """抓取集保結算所最新一週全市場 15 級距持股比例（%）。"""
     out: dict[str, list[float]] = {}
-    try:
-        r = session.get(TDCC_CSV_URL, timeout=45)
-        r.encoding = "utf-8-sig"
-        df = pd.read_csv(StringIO(r.text))
-        for code, grp in df.groupby(df.columns[1]):
-            stk = str(code).strip()
-            if not re.fullmatch(r"\d{4}", stk):
+    for attempt in range(3):
+        try:
+            chunks = []
+            with session.get(TDCC_CSV_URL, timeout=(15, 60), stream=True) as r:
+                r.raise_for_status()
+                for chunk in r.iter_content(chunk_size=65536):
+                    if chunk:
+                        chunks.append(chunk)
+            raw = b"".join(chunks).decode("utf-8-sig", errors="replace")
+            if len(raw) < 10000:
                 continue
-            levels = [0.0] * 15
-            for _, row in grp.iterrows():
-                lv = int(row.iloc[2])
-                if 1 <= lv <= 15:
-                    levels[lv - 1] = round(float(row.iloc[5]), 2)
-            out[stk] = levels
-        print(f"[TDCC] 已載入 {len(out)} 檔最新集保 15 級距持股分佈。")
-    except Exception as exc:
-        print(f"[警告] 集保 TDCC 抓取失敗：{exc}")
+            df = pd.read_csv(StringIO(raw))
+            for code, grp in df.groupby(df.columns[1]):
+                stk = str(code).strip()
+                if not re.fullmatch(r"\d{4}", stk):
+                    continue
+                levels = [0.0] * 15
+                for _, row in grp.iterrows():
+                    lv = int(row.iloc[2])
+                    if 1 <= lv <= 15:
+                        levels[lv - 1] = round(float(row.iloc[5]), 2)
+                if sum(levels) > 0:
+                    out[stk] = levels
+            if out:
+                print(f"[TDCC] 已載入 {len(out)} 檔最新集保 15 級距持股分佈。")
+                return out
+        except Exception as exc:
+            print(f"[警告] 集保 TDCC 第 {attempt+1} 次抓取失敗：{exc}")
+            time.sleep(2)
     return out
 
 
@@ -719,13 +775,19 @@ def main() -> None:
             if tdcc:
                 bars[-1]["tdcc"] = tdcc
 
-        if finmind_budget > 0 and (len(payload.get("revenues") or []) < 24 or len(payload.get("quarters") or []) < 12):
+        if finmind_budget > 0 and (len(payload.get("revenues") or []) < 48 or len(payload.get("quarters") or []) < 16 or not any(q.get("gm") is not None for q in (payload.get("quarters") or []))):
             fm_revs, fm_qtrs = fetch_finmind_5y(session, code)
             if fm_revs:
                 payload["revenues"] = fm_revs
             if fm_qtrs:
                 payload["quarters"] = fm_qtrs
                 payload["eps"] = round(sum(x["eps"] for x in fm_qtrs[:4]), 2)
+                if fm_qtrs[0].get("gm") is not None:
+                    payload["gm"] = fm_qtrs[0]["gm"]
+                if fm_qtrs[0].get("om") is not None:
+                    payload["om"] = fm_qtrs[0]["om"]
+                if fm_qtrs[0].get("roe") is not None:
+                    payload["roe"] = fm_qtrs[0]["roe"]
             finmind_budget -= 1
 
         val = val_map.get(code)
@@ -738,7 +800,7 @@ def main() -> None:
             old_revs = {r["m"]: r for r in (payload.get("revenues") or [])}
             for nr in rev_map[code]:
                 old_revs[nr["m"]] = nr
-            payload["revenues"] = sorted(old_revs.values(), key=lambda x: x["m"], reverse=True)[:12]
+            payload["revenues"] = sorted(old_revs.values(), key=lambda x: x["m"], reverse=True)[:60]
 
         if code in news_map:
             payload["news"] = news_map[code]
