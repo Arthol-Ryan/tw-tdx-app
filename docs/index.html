@@ -291,8 +291,8 @@
     .nav-btn.active { color: var(--up); font-weight: 700; }
 
     /* Home 4-Block Overview */
-    body.on-home .quote-grid,
-    body.on-home .period-bar { display: none; }
+    body.on-home .quote-grid { display: none; }
+    body:not(.on-chart) .period-bar { display: none; }
     body.on-home .top-bar .stk-head-title .nm { font-size: 1.02rem; }
     #panelHome { gap: 8px; padding: 2px 0 6px; overflow-y: auto; }
     .home-top-card {
@@ -2385,6 +2385,7 @@
       if (target) target.classList.add('active');
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
       document.body.classList.toggle('on-home', tabId === 'panelHome');
+      document.body.classList.toggle('on-chart', tabId === 'panelChart');
       if (tabId === 'panelHome') setTimeout(renderHome, 30);
       if (tabId === 'panelChart') setTimeout(drawChart, 30);
       if (tabId === 'panelInfo') renderInfoPage();
