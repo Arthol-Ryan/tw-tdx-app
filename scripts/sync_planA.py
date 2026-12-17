@@ -338,28 +338,27 @@ def fetch_google_news_rss(session: requests.Session, code: str, name: str, limit
 
 
 def fetch_company_business(session: requests.Session, name: str, yf_symbol: str) -> str:
-    """嘗試從中文維基百科或 Yahoo Finance 取得公司主營業務簡介。"""
-    try:
-        q = urllib.parse.quote(name)
-        r = session.get(
-            f"https://zh.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1&redirects=1&titles={q}",
-            timeout=10,
-        ).json()
-        pages = (r.get("query") or {}).get("pages") or {}
-        for pg in pages.values():
-            ext = str(pg.get("extract") or "").strip()
-            if len(ext) >= 25:
-                return ext[:260] + ("…" if len(ext) > 260 else "")
-    except Exception:
-        pass
+    """從 Yahoo Finance 取得公司主營業務，並自動翻譯為繁體中文（不使用維基百科以免同名誤判）。"""
     try:
         info = yf.Ticker(yf_symbol).info or {}
         summary = str(info.get("longBusinessSummary") or "").strip()
-        if len(summary) >= 25:
-            return summary[:320] + ("…" if len(summary) > 320 else "")
+        if len(summary) < 25:
+            return ""
+        eng = summary[:480]
+        try:
+            q = urllib.parse.quote(eng)
+            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q={q}"
+            r = session.get(url, timeout=12)
+            if r.status_code == 200:
+                data = r.json()
+                zh = "".join(seg[0] for seg in (data[0] or []) if seg and seg[0]).strip()
+                if zh:
+                    return zh[:280] + ("…" if len(zh) > 280 else "")
+        except Exception:
+            pass
+        return ""
     except Exception:
-        pass
-    return ""
+        return ""
 
 
 def fetch_bulk_company_info(session: requests.Session) -> dict[str, dict[str, str]]:
@@ -981,7 +980,11 @@ def main() -> None:
             payload["news"] = sorted(merged_news.values(), key=lambda x: str(x.get("time", "")), reverse=True)[:20]
 
         # 補齊公司主營業務簡介與 Google 財經新聞（自選重點股優先，每輪最多補 profile_budget 檔）
-        need_biz = not payload.get("business")
+        cur_biz = str(payload.get("business") or "")
+        ascii_ratio = (sum(1 for ch in cur_biz if ord(ch) < 128) / max(1, len(cur_biz))) if cur_biz else 1.0
+        need_biz = (not cur_biz) or (ascii_ratio > 0.55) or ("日語" in cur_biz) or ("室町" in cur_biz) or ("維基" in cur_biz)
+        if need_biz and cur_biz:
+            payload["business"] = ""
         need_gnews = len(payload.get("news") or []) < 3
         if profile_budget > 0 and (code in intraday_codes or need_biz or need_gnews):
             did_net = False
