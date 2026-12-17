@@ -1036,6 +1036,22 @@ def main() -> None:
             "last_date": last["date"],
         }
 
+    # 同步台灣加權指數 (^TWII) 日 K 線至 docs/data/taiex.json
+    try:
+        twii_bars = fetch_stock_full_history("^TWII")
+        if twii_bars:
+            taiex_path = DATA_DIR / "taiex.json"
+            taiex_payload = {
+                "symbol": "^TWII",
+                "name": "台灣加權指數",
+                "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
+                "bars": twii_bars[-500:],
+            }
+            taiex_path.write_text(json.dumps(taiex_payload, ensure_ascii=False), encoding="utf-8")
+            print(f"[加權指數 ^TWII] 已更新：{len(twii_payload['bars'])} 根日K（最新 {twii_bars[-1]['date']} 收 {twii_bars[-1]['close']}）")
+    except Exception as exc:
+        print(f"[警告] 加權指數 ^TWII 抓取失敗：{exc}")
+
     index_payload = {
         "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
         "total_universe": len(universe),
