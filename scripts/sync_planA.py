@@ -46,7 +46,7 @@ TPEX_DAY_ALL_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_clos
 TWSE_T86_URL = "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999"
 TPEX_3INSTI_URL = "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading"
 
-TWSE_VAL_URL = "https://www.twse.com.tw/exchangeReport/BWIBBU_ALL?response=json"
+TWSE_VAL_URL = "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL"
 TPEX_VAL_URL = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis"
 
 TWSE_REV_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap05_L"
@@ -270,16 +270,17 @@ def fetch_bulk_valuation(session: requests.Session) -> dict[str, dict[str, float
     """一次抓取全市場 PE、PB、現金殖利率。"""
     out: dict[str, dict[str, float]] = {}
     try:
-        r = session.get(TWSE_VAL_URL, timeout=25).json()
-        for row in r.get("data", []):
-            code = str(row[0]).strip()
-            if not re.fullmatch(r"\d{4}", code):
-                continue
-            out[code] = {
-                "dy": round(to_float(row[2]), 2),
-                "pe": round(to_float(row[4]), 2),
-                "pb": round(to_float(row[5]), 2),
-            }
+        rows = session.get(TWSE_VAL_URL, timeout=25).json()
+        if isinstance(rows, list):
+            for row in rows:
+                code = str(row.get("Code", "")).strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                out[code] = {
+                    "pe": round(to_float(row.get("PEratio")), 2),
+                    "dy": round(to_float(row.get("DividendYield")), 2),
+                    "pb": round(to_float(row.get("PBratio")), 2),
+                }
     except Exception as exc:
         print(f"[警告] TWSE 估值抓取失敗：{exc}")
 
