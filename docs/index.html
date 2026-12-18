@@ -1433,8 +1433,11 @@
         <div class="ohlc-hud" id="ohlcHud"></div>
         <div class="legend-bar" id="chartLegend">左右滑平移 · 上滑放大 / 下滑縮小 · 長按或點擊查價</div>
         <div class="canvas-box" id="klineCanvasBox">
-          <div class="canvas-main-wrap">
-            <canvas id="klineCanvas" style="touch-action:pan-y;"></canvas>
+          <div class="canvas-main-wrap" style="display:flex;flex-direction:column;overflow:hidden;">
+            <canvas id="klineCanvas" style="display:block;width:100%;flex-shrink:0;touch-action:none;"></canvas>
+            <div id="subChartsScrollWrap" style="display:none;flex:1;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position:relative;">
+              <canvas id="klineSubCanvas" style="display:block;width:100%;touch-action:pan-y;"></canvas>
+            </div>
           </div>
           <aside class="fs-of-panel" id="fsOrderFlowPanel"></aside>
           <div class="ind-dd" id="indDropdown"></div>
@@ -5014,27 +5017,54 @@
       const ofPanel = document.getElementById('fsOrderFlowPanel');
       if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
 
+      const subWrap = document.getElementById('subChartsScrollWrap');
+      const subCanvas = document.getElementById('klineSubCanvas');
+      const wrap = canvas.parentElement;
       const subCnt = Math.max(1, Math.min(5, Number(subChartCount) || 3));
-      if (currentTf === 'fs') {
-        canvas.style.height = '100%';
-      } else {
-        const minH = subCnt <= 3 ? 0 : (subCnt === 4 ? 720 : 860);
-        const wrap = canvas.parentElement;
-        const wrapH = wrap ? wrap.getBoundingClientRect().height : 0;
-        canvas.style.height = (minH > 0 && wrapH < minH) ? (minH + 'px') : '100%';
-      }
-
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 40 || rect.height < 40) return;
-
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-      const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
 
       if (currentTf === 'fs') {
-        drawIntradayChart(canvas, ctx, rect.width, rect.height);
+        if (subWrap) subWrap.style.display = 'none';
+        canvas.style.height = '100%';
+        const fsRect = canvas.getBoundingClientRect();
+        if (fsRect.width < 40 || fsRect.height < 40) return;
+        canvas.width = fsRect.width * dpr; canvas.height = fsRect.height * dpr;
+        const fsCtx = canvas.getContext('2d'); fsCtx.scale(dpr, dpr);
+        drawIntradayChart(canvas, fsCtx, fsRect.width, fsRect.height);
         return;
       }
+
+      // 雙畫布分離架構：主圖固定於上方，副圖區獨立於下方捲動（1～5 副圖皆不壓縮主圖）
+      const wrapRect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+      const W = wrapRect.width;
+      const availH = wrapRect.height;
+      if (W < 40 || availH < 80) return;
+
+      const gap = 14;
+      const padL = 6, padR = 44, padT = 10, padB = 10;
+      const mainPaneH = Math.round(Math.max(195, Math.min(280, availH * 0.45)));
+      const subAvailH = Math.max(76, availH - mainPaneH);
+      const eachSubH = subCnt <= 3 ? Math.max(62, (subAvailH - gap * subCnt - padB) / subCnt) : 88;
+      const subTotalH = Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + padB));
+      const mainH = mainPaneH - padT;
+      const H = mainPaneH + subTotalH;
+      const usableH = H - padT - padB;
+      const mainSplitY = mainPaneH + 2;
+      window._mainSplitY = mainSplitY;
+
+      canvas.style.height = mainSplitY + 'px';
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(mainSplitY * dpr);
+      if (subWrap) subWrap.style.display = 'block';
+      if (subCanvas) {
+        subCanvas.style.height = subTotalH + 'px';
+        subCanvas.width = Math.round(W * dpr); subCanvas.height = Math.round(subTotalH * dpr);
+      }
+
+      const offCanvas = window._klineOffscreen || (window._klineOffscreen = document.createElement('canvas'));
+      offCanvas.width = Math.round(W * dpr); offCanvas.height = Math.round(H * dpr);
+      const ctx = offCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
 
       const s = stockDB[currentCode];
       const allBars = getBarsForTimeframe(s, currentTf, isAdjusted);
@@ -5046,24 +5076,16 @@
       const bars = allBars.slice(startIdx, endIdx);
       if (typeof updateKlineXAxisDates === 'function') updateKlineXAxisDates(bars);
 
-      const W = rect.width, H = rect.height;
-      const padL = 6, padR = 44, padT = 10, padB = 10;
-      const plotW = W - padL - padR, usableH = H - padT - padB;
+      const plotW = W - padL - padR;
       const step = plotW / bars.length, cw = Math.max(1.6, step * 0.68);
       const xB = i => padL + (i + 0.5) * step;
 
-      const gap = 14;
-      const mainRatio = subCnt === 1 ? 0.68 : (subCnt === 2 ? 0.54 : (subCnt === 3 ? 0.44 : (subCnt === 4 ? 0.36 : 0.30)));
-      const mainH = usableH * mainRatio;
-      const remSubH = Math.max(40, usableH - mainH - gap * subCnt);
-      const eachSubH = remSubH / subCnt;
       const subTops = [], subHs = [];
-      let curY = padT + mainH + gap;
+      let curY = mainSplitY + gap;
       for (let i = 0; i < subCnt; i++) {
         subTops.push(curY);
-        const h = (i === subCnt - 1) ? Math.max(24, (padT + usableH) - curY) : eachSubH;
-        subHs.push(h);
-        curY += h + gap;
+        subHs.push(eachSubH);
+        curY += eachSubH + gap;
       }
 
       // 準備主圖自訂公式（若選中自訂主圖指標）
@@ -5661,6 +5683,19 @@
           `<span class="${cCls}">${sgn}${chg.toFixed(2)} (${sgn}${chgPct.toFixed(2)}%)</span>` +
           `<span><span class="oh-tag">量</span>${fmtV(hb.volume)}</span>` +
           (s._isLive ? `` : '');
+      }
+      // 將完整畫布切分為固定主圖 + 可獨立上下滑動的副圖畫布
+      const mCtx = canvas.getContext('2d');
+      mCtx.setTransform(1, 0, 0, 1, 0, 0);
+      mCtx.clearRect(0, 0, canvas.width, canvas.height);
+      mCtx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      if (subCanvas) {
+        const sCtx = subCanvas.getContext('2d');
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.clearRect(0, 0, subCanvas.width, subCanvas.height);
+        const sy = Math.round(mainSplitY * dpr);
+        const sh = Math.max(1, offCanvas.height - sy);
+        sCtx.drawImage(offCanvas, 0, sy, offCanvas.width, sh, 0, 0, subCanvas.width, subCanvas.height);
       }
       document.getElementById('chartLegend').innerHTML = mainLegend + kdjBadge;
       document.getElementById('footRange').textContent = `${bars[0].date} ~ ${bars[bars.length - 1].date} · 共${allBars.length}根 · ${isAdjusted ? '還原權息' : '未還原'}`;
@@ -7701,9 +7736,7 @@
           if (Math.abs(dx) >= Math.abs(dy)) {
             gMode = 'pan';
           } else {
-            const wrapEl = canvas.parentElement;
-            const canScrollV = wrapEl && (wrapEl.scrollHeight > wrapEl.clientHeight + 8) && (Number(subChartCount) >= 4);
-            gMode = canScrollV ? 'scroll' : 'zoom';
+            gMode = 'zoom';
           }
         }
         if (gMode === 'pan' || gMode === 'zoom') {
@@ -7712,6 +7745,55 @@
           applyDrag(dx, dy);
         }
       }, { passive: false });
+
+
+      // 副圖區手勢：上下滑＝原生順暢捲動看第 4、5 個副圖；左右滑＝同步平移主圖與副圖；點擊標籤＝切換副圖指標
+      const subCanvasEl = document.getElementById('klineSubCanvas');
+      if (subCanvasEl && !subCanvasEl._boundSubGestures) {
+        subCanvasEl._boundSubGestures = true;
+        let sgX = 0, sgY = 0, sgOff = 0, sgMode = null;
+        subCanvasEl.addEventListener('touchstart', e => {
+          if (e.touches.length !== 1) return;
+          sgX = e.touches[0].clientX; sgY = e.touches[0].clientY;
+          sgOff = viewEndOffset; sgMode = null;
+        }, { passive: true });
+        subCanvasEl.addEventListener('touchmove', e => {
+          if (e.touches.length !== 1) return;
+          const dx = e.touches[0].clientX - sgX, dy = e.touches[0].clientY - sgY;
+          if (!sgMode && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+            sgMode = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'pan' : 'scroll';
+          }
+          if (sgMode === 'pan') {
+            e.preventDefault();
+            hoverIdx = -1;
+            const s = stockDB[currentCode];
+            const allBars = getBarsForTimeframe(s, currentTf, isAdjusted);
+            const plotW = Math.max(100, subCanvasEl.getBoundingClientRect().width - 50);
+            const barPx = plotW / Math.max(10, visibleCount);
+            const shift = Math.round(dx / Math.max(2, barPx));
+            const maxOff = Math.max(0, allBars.length - visibleCount);
+            viewEndOffset = Math.max(0, Math.min(maxOff, sgOff + shift));
+            drawChart();
+          }
+        }, { passive: false });
+        subCanvasEl.addEventListener('click', e => {
+          const rect = subCanvasEl.getBoundingClientRect();
+          const lx = e.clientX - rect.left;
+          const ly = (e.clientY - rect.top) + (window._mainSplitY || 0);
+          for (const hb of (window._indHitboxes || [])) {
+            if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
+              const dd = document.getElementById('indDropdown');
+              if (dd) {
+                const subScroll = document.getElementById('subChartsScrollWrap');
+                const scrolled = subScroll ? subScroll.scrollTop : 0;
+                const boxTop = (hb.y - scrolled);
+                openIndDropdown(hb.target, Math.min(rect.width - 140, Math.max(4, hb.x)), Math.max(4, boxTop + 18));
+              }
+              return;
+            }
+          }
+        });
+      }
 
       const checkIndHit = (clientX, clientY) => {
         const rect = canvas.getBoundingClientRect();
