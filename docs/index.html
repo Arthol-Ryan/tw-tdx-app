@@ -3330,6 +3330,10 @@
       renderHeaderAndQuote();
       renderInfoPage();
       drawChart();
+      if (typeof pollLiveOnce === 'function' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url && isTwTradingHours()) {
+        clearTimeout(window._selPollTimer);
+        window._selPollTimer = setTimeout(() => pollLiveOnce(), 150);
+      }
     }
 
     // =====================================================
@@ -7617,15 +7621,27 @@
           if (s && typeof s === 'object') {
             const url = String(s.url || '').trim().replace(/\/+$/, '');
             if (url) return { url, enabled: typeof s.enabled === 'boolean' ? s.enabled : true };
-            return { url: DEFAULT_LIVE_WORKER_URL, enabled: typeof s.enabled === 'boolean' ? s.enabled : true };
+            // Empty url from older version upgrades seamlessly to default URL + ON
+            return { url: DEFAULT_LIVE_WORKER_URL, enabled: true };
           }
         }
       } catch (e) {}
       return { url: DEFAULT_LIVE_WORKER_URL, enabled: true };
     })();
     let livePollTimer = null;
+    let livePollInFlight = false;
     let liveStatusState = { text: '等待連線…', isWarn: false };
     let lastWarnToastText = '';
+
+    function getTwTodayStr() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const tw = new Date(utcMs + 8 * 3600000);
+      const y = tw.getFullYear();
+      const m = String(tw.getMonth() + 1).padStart(2, '0');
+      const d = String(tw.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
 
     function updateLiveStatusUI() {
       const el = document.getElementById('liveWorkerStatus');
@@ -7674,6 +7690,47 @@
       }
     }
 
+    function applyLiveQuoteToStock(s, q, twToday) {
+      if (!s || !q || !(Number(q.price) > 0)) return false;
+      const px = Number(q.price);
+      const op = Number(q.open || px);
+      const hi = Number(q.high || px);
+      const lo = Number(q.low || px);
+      const vol = Math.max(0, Number(q.volume || 0));
+      s.price = px;
+      if (q.changePercent != null) s.change_pct = Number(q.changePercent);
+      s._isLive = true;
+      s._liveSource = q.source || 'live';
+      if (Array.isArray(s.dailyBars) && s.dailyBars.length) {
+        const last = s.dailyBars[s.dailyBars.length - 1];
+        if (last.date === twToday) {
+          last.close = px;
+          last.rawClose = px;
+          if (hi > 0) last.high = Math.max(last.high || hi, hi);
+          if (lo > 0) last.low = Math.min(last.low || lo, lo);
+          if (op > 0 && !last.open) last.open = op;
+          if (vol > 0) last.volume = vol;
+        } else if (String(last.date || '') < twToday && isTwTradingHours()) {
+          const factor = (last.rawClose > 0 && last.close > 0) ? (last.close / last.rawClose) : 1;
+          s.dailyBars.push({
+            date: twToday,
+            open: +(op * factor).toFixed(2),
+            high: +(hi * factor).toFixed(2),
+            low: +(lo * factor).toFixed(2),
+            close: +(px * factor).toFixed(2),
+            rawOpen: op,
+            rawHigh: hi,
+            rawLow: lo,
+            rawClose: px,
+            volume: vol
+          });
+        }
+      }
+      // Critical: invalidate cached timeframe & intraday series so UI redraws live prices
+      s.cache = {};
+      return true;
+    }
+
     function mergeIntraday1m(stock, dateStr, liveCandles) {
       if (!stock || !dateStr || !Array.isArray(liveCandles) || !liveCandles.length) return;
       stock.intraday1m = (stock.intraday1m && typeof stock.intraday1m === 'object') ? stock.intraday1m : {};
@@ -7693,9 +7750,11 @@
       });
       stock.intraday1m[dateStr] = Array.from(map.values()).sort((a, b) => a[0].localeCompare(b[0]));
       stock._liveDate = dateStr;
+      stock.cache = {};
     }
 
     async function pollLiveOnce() {
+      if (livePollInFlight) return;
       if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) {
         setLiveStatusNote('已關閉（使用盤後資料）', false);
         return;
@@ -7705,38 +7764,32 @@
       const cur = (currentCode && !currentCode.startsWith('SEC_') && currentCode !== 'TAIEX' && currentCode !== 'TPEX') ? currentCode : null;
       const syms = Array.from(new Set([...(cur ? [cur] : []), ...wl])).slice(0, 12);
       if (!syms.length) return;
+      const twToday = getTwTodayStr();
+      livePollInFlight = true;
       try {
         const qData = await safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(syms.join(','))}`);
+        let curUpdated = false;
         if (qData && Array.isArray(qData.quotes)) {
           qData.quotes.forEach(q => {
             const s = stockDB[q.symbol];
-            if (!s) return;
-            s.price = q.price;
-            s.change_pct = q.changePercent;
-            s._isLive = true;
-            if (Array.isArray(s.dailyBars) && s.dailyBars.length) {
-              const last = s.dailyBars[s.dailyBars.length - 1];
-              last.close = q.price;
-              last.rawClose = q.price;
-              if (q.high > 0) last.high = Math.max(last.high, q.high);
-              if (q.low > 0) last.low = Math.min(last.low, q.low);
-              if (q.volume > 0) last.volume = q.volume;
+            if (s && applyLiveQuoteToStock(s, q, twToday) && q.symbol === cur) {
+              curUpdated = true;
             }
           });
-          const srcLabel = qData.source === 'fugle' ? 'Fugle 即時' : (qData.source === 'twse_fallback' ? 'TWSE 備援' : (qData.source || '即時'));
+          const srcLabel = qData.source === 'fugle' ? 'Fugle 即時' : (qData.source === 'twse_fallback' ? 'TWSE 備援（未偵測到 Fugle 金鑰）' : (qData.source || '即時'));
           const hhmm = new Date().toTimeString().slice(0, 5);
-          setLiveStatusNote(`已連線（${srcLabel} · ${hhmm}）`, false);
+          setLiveStatusNote(`已連線（${srcLabel} · ${hhmm}）`, qData.source === 'twse_fallback');
           renderHeaderAndQuote();
           renderHomeWatchlist();
+          if (curUpdated) drawChart();
         }
         if (cur && currentTf === 'fs') {
           const iData = await safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(cur)}`);
           if (iData) {
             const s = stockDB[cur];
-            if (s && iData.quote && Number(iData.quote.price) > 0) {
-              s.price = Number(iData.quote.price);
-              if (iData.quote.changePercent != null) s.change_pct = Number(iData.quote.changePercent);
-              s._isLive = true;
+            let needRedraw = false;
+            if (s && iData.quote && applyLiveQuoteToStock(s, iData.quote, twToday)) {
+              needRedraw = true;
             }
             if (s && iData.date && Array.isArray(iData.candles) && iData.candles.length) {
               mergeIntraday1m(s, iData.date, iData.candles);
@@ -7744,6 +7797,9 @@
                 s.orderFlow = s.orderFlow || {};
                 s.orderFlow[iData.date] = iData.orderFlow;
               }
+              needRedraw = true;
+            }
+            if (needRedraw) {
               renderHeaderAndQuote();
               drawChart();
             }
@@ -7751,6 +7807,8 @@
         }
       } catch (e) {
         setLiveStatusNote('即時連線失敗，暫用盤後資料', true);
+      } finally {
+        livePollInFlight = false;
       }
     }
 
@@ -7767,7 +7825,6 @@
     }
 
     bindEvents();
-    restartLivePolling();
     bindSimAndSubTabs();
     renderEmaStrip();
     refreshAllPickers();
@@ -7775,6 +7832,7 @@
     selectStock('5410');
     executeScreener();
     switchTab('panelHome');
+    restartLivePolling();
 
     // GitHub Pages 雲端真實資料自動載入（若 ./data/index.json 存在則自動切換真實數據）
     (function setupCloudPlanA() {
