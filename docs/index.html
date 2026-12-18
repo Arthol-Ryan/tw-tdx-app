@@ -314,6 +314,29 @@
     .badge { font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
     .badge.buy { background: var(--up-bg); color: var(--up); }
     .badge.match { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    .badge.sell { background: var(--down-bg); color: var(--down); }
+    .vegas-bar {
+      display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+      background: #0b1017; border: 1px solid #222d3c; border-radius: 6px; padding: 2px 4px;
+    }
+    .vegas-bar .vb-lbl { font-size: 0.65rem; color: #facc15; font-weight: 800; padding: 0 2px; white-space: nowrap; }
+    .vegas-btn {
+      background: transparent; border: none; color: var(--muted); font-size: 0.66rem; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+    }
+    .vegas-btn.active { background: #1c4e6b; color: #fff; }
+    .vegas-btn.active[data-vs="v21"] { background: #1d4ed8; }
+    .vegas-btn.active[data-vs="v4l"] { background: #0f766e; }
+    .vegas-btn.active[data-vs="v4r"] { background: #b91c1c; }
+    .vs-filter-row { display: grid; grid-template-columns: 1.2fr 0.9fr 0.8fr; gap: 5px; margin-bottom: 6px; }
+    .vs-filter-row select {
+      background: #05070a; border: 1px solid var(--border); color: var(--text);
+      border-radius: 6px; padding: 6px 6px; font-size: 0.75rem; min-width: 0;
+    }
+    .vs-tag {
+      font-size: 0.64rem; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+      background: #1e293b; color: #fde68a; white-space: nowrap;
+    }
 
     /* Bottom Navigation (6 tabs) */
     .bottom-nav {
@@ -795,6 +818,13 @@
       <!-- 1. K線頁面：主圖＋三個副圖皆可各自獨立點擊切換 -->
       <section class="panel" id="panelChart">
         <div class="chart-aux-row">
+          <div class="vegas-bar" id="vegasSchemeBar">
+            <span class="vb-lbl">威加斯</span>
+            <button class="vegas-btn active" data-vs="off" type="button">關</button>
+            <button class="vegas-btn" data-vs="v21" type="button">V2.1經典</button>
+            <button class="vegas-btn" data-vs="v4l" type="button">V4偏左</button>
+            <button class="vegas-btn" data-vs="v4r" type="button">V4偏右</button>
+          </div>
           <div class="ema-strip" id="emaStrip"></div>
           <div class="chip-cfg" id="chartChipCfg">
             <span>大戶≥</span>
@@ -868,8 +898,34 @@
         <div class="syntax-card" id="formulaHelpCard"></div>
       </section>
 
-      <!-- 4. 選股頁面（選擇已編譯的選股方案執行） -->
+      <!-- 4. 選股頁面（威加斯三方案 + 自訂編譯選股方案） -->
       <section class="panel" id="panelScreener">
+        <div class="scheme-box" style="border-color:#2c3c52;background:#0a1019;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 威加斯隧道選股（日還原線）</span>
+            <button class="action-btn warn" id="execVegasBtn" type="button" style="flex:0 0 auto;padding:5px 12px;font-size:0.76rem;">▶ 掃描威加斯</button>
+          </div>
+          <div class="vs-filter-row">
+            <select id="vegasScrScheme">
+              <option value="all">全部三方案</option>
+              <option value="v21">V2.1 經典回踩</option>
+              <option value="v4l">V4 偏左側（低接）</option>
+              <option value="v4r">V4 偏右側（起爆）</option>
+            </select>
+            <select id="vegasScrSig">
+              <option value="both">買點＋賣點</option>
+              <option value="buy">僅買進訊號</option>
+              <option value="sell">僅賣出／警示</option>
+            </select>
+            <select id="vegasScrDays">
+              <option value="1">近 1 日</option>
+              <option value="3" selected>近 3 日</option>
+              <option value="5">近 5 日</option>
+              <option value="10">近 10 日</option>
+            </select>
+          </div>
+          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描威加斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
+        </div>
         <div class="scheme-box">
           <div class="form-row" style="margin-bottom:4px;">
             <select id="screenSchemeSelect"></select>
@@ -1495,6 +1551,276 @@
         curSar = nextSar; sar[i] = curSar; isUp[i] = bull;
       }
       return { sar, isUp };
+    }
+
+    // =====================================================
+    // 2C. 威加斯隧道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
+    //     使用日還原線 + EMA12/36/42.5/144/169/576 + 纏論分型/背馳
+    //     + MACD(10,20,7) + KDJ(9,3,3) + BOLL(20,2) + VolRatio(1.2)
+    // =====================================================
+    const VEGAS_SCHEMES = {
+      off: { id: 'off', name: '關閉', short: '關閉' },
+      v21: { id: 'v21', name: 'V2.1 經典回踩', short: 'V2.1經典', color: '#60a5fa' },
+      v4l: { id: 'v4l', name: 'V4 偏左側（縮量低接）', short: 'V4偏左', color: '#2dd4bf' },
+      v4r: { id: 'v4r', name: 'V4 偏右側（轉強起爆）', short: 'V4偏右', color: '#f87171' }
+    };
+    let activeVegasScheme = 'off';
+    const vegasEvalCache = new WeakMap();
+
+    function computeEMAFrac(arr, period) {
+      const n = arr.length;
+      const k = 2 / (Math.max(1, Number(period)) + 1);
+      const out = new Array(n);
+      let prev = arr[0] ?? 0;
+      for (let i = 0; i < n; i++) {
+        const v = arr[i] ?? prev;
+        prev = i === 0 ? v : v * k + prev * (1 - k);
+        out[i] = prev;
+      }
+      return out;
+    }
+
+    function computeVegasSignals(bars, schemeId) {
+      if (!bars || bars.length < 35 || !schemeId || schemeId === 'off') {
+        return { signals: [], buyIdx: [], sellIdx: [], emas: null };
+      }
+      const n = bars.length;
+      const C = bars.map(b => b.close);
+      const O = bars.map(b => b.open);
+      const H = bars.map(b => b.high);
+      const L = bars.map(b => b.low);
+      const V = bars.map(b => b.volume || 0);
+
+      const e12 = computeEMAFrac(C, 12);
+      const e36 = computeEMAFrac(C, 36);
+      const e425 = computeEMAFrac(C, 42.5);
+      const e144 = computeEMAFrac(C, 144);
+      const e169 = computeEMAFrac(C, 169);
+      const e576 = computeEMAFrac(C, 576);
+      const ma5V = computeMAArray(V, 5);
+
+      // MACD(10, 20, 7)
+      const mFast = computeEMAFrac(C, 10);
+      const mSlow = computeEMAFrac(C, 20);
+      const dif = mFast.map((v, i) => v - mSlow[i]);
+      const dea = computeEMAFrac(dif, 7);
+      const osc = dif.map((v, i) => (v - dea[i]) * 2);
+
+      // KDJ(9, 3, 3)
+      const K = new Array(n), D = new Array(n);
+      let kp = 50, dp = 50;
+      for (let i = 0; i < n; i++) {
+        let lo = Infinity, hi = -Infinity;
+        for (let j = Math.max(0, i - 8); j <= i; j++) {
+          if (L[j] < lo) lo = L[j];
+          if (H[j] > hi) hi = H[j];
+        }
+        const rsv = hi === lo ? 50 : ((C[i] - lo) / (hi - lo)) * 100;
+        kp = (2 / 3) * kp + (1 / 3) * rsv;
+        dp = (2 / 3) * dp + (1 / 3) * kp;
+        K[i] = kp; D[i] = dp;
+      }
+
+      // BOLL(20, 2)
+      const bollMid = computeMAArray(C, 20);
+      const bollUp = new Array(n).fill(null);
+      const bollLo = new Array(n).fill(null);
+      for (let i = 19; i < n; i++) {
+        let s = 0;
+        for (let j = i - 19; j <= i; j++) s += Math.pow(C[j] - bollMid[i], 2);
+        const sd = Math.sqrt(s / 20);
+        bollUp[i] = bollMid[i] + 2 * sd;
+        bollLo[i] = bollMid[i] - 2 * sd;
+      }
+
+      // 纏論頂／底分型（無未來函數：在 i 確認 i-1 的分型）
+      const botFrac = new Array(n).fill(false);
+      const topFrac = new Array(n).fill(false);
+      for (let i = 3; i < n; i++) {
+        if (L[i - 1] < L[i - 2] && L[i - 1] < L[i] && H[i - 1] < H[i - 2] && H[i - 1] < H[i]) botFrac[i] = true;
+        if (H[i - 1] > H[i - 2] && H[i - 1] > H[i] && L[i - 1] > L[i - 2] && L[i - 1] > L[i]) topFrac[i] = true;
+      }
+
+      const signals = [];
+      const buyIdx = [];
+      const sellIdx = [];
+      let lastBuy = -99, lastSell = -99;
+
+      for (let i = 25; i < n; i++) {
+        const c = C[i], o = O[i], h = H[i], l = L[i], v = V[i];
+        const mv = ma5V[i] || v || 1;
+        const vr = v / mv;
+        const bUp = bollUp[i] ?? c * 1.05;
+        const bLo = bollLo[i] ?? c * 0.95;
+
+        // 簡化 MACD 背馳偵測（比較近 5 根與前 6..25 根極值）
+        let prevMinL = Infinity, prevMinO = 0, prevMaxH = -Infinity, prevMaxO = 0;
+        for (let j = Math.max(0, i - 25); j < Math.max(0, i - 5); j++) {
+          if (L[j] < prevMinL) prevMinL = L[j];
+          if (osc[j] < prevMinO) prevMinO = osc[j];
+          if (H[j] > prevMaxH) prevMaxH = H[j];
+          if (osc[j] > prevMaxO) prevMaxO = osc[j];
+        }
+        const bullDiv = osc[i] < 0 && osc[i] > osc[i - 1] && l <= prevMinL * 1.02 && osc[i] > prevMinO * 0.78;
+        const bearDiv = osc[i] > 0 && osc[i] < osc[i - 1] && h >= prevMaxH * 0.98 && osc[i] < prevMaxO * 0.85;
+
+        const trendOk = (e144[i] >= e169[i] * 0.992) || (c >= e576[i] * 0.95);
+        const nearShortTunnel = (l <= e36[i] * 1.032 && c >= e36[i] * 0.945) || (l <= e425[i] * 1.032 && c >= e425[i] * 0.945);
+        const nearMainTunnel = (l <= e144[i] * 1.045 && c >= e169[i] * 0.935);
+        const ext576 = e576[i] > 0 ? (c / e576[i]) : 1;
+
+        let isBuy = false, isSell = false, reason = '';
+
+        if (schemeId === 'v21') {
+          // V2.1 經典回踩：隧道回踩 + 纏論底分型/背馳 + 指標非高檔
+          if (trendOk && (nearShortTunnel || nearMainTunnel || l <= bLo * 1.015) &&
+              (botFrac[i] || bullDiv || (osc[i] > osc[i - 1] && K[i] > K[i - 1])) &&
+              K[i] <= 58 && (c >= o || c >= e12[i] * 0.985)) {
+            isBuy = true;
+            reason = botFrac[i] ? '回踩＋纏論底分型' : (bullDiv ? '回踩＋MACD背馳' : '隧道回踩轉穩');
+          } else if (
+            ((h >= bUp * 0.99 || c >= e144[i] * 1.24) && (topFrac[i] || bearDiv) && K[i] >= 68) ||
+            (c < e36[i] && c < e425[i] && C[i - 1] >= e36[i - 1] && osc[i] < 0 && osc[i] < osc[i - 1])
+          ) {
+            isSell = true;
+            reason = (topFrac[i] || bearDiv) ? '高檔纏論頂背馳' : '跌破短隧道轉弱';
+          }
+        } else if (schemeId === 'v4l') {
+          // V4 偏左側（買點後置・縮量低接 / 賣點前置・提前防守）
+          const strongPullback = c <= e12[i] * 1.008 && (nearShortTunnel || nearMainTunnel || l <= bLo * 1.01);
+          const lowVol = vr <= 1.08;
+          const notOverExt = ext576 <= 1.48;
+          if (trendOk && strongPullback && lowVol && notOverExt && K[i] <= 42 && (botFrac[i] || bullDiv || osc[i] > osc[i - 1])) {
+            isBuy = true;
+            reason = bullDiv ? '縮量低接＋底背馳' : 'EMA12強回踩縮量低接';
+          } else if (
+            (ext576 >= 1.42 && osc[i] > 0 && osc[i] < osc[i - 1]) ||
+            (c < e12[i] && C[i - 1] >= e12[i - 1] && (K[i] >= 66 || topFrac[i] || bearDiv))
+          ) {
+            isSell = true;
+            reason = ext576 >= 1.42 ? '偏離EMA576＋MACD縮柱' : '提前破EMA12鎖利';
+          }
+        } else if (schemeId === 'v4r') {
+          // V4 偏右側（等待 EMA12 收復 + MACD 新紅柱 + KDJ 翻揚 + 量比確認）
+          const reclaim12 = c > e12[i] && (C[i - 1] <= e12[i - 1] || C[i - 2] <= e12[i - 2] || C[i - 3] <= e12[i - 3]);
+          const freshRed = osc[i] > 0 && (osc[i - 1] <= 0 || osc[i] > osc[i - 1]);
+          const kdjUp = (K[i] > D[i] || K[i] > K[i - 1]) && K[i] >= 28 && K[i] <= 82;
+          const volConfirm = vr >= 1.2 || v > mv * 1.05;
+          if (trendOk && reclaim12 && freshRed && kdjUp && volConfirm && c >= e36[i] * 0.96) {
+            isBuy = true;
+            reason = vr >= 1.2 ? '收復EMA12＋紅柱放量' : '收復EMA12＋KDJ轉強';
+          } else if (
+            (c < e12[i] && C[i - 1] >= e12[i - 1] && (osc[i] < 0 || osc[i] < osc[i - 1])) ||
+            (K[i] < D[i] && K[i - 1] >= D[i - 1] && K[i] >= 68 && topFrac[i])
+          ) {
+            isSell = true;
+            reason = (K[i] < D[i] && topFrac[i]) ? '高檔KDJ死叉頂分型' : '跌破EMA12轉弱';
+          }
+        }
+
+        if (isBuy && i - lastBuy >= 4) {
+          lastBuy = i;
+          buyIdx.push(i);
+          signals.push({ idx: i, date: bars[i].date, type: 'buy', price: c, reason });
+        } else if (isSell && i - lastSell >= 4) {
+          lastSell = i;
+          sellIdx.push(i);
+          signals.push({ idx: i, date: bars[i].date, type: 'sell', price: c, reason });
+        }
+      }
+
+      return { signals, buyIdx, sellIdx, emas: { e12, e36, e425, e144, e169, e576 } };
+    }
+
+    function setVegasScheme(schemeId) {
+      activeVegasScheme = VEGAS_SCHEMES[schemeId] ? schemeId : 'off';
+      document.querySelectorAll('#vegasSchemeBar .vegas-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.vs === activeVegasScheme);
+      });
+      drawChart();
+    }
+
+    function executeVegasScreener() {
+      const schemeFilter = (document.getElementById('vegasScrScheme') || {}).value || 'all';
+      const sigFilter = (document.getElementById('vegasScrSig') || {}).value || 'both';
+      const lookback = Number((document.getElementById('vegasScrDays') || {}).value || 3);
+      const schemesToRun = schemeFilter === 'all' ? ['v21', 'v4l', 'v4r'] : [schemeFilter];
+      const all = Object.values(stockDB).filter(x => x && !x.isIndex && !x.isSector);
+      const hits = [];
+
+      for (const s of all) {
+        const bars = getBarsForTimeframe(s, '1d', true);
+        if (!bars || bars.length < 40) continue;
+        const minIdx = Math.max(0, bars.length - lookback);
+        const last = bars[bars.length - 1];
+        const prev = bars[bars.length - 2] || last;
+        const pct = prev.close ? ((last.close - prev.close) / prev.close * 100) : 0;
+
+        for (const sid of schemesToRun) {
+          const ev = computeVegasSignals(bars, sid);
+          const recent = ev.signals.filter(sig => sig.idx >= minIdx && (sigFilter === 'both' || sig.type === sigFilter));
+          if (recent.length) {
+            const latestSig = recent[recent.length - 1];
+            hits.push({
+              stock: s,
+              schemeId: sid,
+              schemeName: VEGAS_SCHEMES[sid].short,
+              sig: latestSig,
+              last,
+              pct
+            });
+          }
+        }
+      }
+
+      hits.sort((a, b) => {
+        if (b.sig.idx !== a.sig.idx) return b.sig.idx - a.sig.idx;
+        if (a.sig.type !== b.sig.type) return a.sig.type === 'buy' ? -1 : 1;
+        return b.pct - a.pct;
+      });
+
+      const cntEl = document.getElementById('navScreenCnt');
+      if (cntEl) cntEl.textContent = hits.length;
+      const sumEl = document.getElementById('vegasScrSummary');
+      const sLabel = schemeFilter === 'all' ? '全部三方案' : VEGAS_SCHEMES[schemeFilter].name;
+      if (sumEl) sumEl.textContent = `${sLabel} · 近${lookback}日掃描 ${all.length} 檔，觸發 ${hits.length} 筆訊號`;
+
+      const listEl = document.getElementById('screenerList');
+      if (!listEl) return;
+      listEl.innerHTML = hits.length ? hits.map(h => {
+        const isBuy = h.sig.type === 'buy';
+        const pCls = h.pct >= 0 ? 'up' : 'down';
+        return `<div class="screen-card" data-code="${h.stock.code}" data-vscheme="${h.schemeId}">
+          <div class="sc-top">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <b>${h.stock.name}</b>
+              <span style="color:var(--muted);font-size:0.76rem;">${h.stock.code}</span>
+              <span class="mkt-tag">${h.stock.market || ''}</span>
+              <span class="vs-tag">${h.schemeName}</span>
+            </div>
+            <span class="badge ${isBuy ? 'buy' : 'sell'}">${isBuy ? '▲ 買進' : '▼ 賣出'}</span>
+          </div>
+          <div class="sc-meta">
+            <span class="${pCls}"><b>${h.last.close.toFixed(2)}</b> (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%)</span>
+            <span>訊號日 ${h.sig.date.slice(5)}</span>
+            <span style="color:#cbd5e1;">${h.sig.reason}</span>
+          </div>
+        </div>`;
+      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發威加斯訊號的個股</div>';
+
+      listEl.querySelectorAll('.screen-card').forEach(c => {
+        c.addEventListener('click', () => {
+          const vs = c.dataset.vscheme;
+          selectStock(c.dataset.code);
+          currentTf = '1d';
+          isAdjusted = true;
+          const adjBtn = document.getElementById('adjToggleBtn');
+          if (adjBtn) { adjBtn.classList.add('on'); adjBtn.textContent = '還原權息'; }
+          document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
+          if (vs) setVegasScheme(vs);
+          switchTab('panelChart');
+        });
+      });
     }
 
     function computeBuiltins(bars) {
@@ -3671,6 +3997,42 @@
         ctx.textAlign = 'left';
       }
 
+      // 威加斯隧道方案疊加線與買賣訊號標記（日K）
+      if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
+        const veg = computeVegasSignals(allBars, activeVegasScheme);
+        if (veg.emas) {
+          drawPriceLine(veg.emas.e12, '#ffffff', 1.15);
+          drawPriceLine(veg.emas.e36, '#facc15', 1.15);
+          drawPriceLine(veg.emas.e425, '#fb923c', 1.15);
+          drawPriceLine(veg.emas.e144, '#2dd4bf', 1.35);
+          drawPriceLine(veg.emas.e169, '#14b8a6', 1.35);
+          drawPriceLine(veg.emas.e576, '#c084fc', 1.45);
+        }
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center';
+        veg.signals.forEach(sig => {
+          const i = sig.idx - startIdx;
+          if (i < 0 || i >= bars.length) return;
+          const x = xB(i);
+          if (sig.type === 'buy') {
+            const y = Math.min(padT + mainH - 12, yP(bars[i].low) + 12);
+            ctx.fillStyle = '#f23645';
+            ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.fillText('買', x, y + 1);
+          } else {
+            const y = Math.max(padT + 14, yP(bars[i].high) - 10);
+            ctx.fillStyle = '#00d2d3';
+            ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
+            ctx.fillStyle = '#041216'; ctx.fillText('賣', x, y + 1);
+          }
+        });
+        ctx.restore();
+        ctx.textAlign = 'left';
+        const vName = VEGAS_SCHEMES[activeVegasScheme].short;
+        mainLegend += ` <span class="vs-tag">${vName} 買${veg.buyIdx.length}/賣${veg.sellIdx.length}</span>`;
+      }
+
       // 類股指數波段領漲／領跌龍頭浮動標記（龍1/龍2/龍3）
       if (s.isSector && showSectorWaves && currentTf === '1d' && Array.isArray(s.sectorWaves) && s.sectorWaves.length) {
         const visWaves = s.sectorWaves.filter(w => w.endIdx >= startIdx && w.startIdx < endIdx);
@@ -5831,6 +6193,20 @@
         selectedScreenId = e.target.value; refreshAllPickers();
       });
       document.getElementById('execScreenBtn').addEventListener('click', () => { executeScreener(); showToast('選股掃描完成'); });
+      document.querySelectorAll('#vegasSchemeBar .vegas-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setVegasScheme(btn.dataset.vs);
+          if (btn.dataset.vs !== 'off' && currentTf !== '1d') {
+            showToast('威加斯買賣訊號將於日K圖顯示');
+          }
+        });
+      });
+      const execVegasBtn = document.getElementById('execVegasBtn');
+      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('威加斯掃描完成'); });
+      ['vegasScrScheme', 'vegasScrSig', 'vegasScrDays'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', executeVegasScreener);
+      });
 
       // 快速語法鍵
       const strip = document.getElementById('snippetStrip');
