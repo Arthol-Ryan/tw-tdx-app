@@ -964,6 +964,32 @@
     .sf-two-col-row .sf-scan-btn { width: 100% !important; padding: 5px 6px !important; font-size: 0.72rem !important; }
     .sf-two-col-row .vs-filter-row { display: flex !important; flex-direction: column !important; gap: 4px !important; }
     .sf-two-col-row select { width: 100% !important; min-width: 0 !important; font-size: 0.72rem !important; padding: 4px 5px !important; }
+  
+    /* Clean 2-column side-by-side screener cards & visible bottom X-axis dates */
+    .sf-two-col-row {
+      display: grid !important; grid-template-columns: 1.05fr 0.95fr !important;
+      gap: 6px !important; margin-bottom: 6px !important; align-items: stretch !important;
+    }
+    .sf-two-col-row > .scheme-box {
+      margin: 0 !important; padding: 7px 7px !important; min-width: 0 !important;
+      display: flex !important; flex-direction: column !important; justify-content: space-between !important;
+      border-radius: 10px !important; border: 1px solid #1e293b !important; background: #0a1019 !important;
+    }
+    .sf-two-col-row .vs-filter-row {
+      display: grid !important; grid-template-columns: 1fr !important; gap: 4px !important; margin-bottom: 4px !important;
+    }
+    .sf-two-col-row select {
+      width: 100% !important; min-width: 0 !important; padding: 4px 5px !important; font-size: 0.72rem !important;
+    }
+    .sf-two-col-row .sf-scan-btn, .sf-two-col-row .action-btn {
+      width: 100% !important; padding: 5px 6px !important; font-size: 0.73rem !important; margin-top: 2px !important;
+    }
+    #klineXAxisDates {
+      display: flex !important; justify-content: space-between !important;
+      padding: 2px 6px 2px !important; font-size: 0.68rem !important; color: #94a3b8 !important;
+      background: #000 !important; border-top: 1px solid #162033 !important;
+      min-height: 16px !important; flex-shrink: 0 !important;
+    }
   </style>
 </head>
 <body>
@@ -4545,6 +4571,7 @@
       const endIdx = Math.max(vis, allBars.length - viewEndOffset);
       const startIdx = Math.max(0, endIdx - vis);
       const bars = allBars.slice(startIdx, endIdx);
+      if (typeof updateKlineXAxisDates === 'function') updateKlineXAxisDates(bars);
 
       const W = rect.width, H = rect.height;
       const padL = 6, padR = 44, padT = 10, padB = 10;
@@ -4693,7 +4720,7 @@
           if (!ec.on) return;
           drawPriceLine(bi.emas[ec.period], ec.color, ec.period >= 144 ? 1.3 : 1.05);
         });
-        mainLegend += EMA_CONFIG.filter(e => e.on).slice(0, 6).map(e => `<span style="color:${e.color}">E${e.period}:${bi.emas[e.period][gIdx].toFixed(1)}${arrArrowHtml(bi.emas[e.period], gIdx)}</span>`).join('');
+        mainLegend += EMA_CONFIG.filter(e => e.on).map(e => `<span style="color:${e.color}">E${e.period}:${bi.emas[e.period][gIdx].toFixed(1)}${arrArrowHtml(bi.emas[e.period], gIdx)}</span>`).join('');
       } else if (mainIndId === 'builtin_boll') {
         drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.bollMid, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
         mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.bollMid[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollMid, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
