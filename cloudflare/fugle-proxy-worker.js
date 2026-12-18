@@ -1,15 +1,20 @@
 /**
- * Taiwan Stock Live Intraday Proxy (Cloudflare Worker + Fugle MarketData API)
+ * Taiwan Stock Live Intraday Proxy + Optional Cloud KV Sync (Cloudflare Worker + Fugle API)
  *
- * Security:
- * - Stores NO secrets in source code. Reads Fugle key strictly from `env.FUGLE_API_KEY`.
- * - Optional `env.ALLOWED_ORIGIN` (defaults to "https://arthol-ryan.github.io").
+ * Bindings (Cloudflare Dashboard -> Worker -> Settings):
+ * - Secret: `FUGLE_API_KEY` (required for /intraday 1m candles & Fugle quotes)
+ * - Optional Var: `ALLOWED_ORIGIN` (defaults to "https://arthol-ryan.github.io")
+ * - Optional KV Binding: `APP_KV` (for shared multi-user watchlist & simulator leaderboard)
  *
  * Endpoints:
- * - GET /quote?symbols=2330,3006,5410
- * - GET /intraday?symbol=2330
- * - GET /twse?symbols=tse_2330.tw,otc_5410.tw
- * - GET /health
+ * - GET  /health
+ * - GET  /quote?symbols=2330,3006,5410
+ * - GET  /intraday?symbol=2330 (maps TAIEX/t00 -> IX0001, TPEX/o00 -> IX0043)
+ * - GET  /twse?symbols=tse_t00.tw,otc_o00.tw
+ * - GET  /kv/watchlist
+ * - POST /kv/watchlist
+ * - GET  /kv/sim_leaderboard
+ * - POST /kv/sim_leaderboard
  */
 
 function corsHeaders(request, env) {
@@ -18,11 +23,11 @@ function corsHeaders(request, env) {
   const allowOrigin = allowed === "*" ? "*" : (origin === allowed || origin.startsWith("http://localhost") ? origin : allowed);
   return {
     "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=5"
+    "Cache-Control": "no-store"
   };
 }
 
@@ -30,13 +35,22 @@ function jsonResp(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+function toTwHHMM(isoStr) {
+  const s = String(isoStr || "");
+  if (!s) return "";
+  if (s.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(s)) {
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      const tw = new Date(dt.getTime() + 8 * 3600000);
+      return `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
+    }
+  }
+  return s.slice(11, 16);
+}
+
 async function fetchTwseQuotes(rawSymbols) {
-  // Accept either "2330,5410" or "tse_2330.tw,otc_5410.tw"
   const parts = rawSymbols.split(",").map(s => s.trim()).filter(Boolean).slice(0, 25);
-  const exCh = parts.map(p => {
-    if (p.includes("_")) return p;
-    return `tse_${p}.tw|otc_${p}.tw`;
-  }).join("|");
+  const exCh = parts.map(p => (p.includes("_") ? p : `tse_${p}.tw|otc_${p}.tw`)).join("|");
   const url = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(exCh)}&json=1&delay=0`;
   const r = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/fibest.jsp" }
@@ -56,16 +70,8 @@ async function fetchTwseQuotes(rawSymbols) {
     if (last <= 0) continue;
     const pct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
     out.push({
-      symbol: code,
-      price: last,
-      open,
-      high,
-      low,
-      prevClose: prev,
-      change: +(last - prev).toFixed(2),
-      changePercent: +pct.toFixed(2),
-      volume: vol,
-      source: "twse"
+      symbol: code, price: last, open, high, low, prevClose: prev,
+      change: +(last - prev).toFixed(2), changePercent: +pct.toFixed(2), volume: vol, source: "twse"
     });
   }
   return out;
@@ -80,9 +86,67 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const apiKey = (env.FUGLE_API_KEY || "").trim();
+    const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv }, 200, headers);
+    }
+
+    // Cloud KV: Shared multi-user Watchlist
+    if (path === "/kv/watchlist") {
+      if (!kv) return jsonResp({ ok: false, error: "kv_not_bound" }, 501, headers);
+      if (request.method === "GET") {
+        const raw = await kv.get("watchlists_v1");
+        return jsonResp({ ok: true, data: raw ? JSON.parse(raw) : null }, 200, headers);
+      }
+      if (request.method === "POST") {
+        try {
+          const body = await request.json();
+          await kv.put("watchlists_v1", JSON.stringify(body));
+          return jsonResp({ ok: true, updatedAt: Date.now() }, 200, headers);
+        } catch (e) {
+          return jsonResp({ ok: false, error: "invalid_json" }, 400, headers);
+        }
+      }
+      return jsonResp({ ok: false, error: "method_not_allowed" }, 405, headers);
+    }
+
+    // Cloud KV: Shared multi-user Simulator PK Leaderboard (upsert per player)
+    if (path === "/kv/sim_leaderboard") {
+      if (!kv) return jsonResp({ ok: false, error: "kv_not_bound" }, 501, headers);
+      if (request.method === "GET") {
+        const raw = await kv.get("sim_lb_v1");
+        const map = raw ? JSON.parse(raw) : {};
+        const players = Object.values(map).sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0));
+        return jsonResp({ ok: true, players }, 200, headers);
+      }
+      if (request.method === "POST") {
+        try {
+          const p = await request.json();
+          const id = String(p && p.id || "").trim();
+          const name = String(p && p.name || "").trim().slice(0, 16);
+          if (!id || !name) return jsonResp({ ok: false, error: "missing_id_or_name" }, 400, headers);
+          const raw = await kv.get("sim_lb_v1");
+          const map = raw ? JSON.parse(raw) : {};
+          map[id] = {
+            id, name,
+            balance: Number(p.balance ?? 1000000),
+            returnPct: Number(p.returnPct ?? 0),
+            rounds: Number(p.rounds ?? 0),
+            winRate: Number(p.winRate ?? 0),
+            richCount: Number(p.richCount ?? 0),
+            brokeCount: Number(p.brokeCount ?? 0),
+            recent: Array.isArray(p.recent) ? p.recent.slice(0, 5) : [],
+            updatedAt: Date.now()
+          };
+          await kv.put("sim_lb_v1", JSON.stringify(map));
+          const players = Object.values(map).sort((a, b) => Number(b.balance || 0) - Number(a.balance || 0));
+          return jsonResp({ ok: true, players }, 200, headers);
+        } catch (e) {
+          return jsonResp({ ok: false, error: "invalid_json" }, 400, headers);
+        }
+      }
+      return jsonResp({ ok: false, error: "method_not_allowed" }, 405, headers);
     }
 
     if (path === "/twse") {
@@ -95,13 +159,10 @@ export default {
     if (path === "/quote") {
       const syms = (url.searchParams.get("symbols") || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 15);
       if (!syms.length) return jsonResp({ error: "missing symbols" }, 400, headers);
-
-      // If no Fugle key configured, fall back seamlessly to free TWSE MIS API
       if (!apiKey) {
         const quotes = await fetchTwseQuotes(syms.join(","));
         return jsonResp({ source: "twse_fallback", quotes, ts: Date.now() }, 200, headers);
       }
-
       const quotes = [];
       for (const sym of syms) {
         try {
@@ -114,20 +175,15 @@ export default {
           const px = Number(d.lastPrice || d.closePrice || d.openPrice || prev || 0);
           if (!px) continue;
           quotes.push({
-            symbol: sym,
-            price: px,
-            open: Number(d.openPrice || px),
-            high: Number(d.highPrice || px),
-            low: Number(d.lowPrice || px),
+            symbol: sym, price: px,
+            open: Number(d.openPrice || px), high: Number(d.highPrice || px), low: Number(d.lowPrice || px),
             prevClose: prev,
             change: Number(d.change != null ? d.change : (px - prev).toFixed(2)),
             changePercent: Number(d.changePercent != null ? d.changePercent : (prev ? ((px - prev) / prev * 100).toFixed(2) : 0)),
             volume: Number((d.total && d.total.tradeVolume) || 0),
             source: "fugle"
           });
-        } catch (e) {
-          // Skip individual symbol failure
-        }
+        } catch (e) {}
       }
       if (!quotes.length) {
         const fb = await fetchTwseQuotes(syms.join(","));
@@ -138,11 +194,11 @@ export default {
 
     if (path === "/intraday") {
       const rawSym = (url.searchParams.get("symbol") || "").trim();
+      if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
       const idxMap = { TAIEX: "IX0001", t00: "IX0001", "^TWII": "IX0001", TPEX: "IX0043", o00: "IX0043", "^TWOII": "IX0043" };
       const sym = idxMap[rawSym] || idxMap[rawSym.toUpperCase()] || rawSym;
-      if (!sym) return jsonResp({ error: "missing symbol" }, 400, headers);
       if (!apiKey) {
-        const quotes = await fetchTwseQuotes(sym);
+        const quotes = await fetchTwseQuotes(rawSym);
         return jsonResp({ source: "twse_fallback", symbol: sym, quote: quotes[0] || null, candles: [], orderFlow: null, ts: Date.now() }, 200, headers);
       }
       try {
@@ -152,18 +208,6 @@ export default {
         ]);
         const cData = cResp.ok ? await cResp.json() : {};
         const tData = tResp.ok ? await tResp.json() : {};
-        const toTwHHMM = (isoStr) => {
-          const s = String(isoStr || "");
-          if (!s) return "";
-          if (s.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(s)) {
-            const dt = new Date(s);
-            if (!isNaN(dt.getTime())) {
-              const tw = new Date(dt.getTime() + 8 * 3600000);
-              return `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
-            }
-          }
-          return s.slice(11, 16);
-        };
         const date = String(cData.date || tData.date || "").slice(0, 10);
         const candles = (cData.data || []).map(x => [
           toTwHHMM(x.date),
@@ -171,7 +215,6 @@ export default {
           Number(x.volume || 0)
         ]).filter(x => x[0] && x[1] > 0).sort((a, b) => a[0].localeCompare(b[0]));
 
-        // Order flow classified by single-trade amount (NTD): >=300w XL, >=100w L, >=30w M, <30w S
         const of = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
         let prevP = null, lastSide = 1;
         for (const row of (tData.data || []).slice().reverse()) {
@@ -205,6 +248,6 @@ export default {
       }
     }
 
-    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote?symbols=2330", "/intraday?symbol=2330", "/twse?symbols=2330"] }, 404, headers);
+    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/twse", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
   }
 };

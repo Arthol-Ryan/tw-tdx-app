@@ -745,7 +745,7 @@
     .bz-seg button.active { background:#2563eb; border-color:#60a5fa; color:#fff; }
     .bz-stepper { display:flex; align-items:center; gap:8px; }
     .bz-stepper button { width:26px; height:26px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-weight:800; cursor:pointer; }
-    .bz-modal-bg { display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); z-index:999; align-items:center; justify-content:center; padding:12px; }
+    .bz-modal-bg { display:none; position:fixed; inset:0; background:rgba(2,6,23,0.78); z-index:2500; align-items:center; justify-content:center; padding:12px; }
     .bz-modal-bg.open { display:flex; }
     .bz-modal-card { width:100%; max-width:440px; max-height:90vh; overflow-y:auto; background:#0b1220; border:1px solid #334155; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:9px; box-shadow:0 20px 50px rgba(0,0,0,0.65); }
     .bz-sum-hero { text-align:center; background:linear-gradient(135deg,#0f172a,#1e1b4b); border:1px solid #4338ca; border-radius:11px; padding:12px 8px; }
@@ -3468,9 +3468,14 @@
       const _ktb = document.getElementById('klineDataTimeBadge');
       if (_ktb) {
         const lastD = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : '';
-        if (s._isLive) {
-          const hm = new Date().toTimeString().slice(0, 5);
-          _ktb.innerHTML = `<span style="color:#2dd4bf;font-weight:700;">● 資料：${s._liveDate || lastD} ${hm}（盤中即時）</span><span>${s._liveSource === 'fugle' ? 'Fugle' : 'TWSE'}</span>`;
+        const twNowD = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+        const livePts = (s.intraday1m && s._liveDate && Array.isArray(s.intraday1m[s._liveDate]) && s.intraday1m[s._liveDate].length) ? s.intraday1m[s._liveDate] : null;
+        const lastTime = livePts ? String((livePts[livePts.length - 1] || [])[0] || '').slice(0, 5) : '';
+        if (s._isLive && lastD === twNowD) {
+          const openNow = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+          const tLabel = lastTime || (openNow ? '' : '13:30');
+          const modeTxt = openNow ? '盤中即時' : '今日收盤·待盤後同步';
+          _ktb.innerHTML = `<span style="color:${openNow ? '#2dd4bf' : '#7dd3fc'};font-weight:700;">● 資料：${lastD}${tLabel ? ' ' + tLabel : ''}（${modeTxt}）</span><span>${s._liveSource === 'fugle' ? 'Fugle' : 'TWSE'}</span>`;
         } else {
           _ktb.innerHTML = `<span style="color:#94a3b8;">盤後資料：${lastD || '-'}</span><span>${s.source || ''}</span>`;
         }
@@ -3593,7 +3598,8 @@
       renderHeaderAndQuote();
       renderInfoPage();
       drawChart();
-      if (typeof pollLiveOnce === 'function' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url && isTwTradingHours()) {
+      const _selLastD = (stockDB[code] && stockDB[code].dailyBars && stockDB[code].dailyBars.length) ? stockDB[code].dailyBars[stockDB[code].dailyBars.length - 1].date : '';
+      if (typeof pollLiveOnce === 'function' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url && (isTwTradingHours() || (isTwMarketDayStarted() && _selLastD < getTwTodayStr()))) {
         clearTimeout(window._selPollTimer);
         window._selPollTimer = setTimeout(() => pollLiveOnce(), 150);
       }
@@ -6172,6 +6178,7 @@
       };
       renderOne('cardTaiex', 'valTaiex', 'chgTaiex', 'sparkTaiex', marketData && marketData.taiex);
       renderOne('cardTpex', 'valTpex', 'chgTpex', 'sparkTpex', marketData && marketData.tpex);
+      if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
     }
 
     function renderMarketOverview() {
@@ -7748,6 +7755,7 @@
       st.history = st.history.slice(0, 30);
       saveSimStats(st);
       renderSimLobby();
+      if (typeof kvSyncSimPlayer === 'function') kvSyncSimPlayer(getActiveSimUser());
 
       // Populate & POP UP Summary Modal
       const bdg = document.getElementById('simSumBadge');
@@ -8387,6 +8395,13 @@
       try { localStorage.setItem(LIVE_CFG_KEY, JSON.stringify(liveWorkerCfg)); } catch (e) {}
     }
 
+    function isTwMarketDayStarted() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const tw = new Date(utcMs + 8 * 3600000);
+      if (tw.getDay() === 0 || tw.getDay() === 6) return false;
+      return (tw.getHours() * 60 + tw.getMinutes()) >= 540;
+    }
     function isTwTradingHours() {
       const now = new Date();
       const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
@@ -8444,7 +8459,7 @@
           if (lo > 0) last.low = Math.min(last.low || lo, lo);
           if (op > 0 && !last.open) last.open = op;
           if (vol > 0) last.volume = vol;
-        } else if (String(last.date || '') < twToday && isTwTradingHours()) {
+        } else if (String(last.date || '') < twToday && isTwMarketDayStarted()) {
           const factor = (last.rawClose > 0 && last.close > 0) ? (last.close / last.rawClose) : 1;
           s.dailyBars.push({
             date: twToday,
@@ -8585,6 +8600,21 @@
     let liveHomeIdxTimer = null;
     let liveHomeIdxInFlight = false;
 
+    function applyLiveIndexCards() {
+      const cache = window._liveIdxQuotes;
+      if (!cache) return;
+      ['TAIEX', 'TPEX'].forEach(id => {
+        const q = cache[id];
+        if (!q || !(Number(q.price) > 0)) return;
+        const valEl = document.getElementById(id === 'TAIEX' ? 'valTaiex' : 'valTpex');
+        const chgEl = document.getElementById(id === 'TAIEX' ? 'chgTaiex' : 'chgTpex');
+        const up = Number(q.change || 0) >= 0;
+        const col = up ? '#f23645' : '#10b981';
+        const sgn = up ? '+' : '';
+        if (valEl) { valEl.textContent = Number(q.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); valEl.style.color = col; }
+        if (chgEl) { chgEl.textContent = `${sgn}${Number(q.change || 0).toFixed(2)} (${sgn}${Number(q.changePercent || 0).toFixed(2)}%)`; chgEl.style.color = col; }
+      });
+    }
     async function pollHomeIndicesOnce() {
       if (liveHomeIdxInFlight) return;
       if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) return;
@@ -8595,34 +8625,22 @@
         const data = await safeFetchJson(`${base}/twse?symbols=tse_t00.tw,otc_o00.tw`);
         if (!data || !Array.isArray(data.quotes) || !data.quotes.length) return;
         const mapCode = { t00: 'TAIEX', o00: 'TPEX' };
+        window._liveIdxQuotes = window._liveIdxQuotes || {};
         let updated = false;
         data.quotes.forEach(q => {
           const id = mapCode[String(q.symbol || '').toLowerCase()];
           if (!id) return;
+          window._liveIdxQuotes[id] = { ...q, _date: twToday };
           const s = stockDB[id];
-          if (s && applyLiveQuoteToStock(s, { ...q, source: 'twse' }, twToday)) {
-            updated = true;
-          }
-          // Directly update index cards even if stockDB lacks a prebuilt bar
-          const valEl = document.getElementById(id === 'TAIEX' ? 'valTaiex' : 'valTpex');
-          const chgEl = document.getElementById(id === 'TAIEX' ? 'chgTaiex' : 'chgTpex');
-          if (valEl && Number(q.price) > 0) {
-            const up = Number(q.change || 0) >= 0;
-            const col = up ? '#f23645' : '#10b981';
-            const sgn = up ? '+' : '';
-            valEl.textContent = Number(q.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            valEl.style.color = col;
-            if (chgEl) {
-              chgEl.textContent = `${sgn}${Number(q.change || 0).toFixed(2)} (${sgn}${Number(q.changePercent || 0).toFixed(2)}%)`;
-              chgEl.style.color = col;
-            }
-          }
+          if (s && applyLiveQuoteToStock(s, { ...q, source: 'twse' }, twToday)) updated = true;
         });
+        if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
         const badge = document.getElementById('homeIdxLiveBadge');
         if (badge) {
-          const hms = new Date().toTimeString().slice(0, 8);
-          badge.textContent = `● 資料時間：${twToday} ${hms.slice(0,5)}（盤中即時 · TWSE）`;
-          badge.style.color = '#2dd4bf';
+          const openNow = isTwTradingHours();
+          const tStr = openNow ? new Date().toTimeString().slice(0, 5) : '13:30';
+          badge.textContent = `● 資料時間：${twToday} ${tStr}（${openNow ? '盤中即時' : '今日收盤'} · TWSE）`;
+          badge.style.color = openNow ? '#2dd4bf' : '#7dd3fc';
         }
         if (updated && (currentCode === 'TAIEX' || currentCode === 'TPEX')) {
           renderHeaderAndQuote();
@@ -8655,6 +8673,20 @@
         if (ldBtn) ldBtn.textContent = `跌停 ${br.limitDown ?? 0}`;
         const hmSub = document.getElementById('hmSub');
         if (hmSub) hmSub.textContent = `盤中快照 ${snap.time || ''} · 點類股看K線與龍頭`;
+        const advEl = document.getElementById('mktAdvDec');
+        if (advEl && br.up != null) {
+          advEl.innerHTML = `<span class="tdx-up">${br.up}</span>:<span style="color:#cbd5e1;">${br.flat ?? 0}</span>:<span class="tdx-dn">${br.down ?? 0}</span>`;
+        }
+        const totB = Math.max(1, Number(br.up || 0) + Number(br.down || 0) + Number(br.flat || 0));
+        const sentEl = document.getElementById('mktSentiment');
+        if (sentEl && br.up != null) sentEl.textContent = `漲${Math.round(Number(br.up || 0) / totB * 100)}%家`;
+        const tUp = document.getElementById('tugUpCnt'), tDn = document.getElementById('tugDnCnt'), tBar = document.getElementById('tugBarUp');
+        if (tUp && br.up != null) tUp.textContent = String(br.up);
+        if (tDn && br.down != null) tDn.textContent = String(br.down);
+        if (tBar && br.up != null) tBar.style.width = `${Math.max(5, Math.min(95, (Number(br.up || 0) / Math.max(1, Number(br.up || 0) + Number(br.down || 0))) * 100)).toFixed(1)}%`;
+        const moFoot = document.querySelector('#mktViewBreadth .mkt-foot, #panelHome .mkt-foot, #mktDate');
+        if (moFoot) moFoot.textContent = `${snap.date} ${snap.time || ''} 盤中快照（漲停${br.limitUp ?? 0}／跌停${br.limitDown ?? 0}）`;
+        if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
         if (snap.sectors && typeof snap.sectors === 'object') {
           window._liveSectorSnap = snap.sectors;
           if (typeof renderSectorHeatmap === 'function') renderSectorHeatmap();
@@ -8753,6 +8785,102 @@
         document.querySelectorAll('#fsYScaleBar [data-fsym]').forEach(b => b.classList.toggle('active', b === btn));
         drawChart();
       });
+    });
+
+    // Optional Cloudflare KV cloud sync helpers (graceful fallback to localStorage)
+    async function kvSyncSimPlayer(u) {
+      if (!liveWorkerCfg || !liveWorkerCfg.url || !u) return;
+      const st = u.stats || SIM_EMPTY_ST();
+      const bal = Math.round(st.balance ?? 1000000);
+      try {
+        await fetch(`${liveWorkerCfg.url.replace(/\/+$/, '')}/kv/sim_leaderboard`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: u.id, name: u.name, balance: bal,
+            returnPct: +(((bal - 1000000) / 1000000) * 100).toFixed(2),
+            rounds: st.rounds || 0,
+            winRate: st.rounds > 0 ? +(st.wins / st.rounds * 100).toFixed(1) : 0,
+            richCount: st.boomCnt || 0, brokeCount: st.bustCnt || 0,
+            recent: (st.history || []).slice(0, 5)
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function kvLoadSimLeaderboard() {
+      if (!liveWorkerCfg || !liveWorkerCfg.url) return null;
+      try {
+        const r = await fetch(`${liveWorkerCfg.url.replace(/\/+$/, '')}/kv/sim_leaderboard`, { cache: 'no-store' });
+        if (!r.ok) return null;
+        const j = await r.json();
+        return (j && j.ok && Array.isArray(j.players)) ? j.players : null;
+      } catch (e) { return null; }
+    }
+
+    // Guaranteed mobile tap delegation for Simulator Multi-User & Leaderboard modals
+    document.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#simUserBtn')) {
+        if (typeof renderSimUserModal === 'function') renderSimUserModal();
+        const m = document.getElementById('simUserModal');
+        if (m) m.classList.add('open');
+        return;
+      }
+      if (t.closest('#simRankBtn')) {
+        if (typeof renderSimRankModal === 'function') renderSimRankModal();
+        const m = document.getElementById('simRankModal');
+        if (m) m.classList.add('open');
+        const cloud = await kvLoadSimLeaderboard();
+        if (cloud && cloud.length) {
+          const box = document.getElementById('simRankList');
+          const me = (typeof getActiveSimUser === 'function') ? getActiveSimUser() : null;
+          if (box) {
+            box.innerHTML = cloud.map((u, idx) => {
+              const bal = Math.round(Number(u.balance ?? 1000000));
+              const cumPct = Number(u.returnPct ?? (((bal - 1000000) / 1000000) * 100));
+              const isMe = me && u.id === me.id;
+              const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:${isMe ? '#1e3a8a' : '#0f172a'};border:1px solid ${isMe ? '#60a5fa' : '#1e293b'};">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="font-size:0.95rem;font-weight:800;min-width:28px;text-align:center;">${medal}</span>
+                  <div>
+                    <div style="font-size:0.82rem;font-weight:800;color:#fff;">${u.name}${isMe ? ' <span style="font-size:0.62rem;color:#7dd3fc;">(目前)</span>' : ''}</div>
+                    <div style="font-size:0.66rem;color:#94a3b8;">${u.rounds || 0} 場 · 勝率 ${Number(u.winRate || 0).toFixed(1)}% · 雲端同步</div>
+                  </div>
+                </div>
+                <div style="text-align:right;font-variant-numeric:tabular-nums;">
+                  <div style="font-size:0.84rem;font-weight:800;color:#fff;">NT$${bal.toLocaleString()}</div>
+                  <div style="font-size:0.68rem;font-weight:700;color:${cumPct >= 0 ? '#f87171' : '#34d399'};">${cumPct >= 0 ? '+' : ''}${cumPct.toFixed(2)}%</div>
+                </div>
+              </div>`;
+            }).join('');
+          }
+        }
+        return;
+      }
+      if (t.closest('#closeSimUserBtn')) { const m = document.getElementById('simUserModal'); if (m) m.classList.remove('open'); return; }
+      if (t.closest('#closeSimRankBtn')) { const m = document.getElementById('simRankModal'); if (m) m.classList.remove('open'); return; }
+      if (t.closest('#simAddUserBtn')) {
+        const inp = document.getElementById('simNewUserInput');
+        const nm = inp ? inp.value.trim().slice(0, 12) : '';
+        if (!nm) return;
+        const st = loadSimUsersStore();
+        const id = 'u_' + Date.now();
+        const newU = { id, name: nm, stats: SIM_EMPTY_ST() };
+        st.users.push(newU);
+        st.activeId = id;
+        saveSimUsersStore(st);
+        inp.value = '';
+        if (typeof syncSimUserBtn === 'function') syncSimUserBtn();
+        if (typeof renderSimUserModal === 'function') renderSimUserModal();
+        if (typeof renderSimLobby === 'function') renderSimLobby();
+        kvSyncSimPlayer(newU);
+        if (typeof showToast === 'function') showToast(`已新增並切換玩家：${nm}`);
+        return;
+      }
+      if (t.id === 'simUserModal' || t.id === 'simRankModal') t.classList.remove('open');
     });
 
     bindEvents();
