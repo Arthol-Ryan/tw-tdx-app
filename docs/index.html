@@ -197,7 +197,7 @@
     .kdj-tag.os { background: var(--down-bg); color: var(--down); }
 
     .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; gap: 4px; }
-    .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; }
+    .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
     .fs-of-panel {
       display: none; width: 122px; flex-shrink: 0; height: 100%; overflow-y: auto;
       background: #070a0f; border: 1px solid var(--border); border-radius: 6px;
@@ -5018,7 +5018,7 @@
       if (currentTf === 'fs') {
         canvas.style.height = '100%';
       } else {
-        const minH = subCnt <= 3 ? 0 : (subCnt === 4 ? 660 : 800);
+        const minH = subCnt <= 3 ? 0 : (subCnt === 4 ? 720 : 860);
         const wrap = canvas.parentElement;
         const wrapH = wrap ? wrap.getBoundingClientRect().height : 0;
         canvas.style.height = (minH > 0 && wrapH < minH) ? (minH + 'px') : '100%';
@@ -5660,7 +5660,7 @@
           `<span><span class="oh-tag">收</span><b class="${cCls}">${Number(hb.close).toFixed(2)}</b></span>` +
           `<span class="${cCls}">${sgn}${chg.toFixed(2)} (${sgn}${chgPct.toFixed(2)}%)</span>` +
           `<span><span class="oh-tag">量</span>${fmtV(hb.volume)}</span>` +
-          (s._isLive ? `<span class="oh-live">● ${s._liveSource === 'fugle' ? '即時' : 'TWSE'}</span>` : '');
+          (s._isLive ? `` : '');
       }
       document.getElementById('chartLegend').innerHTML = mainLegend + kdjBadge;
       document.getElementById('footRange').textContent = `${bars[0].date} ~ ${bars[bars.length - 1].date} · 共${allBars.length}根 · ${isAdjusted ? '還原權息' : '未還原'}`;
@@ -7698,7 +7698,13 @@
         if (!gMoved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
           gMoved = true;
           if (gLongTimer) { clearTimeout(gLongTimer); gLongTimer = null; }
-          gMode = Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'zoom';
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            gMode = 'pan';
+          } else {
+            const wrapEl = canvas.parentElement;
+            const canScrollV = wrapEl && (wrapEl.scrollHeight > wrapEl.clientHeight + 8) && (Number(subChartCount) >= 4);
+            gMode = canScrollV ? 'scroll' : 'zoom';
+          }
         }
         if (gMode === 'pan' || gMode === 'zoom') {
           e.preventDefault();
