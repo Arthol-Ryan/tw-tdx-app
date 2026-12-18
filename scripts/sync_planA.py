@@ -99,7 +99,7 @@ def roc_date_to_iso(roc: str) -> str:
 
 
 def fetch_common_stock_universe(session: requests.Session) -> list[dict[str, str]]:
-    """抓取所有台股上市＋上櫃『4碼一般普通股』（排除權證、ETF、特別股）。"""
+    """抓取所有台股上市＋上櫃『4碼一般普通股』與『ETF』（排除權證、特別股、興櫃）。"""
     universe: list[dict[str, str]] = []
     for url, market, suffix in [
         (TWSE_LIST_URL, "市", ".TW"),
@@ -112,30 +112,42 @@ def fetch_common_stock_universe(session: requests.Session) -> list[dict[str, str
             if not tables:
                 continue
             df = tables[0]
-            in_stock_section = False
+            section_mode = None
             for _, row in df.iterrows():
                 c0 = str(row.iloc[0]).strip()
-                if "股票" in c0 and len(c0) < 12:
-                    in_stock_section = True
-                    continue
-                if any(k in c0 for k in ("認購", "ETF", "受益證券", "特別股", "臺灣存託憑證")) and len(c0) < 20:
-                    in_stock_section = False
-                    continue
-                if not in_stock_section:
+                if len(c0) < 22:
+                    if "ETF" in c0 and "認購" not in c0 and "認售" not in c0:
+                        section_mode = "etf"
+                        continue
+                    if "股票" in c0 and len(c0) < 12:
+                        section_mode = "stock"
+                        continue
+                    if any(k in c0 for k in ("認購", "認售", "受益證券", "特別股", "臺灣存託憑證", "ETN", "創新板")):
+                        section_mode = None
+                        continue
+                if not section_mode:
                     continue
                 parts = re.split(r"[\s\u3000]+", c0, maxsplit=1)
                 if len(parts) != 2:
                     continue
                 code, name = parts[0].strip(), parts[1].strip()
-                if not re.fullmatch(r"\d{4}", code):
-                    continue
-                sector = str(row.iloc[4]).strip() if len(row) > 4 else "台股"
+                if section_mode == "stock":
+                    if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
+                        continue
+                    sector = str(row.iloc[4]).strip() if len(row) > 4 else "台股"
+                    mkt_label = market
+                    sec_label = sector if sector != "nan" else "台股"
+                else:
+                    if not re.fullmatch(r"00\d{2,4}[A-Z]?", code):
+                        continue
+                    mkt_label = "ETF"
+                    sec_label = "ETF"
                 universe.append(
                     {
                         "code": code,
                         "name": name,
-                        "market": market,
-                        "sector": sector if sector != "nan" else "台股",
+                        "market": mkt_label,
+                        "sector": sec_label,
                         "yf_symbol": f"{code}{suffix}",
                     }
                 )
@@ -160,7 +172,7 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
         if tbl and iso_date:
             for row in tbl.get("data") or []:
                 code = str(row[0]).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 c = to_float(row[8])
                 if c <= 0:
@@ -189,7 +201,7 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
             if isinstance(rows, list):
                 for row in rows:
                     code = str(row.get("Code", "")).strip()
-                    if not re.fullmatch(r"\d{4}", code):
+                    if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                         continue
                     c = to_float(row.get("ClosingPrice"))
                     if c <= 0:
@@ -216,7 +228,7 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
         if isinstance(rows, list):
             for row in rows:
                 code = str(row.get("SecuritiesCompanyCode", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 c = to_float(row.get("Close"))
                 if c <= 0:
@@ -253,7 +265,7 @@ def fetch_bulk_institutional(session: requests.Session) -> dict[str, dict[str, i
         r = session.get(TWSE_T86_URL, timeout=25).json()
         for row in r.get("data", []):
             code = str(row[0]).strip()
-            if not re.fullmatch(r"\d{4}", code):
+            if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                 continue
             # 外陸資(不含外資自營) + 外資自營買賣超股數
             foreign = int(round((to_float(row[4]) + to_float(row[7])) / 1000.0))
@@ -277,7 +289,7 @@ def fetch_bulk_institutional(session: requests.Session) -> dict[str, dict[str, i
         if isinstance(rows, list):
             for row in rows:
                 code = str(row.get("SecuritiesCompanyCode", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 f_raw = row.get("ForeignInvestorsInclude MainlandAreaInvestors-Difference") or row.get("Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)-Difference")
                 foreign = int(round(to_float(f_raw) / 1000.0))
@@ -376,7 +388,7 @@ def fetch_bulk_company_info(session: requests.Session) -> dict[str, dict[str, st
         if isinstance(rows, list):
             for r in rows:
                 code = str(r.get("公司代號", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 nm = html.unescape(str(r.get("公司名稱", "")).strip())
                 ch = html.unescape(str(r.get("董事長", "")).strip())
@@ -401,7 +413,7 @@ def fetch_bulk_company_info(session: requests.Session) -> dict[str, dict[str, st
         if isinstance(rows, list):
             for r in rows:
                 code = str(r.get("SecuritiesCompanyCode", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 nm = html.unescape(str(r.get("CompanyName", "")).strip())
                 ch = html.unescape(str(r.get("Chairman", "")).strip())
@@ -432,7 +444,7 @@ def fetch_bulk_valuation(session: requests.Session) -> dict[str, dict[str, float
         if isinstance(rows, list):
             for row in rows:
                 code = str(row.get("Code", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 out[code] = {
                     "pe": round(to_float(row.get("PEratio")), 2),
@@ -447,7 +459,7 @@ def fetch_bulk_valuation(session: requests.Session) -> dict[str, dict[str, float
         if isinstance(rows, list):
             for row in rows:
                 code = str(row.get("SecuritiesCompanyCode", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 out[code] = {
                     "pe": round(to_float(row.get("PriceEarningRatio")), 2),
@@ -470,7 +482,7 @@ def fetch_bulk_revenues(session: requests.Session) -> dict[str, list[dict[str, A
                 continue
             for row in rows:
                 code = str(row.get("公司代號", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 ym = str(row.get("資料年月", "")).strip()
                 if re.fullmatch(r"\d{4,5}", ym):
@@ -499,7 +511,7 @@ def fetch_bulk_news(session: requests.Session) -> dict[str, list[dict[str, Any]]
                 continue
             for i, row in enumerate(rows):
                 code = str(row.get("公司代號", "")).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 title = str(row.get("主旨", "")).strip()
                 body = str(row.get("說明", "")).strip() or title
@@ -539,7 +551,7 @@ def fetch_bulk_qfii(session: requests.Session) -> dict[str, dict[str, float]]:
         r = session.get(TWSE_QFII_URL, timeout=25).json()
         for row in r.get("data", []):
             code = str(row[0]).strip()
-            if not re.fullmatch(r"\d{4}", code):
+            if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                 continue
             out[code] = {"issued": to_float(row[3]), "foreignPct": round(to_float(row[7]), 2)}
     except Exception as exc:
@@ -548,7 +560,7 @@ def fetch_bulk_qfii(session: requests.Session) -> dict[str, dict[str, float]]:
         r = session.get(TPEX_QFII_URL, timeout=25).json()
         for row in (r.get("tables") or [{}])[0].get("data", []):
             code = str(row[1]).strip()
-            if not re.fullmatch(r"\d{4}", code):
+            if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                 continue
             out[code] = {"issued": to_float(row[3]), "foreignPct": round(to_float(row[7]), 2)}
     except Exception as exc:
@@ -568,7 +580,7 @@ def fetch_hist_institutional(session: requests.Session, dates_iso: list[str]) ->
             r = session.get(f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={ymd}&selectType=ALLBUT0999", timeout=15).json()
             for row in r.get("data", []):
                 code = str(row[0]).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 foreign = int(round((to_float(row[4]) + to_float(row[7])) / 1000.0))
                 trust = int(round(to_float(row[10]) / 1000.0))
@@ -581,7 +593,7 @@ def fetch_hist_institutional(session: requests.Session, dates_iso: list[str]) ->
             r2 = session.get(f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D&d={roc_d}", timeout=15).json()
             for row in (r2.get("tables") or [{}])[0].get("data", []):
                 code = str(row[0]).strip()
-                if not re.fullmatch(r"\d{4}", code):
+                if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                     continue
                 foreign = int(round(to_float(row[10]) / 1000.0))
                 trust = int(round(to_float(row[13]) / 1000.0))
