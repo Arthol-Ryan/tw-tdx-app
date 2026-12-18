@@ -5515,14 +5515,31 @@
         } else if (slotType === 'BIG' || slotType === 'SMALL') {
           const isBig = slotType === 'BIG';
           const arr = bars.map(b => isBig ? calcTdccPct(b.tdcc, bigMin, smallMax).big : calcTdccPct(b.tdcc, bigMin, smallMax).small);
-          drawSubHeader(top, isBig ? '大戶持股' : '散戶持股', `(${isBig ? bigMin + '張以上' : smallMax + '張以下'}) ${arr[idx].toFixed(2)}%`);
-          let mn = Math.min(...arr), mx = Math.max(...arr), pad = Math.max(1.2, (mx - mn) * 0.2);
-          mn = Math.max(0, mn - pad); mx += pad;
-          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(mx.toFixed(1), W - padR + 4, top + 9); ctx.fillText(mn.toFixed(1), W - padR + 4, top + h);
-          arr.forEach((v, i) => { ctx.fillStyle = v >= (i > 0 ? arr[i - 1] : v) ? '#b91c48' : '#15803d'; const hb2 = ((v - mn) / (mx - mn || 1)) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(2, hb2)); });
+          const valid = arr.filter(v => v != null && Number.isFinite(v));
+          const curVal = (arr[idx] != null && Number.isFinite(arr[idx])) ? `${arr[idx].toFixed(2)}%` : '無資料';
+          drawSubHeader(top, isBig ? '大戶持股' : '散戶持股', `(${isBig ? bigMin + '張以上' : smallMax + '張以下'}) ${curVal}`);
+          if (!valid.length) {
+            ctx.fillStyle = '#8b949e';
+            ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`暫無${isBig ? '大戶' : '散戶'}集保分級資料（不影響其他副圖）`, padL + (W - padL - padR) / 2, top + h / 2 + 4);
+            ctx.textAlign = 'left';
+          } else {
+            let mn = Math.min(...valid), mx = Math.max(...valid), pad = Math.max(1.2, (mx - mn) * 0.2);
+            mn = Math.max(0, mn - pad); mx += pad;
+            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(mx.toFixed(1), W - padR + 4, top + 9); ctx.fillText(mn.toFixed(1), W - padR + 4, top + h);
+            let prevV = null;
+            arr.forEach((v, i) => {
+              if (v == null || !Number.isFinite(v)) return;
+              ctx.fillStyle = v >= (prevV != null ? prevV : v) ? '#b91c48' : '#15803d';
+              const hb2 = ((v - mn) / (mx - mn || 1)) * (h - 3);
+              ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(2, hb2));
+              prevV = v;
+            });
+          }
         } else if (slotType === 'INST') {
-          const arr = bars.map(b => b.inst || 0);
-          drawSubHeader(top, '三大法人', `合計:${arr[idx] >= 0 ? '+' : ''}${arr[idx]}張  外資:${hb.foreign}  投信:${hb.trust}`);
+          const arr = bars.map(b => Number(b.inst) || 0);
+          drawSubHeader(top, '三大法人', `合計:${arr[idx] >= 0 ? '+' : ''}${arr[idx]}張  外資:${hb.foreign ?? 0}  投信:${hb.trust ?? 0}`);
           const mAbs = Math.max(10, ...arr.map(Math.abs)), y0 = top + h / 2;
           arr.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const hb2 = (Math.abs(v) / mAbs) * (h / 2 - 2); ctx.fillRect(xB(i) - cw / 2, v >= 0 ? y0 - hb2 : y0, cw, Math.max(1, hb2)); });
         } else {
