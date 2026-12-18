@@ -82,20 +82,23 @@ def fetch_chain(chain_id: str) -> list[dict]:
     with urllib.request.urlopen(req, timeout=18) as resp:
         html = resp.read().decode("utf-8", errors="ignore")
 
-    # 切出每個 <div id="companyList_XXXX" title="..."> ... </div>
-    # 只抓第一個 class="x-hidden" 區段（避免 noscript 重複）
-    pattern = re.compile(
-        r'<div\s+id="companyList_([A-Za-z0-9_]+)"\s+title="([^"]+)"\s+class="x-hidden"[^>]*>(.*?)</div>\s*</div>',
-        re.S,
-    )
+    # 依 <div id="companyList_XXXX" 邊界切塊，避免非貪婪正則跨區塊合併
+    head = html.split("<noscript>", 1)[0]
+    parts = re.split(r'(?=<div\s+id="companyList_[A-Za-z0-9_]+")', head)
     groups = []
     seen_ids = set()
-    for m in pattern.finditer(html):
+    for chunk in parts[1:]:
+        m = re.match(r'<div\s+id="companyList_([A-Za-z0-9_]+)"\s+title="([^"]+)"[^>]*>(.*)', chunk, re.S)
+        if not m:
+            continue
         gid, title, body = m.group(1), m.group(2).strip(), m.group(3)
         if gid in seen_ids:
             continue
         seen_ids.add(gid)
-        # 抓所有 4 碼台股代號（排除外國股票/重複）
+        # 只取這個區塊內的 </table> 之前，避免抓到下一個段落
+        table_end = body.find("</table>")
+        if table_end != -1:
+            body = body[:table_end]
         codes = sorted(set(re.findall(r"company_basic\.php\?stk_code=(\d{4})", body)))
         if not codes:
             continue
