@@ -1046,6 +1046,12 @@
   
     .sf-two-col-row .sf-card-hdr { justify-content: center !important; text-align: center !important; width: 100% !important; margin-bottom: 6px !important; }
     .sf-two-col-row .sf-card-sub { text-align: center !important; font-size: 0.78rem !important; line-height: 1.25 !important; }
+  
+    .sec-pill-btn { white-space: nowrap !important; flex-shrink: 0 !important; }
+    .period-bar { gap: 2px !important; padding: 2px 4px !important; overflow-x: auto !important; }
+    .period-btn, .tf-btn { padding: 3px 5px !important; font-size: 0.7rem !important; }
+    #vegasCompactSelect { display: inline-block !important; max-width: 72px !important; }
+    .stk-head-title .nm { font-size: 0.88rem !important; }
   </style>
 </head>
 <body>
@@ -1592,6 +1598,18 @@
             </div>
             <span style="color:#38bdf8;font-size:1.1rem;font-weight:700;">›</span>
           </button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #243246;background:linear-gradient(180deg,#111a28,#0b111c);color:#f1f5f9;">
+            <div>
+              <div style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 維佳斯買賣點顯示</div>
+              <div style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">在日K圖上疊加買進／賣出訊號標記</div>
+            </div>
+            <select id="pVegasScheme" style="background:#070d18;color:#facc15;border:1px solid #334155;border-radius:7px;padding:5px 8px;font-size:0.76rem;font-weight:700;flex-shrink:0;">
+              <option value="off">關</option>
+              <option value="v21">V2.1經典</option>
+              <option value="v4l">V4偏左</option>
+              <option value="v4r">V4偏右</option>
+            </select>
+          </div>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #243246;background:linear-gradient(180deg,#111a28,#0b111c);color:#f1f5f9;cursor:pointer;">
             <div>
               <div style="font-size:0.84rem;font-weight:800;">除權息／重大事件標記</div>
@@ -3812,8 +3830,8 @@
           hdr.innerHTML = `
             <span class="nm">${s.name}</span>
             <span class="mkt-tag">類股指數</span>
-            <button class="sec-pill-btn" id="hdrSecListBtn" type="button">📋 成分股(${st.count})</button>
-            <button class="sec-pill-btn ${showSectorWaves ? '' : 'off'}" id="hdrWaveToggleBtn" type="button">🐉 龍頭${showSectorWaves ? '開' : '關'}</button>`;
+            <button class="sec-pill-btn" id="hdrSecListBtn" type="button" style="padding:1px 5px;font-size:0.64rem;flex-shrink:0;">📋${st.count}</button>
+            <button class="sec-pill-btn ${showSectorWaves ? '' : 'off'}" id="hdrWaveToggleBtn" type="button" style="padding:1px 6px;font-size:0.64rem;flex-shrink:0;white-space:nowrap;">🐉龍頭${showSectorWaves ? '開' : '關'}</button>`;
           const btn = document.getElementById('hdrSecListBtn');
           if (btn) btn.addEventListener('click', () => openSectorListModal(s.sector));
           const wbtn = document.getElementById('hdrWaveToggleBtn');
@@ -9476,12 +9494,7 @@
     <div class="bz-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <span style="font-size:0.92rem;font-weight:800;color:#fde047;">🏆 模擬交易排行榜</span>
-        <select id="vegasCompactSelect" title="維佳斯策略" style="margin-left:auto;margin-right:3px;background:#0f172a;color:#facc15;border:1px solid #334155;border-radius:5px;padding:2px 4px;font-size:0.66rem;font-weight:700;flex-shrink:0;">
-        <option value="off">維佳斯:關</option>
-        <option value="v21">V2.1經典</option>
-        <option value="v4l">V4偏左</option>
-        <option value="v4r">V4偏右</option>
-      </select><button class="home-mini-btn" id="closeSimRankBtn" type="button">✕</button>
+        <button class="home-mini-btn" id="closeSimRankBtn" type="button">✕</button>
       </div>
       <div style="font-size:0.68rem;color:#94a3b8;">依當前總資金（初始 NT$1,000,000）由高至低排序</div>
       <div id="simRankList" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;"></div>
@@ -9629,6 +9642,30 @@
 
       setTimeout(kvPullWatchlist, 400);
       setTimeout(loadEventsNewsData, 500);
+    })();
+  </script>
+
+  <script>
+    (function() {
+      function syncVegasSelects(val) {
+        ['vegasCompactSelect', 'pVegasScheme'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.value !== val) el.value = val;
+        });
+      }
+      document.addEventListener('change', (ev) => {
+        if (ev.target && (ev.target.id === 'vegasCompactSelect' || ev.target.id === 'pVegasScheme')) {
+          const v = ev.target.value;
+          if (typeof setVegasScheme === 'function') setVegasScheme(v);
+          syncVegasSelects(v);
+        }
+      });
+      document.addEventListener('click', (ev) => {
+        if (ev.target.closest('#indParamBtn, #simParamBtn')) {
+          const cur = (typeof activeVegasScheme !== 'undefined' && activeVegasScheme) ? activeVegasScheme : 'off';
+          syncVegasSelects(cur);
+        }
+      });
     })();
   </script>
 </body>
