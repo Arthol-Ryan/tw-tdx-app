@@ -997,6 +997,11 @@
             <button class="vegas-btn" data-vs="v4r" type="button">V4偏右</button>
           </div>
           <div class="ema-strip" id="emaStrip"></div>
+          <div class="vegas-bar" id="fsYScaleBar" style="display:none;">
+            <span class="vb-lbl">Y軸</span>
+            <button class="vegas-btn active" data-fsym="auto" type="button">自適應</button>
+            <button class="vegas-btn" data-fsym="limit10" type="button">±10%</button>
+          </div>
           <div class="chip-cfg" id="chartChipCfg">
             <span>大戶≥</span>
             <select id="bigThresh">
@@ -3785,18 +3790,33 @@
       const macdTop = volTop + volH + gap;
       const macdH = Math.max(48, (padT + usableH) - macdTop);
 
-      const xOf = i => padL + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+      const fsSlotOf = tStr => {
+        const ps = String(tStr || '09:00').split(':');
+        const hh = parseInt(ps[0], 10), mm = parseInt(ps[1], 10);
+        if (!isFinite(hh) || !isFinite(mm)) return 0;
+        return Math.max(0, Math.min(270, (hh - 9) * 60 + mm));
+      };
+      const xOf = !isMulti
+        ? (i => padL + (fsSlotOf(pts[i] && pts[i].time) / 270) * plotW)
+        : (i => padL + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2));
       const idx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : n - 1;
       const curPt = pts[idx];
 
       // 主圖價位範圍：單日對稱昨收；多日涵蓋全部高低點並以首日昨收作基準線
       let yMax, yMin;
+      const _fsYBar = document.getElementById('fsYScaleBar');
+      if (_fsYBar) _fsYBar.style.display = !isMulti ? 'flex' : 'none';
       if (!isMulti) {
-        let maxDev = 0;
-        pts.forEach(pt => { maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose)); });
-        maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
-        yMax = fs.prevClose + maxDev;
-        yMin = fs.prevClose - maxDev;
+        if ((window.fsYMode || 'auto') === 'limit10' && fs.prevClose > 0) {
+          yMax = fs.prevClose * 1.10;
+          yMin = fs.prevClose * 0.90;
+        } else {
+          let maxDev = 0;
+          pts.forEach(pt => { maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose)); });
+          maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
+          yMax = fs.prevClose + maxDev;
+          yMin = fs.prevClose - maxDev;
+        }
       } else {
         let hi = -Infinity, lo = Infinity;
         pts.forEach(pt => { hi = Math.max(hi, pt.price, pt.avg); lo = Math.min(lo, pt.price, pt.avg); });
@@ -4106,9 +4126,12 @@
       // 底部 X 軸時間／日期標籤
       ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
       if (!isMulti) {
-        ctx.textAlign = 'left'; ctx.fillText(pts[0].time, padL + 2, H - 3);
-        ctx.textAlign = 'center'; ctx.fillText(pts[Math.floor(n / 2)].time, padL + plotW / 2, H - 3);
-        ctx.textAlign = 'right'; ctx.fillText(pts[n - 1].time, W - padR - 2, H - 3);
+        const fsTicks = [[0, '09:00', 'left'], [90, '10:30', 'center'], [135, '11:15', 'center'], [180, '12:00', 'center'], [270, '13:30', 'right']];
+        fsTicks.forEach(([slot, lbl, al]) => {
+          ctx.textAlign = al;
+          const tx = al === 'left' ? padL + 2 : (al === 'right' ? W - padR - 2 : padL + (slot / 270) * plotW);
+          ctx.fillText(lbl, tx, H - 3);
+        });
       } else {
         ctx.textAlign = 'center';
         const maxTicks = Math.min(5, fs.dayMeta.length);
@@ -4875,6 +4898,7 @@
       let kdjBadge = '';
       if (kv >= 80 || jv >= 95) kdjBadge = '<span class="kdj-tag ob">KDJ超買</span>';
       else if (kv <= 20 || jv <= 5) kdjBadge = '<span class="kdj-tag os">KDJ超賣</span>';
+      { const _fyb = document.getElementById('fsYScaleBar'); if (_fyb) _fyb.style.display = 'none'; }
       const ohlcEl = document.getElementById('ohlcHud');
       if (ohlcEl && hb) {
         const prevBar = (gIdx > 0 && allBars[gIdx - 1]) ? allBars[gIdx - 1] : null;
@@ -6494,9 +6518,29 @@
       const canvas = document.getElementById('klineCanvas'), rect = canvas.getBoundingClientRect();
       if (currentTf === 'fs') {
         const fs = getIntradayData(stockDB[currentCode], isAdjusted, fsDays);
-        const len = fs.points.length || 1;
+        const pts = fs.points || [];
+        const len = pts.length || 1;
         const plotW = Math.max(10, rect.width - 8);
-        hoverIdx = Math.max(0, Math.min(len - 1, Math.round(((clientX - rect.left - 4) / plotW) * (len - 1))));
+        if (fs.daysCount <= 1 && pts.length) {
+          const slotOf = tStr => {
+            const ps = String(tStr || '09:00').split(':');
+            return Math.max(0, Math.min(270, ((parseInt(ps[0], 10) || 9) - 9) * 60 + (parseInt(ps[1], 10) || 0)));
+          };
+          const targetSlot = Math.round(((clientX - rect.left - 4) / plotW) * 270);
+          const lastSlot = slotOf(pts[pts.length - 1].time);
+          if (targetSlot > lastSlot + 1 || targetSlot < 0) {
+            hoverIdx = -1;
+          } else {
+            let bestI = 0, bestD = Infinity;
+            for (let i = 0; i < pts.length; i++) {
+              const d = Math.abs(slotOf(pts[i].time) - targetSlot);
+              if (d < bestD) { bestD = d; bestI = i; }
+            }
+            hoverIdx = bestI;
+          }
+        } else {
+          hoverIdx = Math.max(0, Math.min(len - 1, Math.round(((clientX - rect.left - 4) / plotW) * (len - 1))));
+        }
         drawChart();
         return;
       }
@@ -8427,6 +8471,22 @@
         }
       });
     }
+
+    // Single-day 分時 Y-axis scale mode (auto vs ±10%)
+    const FS_YMODE_KEY = 'tw_tdx_fs_ymode_v1';
+    window.fsYMode = (() => {
+      try { const v = localStorage.getItem(FS_YMODE_KEY); if (v === 'limit10' || v === 'auto') return v; } catch (e) {}
+      return 'auto';
+    })();
+    document.querySelectorAll('#fsYScaleBar [data-fsym]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.fsym === window.fsYMode);
+      btn.addEventListener('click', () => {
+        window.fsYMode = btn.dataset.fsym;
+        try { localStorage.setItem(FS_YMODE_KEY, window.fsYMode); } catch (e) {}
+        document.querySelectorAll('#fsYScaleBar [data-fsym]').forEach(b => b.classList.toggle('active', b === btn));
+        drawChart();
+      });
+    });
 
     bindEvents();
     bindSimAndSubTabs();
