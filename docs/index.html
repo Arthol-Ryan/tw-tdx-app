@@ -1839,19 +1839,19 @@
 
     const SEED_META = [
       {
-        code: '5410', name: '國眾', market: '櫃', sector: '資訊服務', capital: '8.7億',
+        code: '5410', name: '國眾', market: '櫃', sector: '資訊服務業', capital: '8.7億',
         tags: ['系統整合', '資安防護', 'AI雲端'],
         intro: '國眾電腦為台灣資深系統整合服務商，主力業務涵蓋企業機房建置、金融與政府專案、資安防禦與雲端維運服務，近年受惠企業數位轉型與資安合規需求穩定成長。',
         price: 32.75, pe: 14.8, pb: 1.9, dy: 4.8, eps: 2.21, gm: 19.4, om: 6.8, roe: 12.6
       },
       {
-        code: '2330', name: '台積電', market: '市', sector: '半導體', capital: '2593億',
+        code: '2330', name: '台積電', market: '市', sector: '半導體業', capital: '2593億',
         tags: ['晶圓代工', 'AI晶片', '先進封裝CoWoS'],
         intro: '全球最大專業積體電路製造服務公司，先進製程（3奈米、2奈米）與 CoWoS 先進封裝產能領先同業，為全球 AI 伺服器與高效能運算晶片核心代工夥伴。',
         price: 1065, pe: 21.6, pb: 6.8, dy: 1.5, eps: 45.2, gm: 54.8, om: 43.2, roe: 28.4
       },
       {
-        code: '2454', name: '聯發科', market: '市', sector: '半導體', capital: '160億',
+        code: '2454', name: '聯發科', market: '市', sector: '半導體業', capital: '160億',
         tags: ['手機SoC', '邊緣AI', 'ASIC'],
         intro: '全球領先無晶圓廠半導體設計公司，主力產品包含旗艦天璣系列行動處理器、Wi-Fi 7 網通晶片及雲端客製化 AI ASIC 專案。',
         price: 1320, pe: 19.8, pb: 5.1, dy: 4.1, eps: 64.5, gm: 48.2, om: 19.5, roe: 25.1
@@ -1887,7 +1887,7 @@
         price: 645, pe: 28.4, pb: 8.2, dy: 1.3, eps: 22.4, gm: 23.1, om: 14.9, roe: 29.0
       },
       {
-        code: '6488', name: '環球晶', market: '櫃', sector: '半導體', capital: '47.8億',
+        code: '6488', name: '環球晶', market: '櫃', sector: '半導體業', capital: '47.8億',
         tags: ['矽晶圓', '第三代半導體', 'SiC'],
         intro: '全球前三大半導體矽晶圓供應商，產品涵蓋 6 至 12 吋矽晶圓與碳化矽（SiC）晶圓，在全球多國設有生產基地以貼近晶圓廠客戶。',
         price: 412, pe: 16.8, pb: 2.3, dy: 3.6, eps: 24.5, gm: 32.8, om: 23.1, roe: 14.2
@@ -1899,13 +1899,13 @@
         price: 668, pe: 27.5, pb: 7.9, dy: 1.5, eps: 24.2, gm: 26.4, om: 15.8, roe: 28.6
       },
       {
-        code: '2603', name: '長榮', market: '市', sector: '航運', capital: '215億',
+        code: '2603', name: '長榮', market: '市', sector: '航運業', capital: '215億',
         tags: ['貨櫃航運', '高殖利率', '綠能新船'],
         intro: '全球主要貨櫃海運業者，船隊大型化與環保節能船比重高，具備優異單位成本優勢與高現金股利配發能力。',
         price: 224, pe: 5.8, pb: 0.95, dy: 7.6, eps: 38.5, gm: 34.2, om: 28.1, roe: 18.5
       },
       {
-        code: '2881', name: '富邦金', market: '市', sector: '金融', capital: '1366億',
+        code: '2881', name: '富邦金', market: '市', sector: '金融保險業', capital: '1366億',
         tags: ['金控龍頭', '壽險銀行', '存股'],
         intro: '台灣大型金融控股公司，旗下涵蓋富邦人壽、台北富邦銀行、富邦證券與產險，獲利能力長期居台灣金控業前段班。',
         price: 91.5, pe: 11.2, pb: 1.4, dy: 3.3, eps: 8.1, gm: 0, om: 0, roe: 12.8
@@ -3472,6 +3472,43 @@
     function getSectorMembers(sectorName) {
       if (!sectorName) return [];
       return Object.values(stockDB).filter(x => !x.isIndex && !x.isSector && (x.sector || '台股') === sectorName);
+    }
+
+    
+    const SECTOR_ALIAS_MAP = {
+      '資訊服務': '資訊服務業',
+      '半導體': '半導體業',
+      '電子零組件': '電子零組件業',
+      '電腦週邊': '電腦及週邊設備業',
+      '電腦及週邊': '電腦及週邊設備業',
+      '金融保險': '金融保險業',
+      '金融': '金融保險業',
+      '光電': '光電業',
+      '通信網路': '通信網路業',
+      '航運': '航運業',
+      '生技醫療': '生技醫療業',
+      '電子通路': '電子通路業',
+      '其他電子': '其他電子業',
+      '建材營造': '建材營造業',
+      '貿易百貨': '貿易百貨業',
+      '文化創意': '文化創意業',
+      '油電燃氣': '油電燃氣業',
+      '鋼鐵': '鋼鐵工業',
+      '汽車': '汽車工業',
+      '食品': '食品工業',
+      '塑膠': '塑膠工業',
+      '化學': '化學工業',
+      '橡膠': '橡膠工業',
+      '水泥': '水泥工業',
+      '造紙': '造紙工業',
+      '電器': '電器電纜',
+      '紡織': '紡織纖維',
+      '電機': '電機機械',
+      '觀光': '觀光餐旅'
+    };
+    function normalizeSectorName(sec) {
+      const t = String(sec || '').trim();
+      return SECTOR_ALIAS_MAP[t] || t;
     }
 
     function getSectorStats(sectorName) {
@@ -6739,7 +6776,7 @@
       const map = {};
       Object.values(stockDB).forEach(s => {
         if (!s || s.isIndex || s.isSector) return;
-        const sec = (s.sector || '').trim();
+        const sec = normalizeSectorName(s.sector);
         if (!sec || sec === '其他' || sec === '匯入') return;
         const q = getStockLatestQuote(s);
         if (!q.hasPct) return;
