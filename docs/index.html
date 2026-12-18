@@ -1128,7 +1128,7 @@
         </div>
 
         <!-- 盤中全市場快照（GitHub Actions 每15分更新） -->
-        <div id="homeSnapBar" style="display:none;background:#0b1220;border:1px solid #1e293b;border-radius:9px;padding:6px 8px;font-size:0.7rem;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div id="homeSnapBar" style="display:none !important;background:#0b1220;border:1px solid #1e293b;border-radius:9px;padding:6px 8px;font-size:0.7rem;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
           <span id="snapTimeLbl" style="color:#2dd4bf;font-weight:700;">盤中快照 --:--</span>
           <span id="snapBreadthLbl" style="color:#cbd5e1;">漲- / 跌- / 平-</span>
           <div style="display:flex;gap:5px;">
@@ -8999,7 +8999,7 @@
         if (!snap || snap.date !== getTwTodayStr()) return;
         window._latestIntradaySnap = snap;
         const bar = document.getElementById('homeSnapBar');
-        if (bar) bar.style.display = 'flex';
+        if (bar) bar.style.display = 'none';
         const tEl = document.getElementById('snapTimeLbl');
         if (tEl) tEl.textContent = `● 盤中快照 ${snap.time || ''}`;
         const br = snap.breadth || {};
