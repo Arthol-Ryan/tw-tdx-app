@@ -1253,6 +1253,7 @@
           <button class="sf-sub-btn active" data-sf="panelScreener" type="button">策略選股</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
+        <div class="sf-two-col-row">
         <div class="scheme-box sf-card">
           <div class="sf-card-hdr">
             <span class="sf-card-sub" style="color:#facc15;font-weight:800;">⚡ 維加斯通道</span>
@@ -1277,7 +1278,7 @@
               <option value="10">近 10 日</option>
             </select>
           </div>
-          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描維加斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
+          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">掃描最新買賣訊號</div>
         </div>
         <div class="scheme-box">
           <div class="form-row" style="margin-bottom:4px;">
@@ -1286,6 +1287,7 @@
           </div>
           <div class="scheme-preview" id="schemePreview"></div>
           <div style="font-size:0.76rem;color:var(--muted);" id="screenerSummary">選擇方案後按「執行選股」掃描全市場股池</div>
+        </div>
         </div>
         <div id="screenerList"></div>
       </section>
@@ -4713,7 +4715,7 @@
 
       const idx = (hoverIdx >= 0 && hoverIdx < bars.length) ? hoverIdx : bars.length - 1;
       const gIdx = startIdx + idx, hb = bars[idx];
-      let mainLegend = `<span><b>${hb.date}</b></span>`;
+      let mainLegend = '';
 
       if (mainIndId === 'builtin_vegas') {
         EMA_CONFIG.forEach(ec => {
