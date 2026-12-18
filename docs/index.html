@@ -879,6 +879,10 @@
       <!-- 0. 首頁：通達信風格（加權＆櫃買指數卡片＋市場概況漲跌分佈＋自選股） -->
       <section class="panel active" id="panelHome">
         <!-- 上方：加權指數 & 櫃買指數 -->
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#94a3b8;padding:0 2px;">
+          <span>大盤／櫃買指數</span>
+          <span id="homeIdxLiveBadge" style="color:#64748b;">盤後資料</span>
+        </div>
         <div class="idx-row">
           <div class="idx-card" id="cardTaiex">
             <div class="idx-name">加權指數</div>
@@ -954,7 +958,7 @@
         <!-- 下方：熱門類股熱力圖 -->
         <div class="home-block">
           <div class="home-block-head">
-            <span>🔥 熱門類股 <span class="sub" id="hmSub">點類股看K線與龍頭</span></span>
+            <span>🔥 熱門類股 <span class="sub" id="hmSub">類股盤後基準 · 點類股看K線與龍頭</span></span>
             <span class="sub" id="hmCount"></span>
           </div>
           <div id="homeSectorHeatmap"></div>
@@ -8258,9 +8262,62 @@
       return pollActiveStockOnce(false);
     }
 
+    let liveHomeIdxTimer = null;
+    let liveHomeIdxInFlight = false;
+
+    async function pollHomeIndicesOnce() {
+      if (liveHomeIdxInFlight) return;
+      if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) return;
+      const base = liveWorkerCfg.url.replace(/\/+$/, '');
+      const twToday = getTwTodayStr();
+      liveHomeIdxInFlight = true;
+      try {
+        const data = await safeFetchJson(`${base}/twse?symbols=tse_t00.tw,otc_o00.tw`);
+        if (!data || !Array.isArray(data.quotes) || !data.quotes.length) return;
+        const mapCode = { t00: 'TAIEX', o00: 'TPEX' };
+        let updated = false;
+        data.quotes.forEach(q => {
+          const id = mapCode[String(q.symbol || '').toLowerCase()];
+          if (!id) return;
+          const s = stockDB[id];
+          if (s && applyLiveQuoteToStock(s, { ...q, source: 'twse' }, twToday)) {
+            updated = true;
+          }
+          // Directly update index cards even if stockDB lacks a prebuilt bar
+          const valEl = document.getElementById(id === 'TAIEX' ? 'valTaiex' : 'valTpex');
+          const chgEl = document.getElementById(id === 'TAIEX' ? 'chgTaiex' : 'chgTpex');
+          if (valEl && Number(q.price) > 0) {
+            const up = Number(q.change || 0) >= 0;
+            const col = up ? '#f23645' : '#10b981';
+            const sgn = up ? '+' : '';
+            valEl.textContent = Number(q.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            valEl.style.color = col;
+            if (chgEl) {
+              chgEl.textContent = `${sgn}${Number(q.change || 0).toFixed(2)} (${sgn}${Number(q.changePercent || 0).toFixed(2)}%)`;
+              chgEl.style.color = col;
+            }
+          }
+        });
+        const badge = document.getElementById('homeIdxLiveBadge');
+        if (badge) {
+          const hms = new Date().toTimeString().slice(0, 8);
+          badge.textContent = `● 指數盤中即時 · ${hms}（TWSE 免費直連）`;
+          badge.style.color = '#2dd4bf';
+        }
+        if (updated && (currentCode === 'TAIEX' || currentCode === 'TPEX')) {
+          renderHeaderAndQuote();
+        }
+      } catch (e) {
+        // Keep UI smooth
+      } finally {
+        liveHomeIdxInFlight = false;
+      }
+    }
+
     function restartLivePolling() {
       if (liveIntradayTimer) { clearInterval(liveIntradayTimer); liveIntradayTimer = null; }
       if (liveWatchlistTimer) { clearInterval(liveWatchlistTimer); liveWatchlistTimer = null; }
+      if (liveHomeIdxTimer) { clearInterval(liveHomeIdxTimer); liveHomeIdxTimer = null; }
       if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) {
         setLiveStatusNote('已關閉（使用盤後資料）', false);
         return;
@@ -8268,6 +8325,11 @@
       const ivMs = ([5, 6, 10, 15].includes(Number(liveWorkerCfg.intervalSec)) ? Number(liveWorkerCfg.intervalSec) : 6) * 1000;
       pollActiveStockOnce(false);
       pollWatchlistOnce();
+      pollHomeIndicesOnce();
+      // Free TWSE index polling (ZERO Fugle quota!) every 12s on Home tab during trading hours
+      liveHomeIdxTimer = setInterval(() => {
+        if (isTwTradingHours() && activeTabId() === 'panelHome') pollHomeIndicesOnce();
+      }, 12000);
       // Active stock fast polling (only on K-line tab during trading hours)
       liveIntradayTimer = setInterval(() => {
         if (isTwTradingHours() && activeTabId() === 'panelChart') pollActiveStockOnce(false);
