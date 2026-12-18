@@ -3223,6 +3223,27 @@
           events.push({ idx, date: dStr, type: 'news', tag: '訊', color: '#38bdf8', title: `重訊：${title}` });
         }
       });
+      // 2. 合併 TWSE OpenAPI 真實除權息預告與重大訊息標記（受 ⚙️ 事件標記開關控制）
+      try {
+        const en = window._eventsNewsData;
+        const code = String(stock && stock.code || '').trim();
+        if (en && code && Array.isArray(bars) && !stock.isIndex && !stock.isSector) {
+          const idxByDate = {};
+          bars.forEach((b, i) => { if (b && b.date) idxByDate[b.date] = i; });
+          const exList = (en.exDividends && en.exDividends[code]) || [];
+          exList.forEach(it => {
+            const idx = idxByDate[it.date];
+            if (idx == null || events.some(e => e.date === it.date && e.type === 'ex')) return;
+            events.push({ idx, date: it.date, type: 'ex', tag: '除', color: '#facc15', title: it.title || '除權息' });
+          });
+          const anList = (en.announcements && en.announcements[code]) || [];
+          anList.slice(0, 8).forEach(it => {
+            const idx = idxByDate[it.date];
+            if (idx == null || events.some(e => e.date === it.date && e.type === 'news')) return;
+            events.push({ idx, date: it.date, type: 'news', tag: '訊', color: '#38bdf8', title: `重訊：${it.title || '重大訊息'}` });
+          });
+        }
+      } catch (e) {}
       return events.sort((a, b) => a.idx - b.idx);
     }
 
@@ -6107,6 +6128,7 @@
 
     function saveUserStore() {
       try { localStorage.setItem(USER_STORE_KEY, JSON.stringify(userStore)); } catch (e) {}
+      if (typeof kvSchedulePushWatchlist === 'function') kvSchedulePushWatchlist();
     }
 
     function getActiveUser() {
@@ -9378,6 +9400,108 @@
         if (typeof setVegasScheme === 'function') setVegasScheme(ev.target.value);
       }
     });
+  </script>
+
+  <script>
+    (function() {
+      const WORKER_BASE = 'https://tw-tdx-fugle.sunny22831775.workers.dev';
+      let _kvWlTimer = null;
+      let _kvPulling = false;
+
+      window.kvSchedulePushWatchlist = function() {
+        if (_kvPulling) return;
+        clearTimeout(_kvWlTimer);
+        _kvWlTimer = setTimeout(async () => {
+          try {
+            if (typeof userStore === 'undefined' || !userStore || !Array.isArray(userStore.users)) return;
+            await fetch(`${WORKER_BASE}/kv/watchlist`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(userStore)
+            });
+          } catch (e) {}
+        }, 650);
+      };
+
+      async function kvPullWatchlist() {
+        try {
+          const resp = await fetch(`${WORKER_BASE}/kv/watchlist?t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) return;
+          const j = await resp.json();
+          if (j && j.ok && j.data && Array.isArray(j.data.users) && j.data.users.length) {
+            _kvPulling = true;
+            try {
+              userStore = j.data;
+              localStorage.setItem(USER_STORE_KEY, JSON.stringify(userStore));
+              if (typeof renderUserPill === 'function') renderUserPill();
+              if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
+              if (typeof renderWatchlist === 'function') renderWatchlist();
+            } finally {
+              _kvPulling = false;
+            }
+          }
+        } catch (e) {}
+      }
+
+      window.renderLiveEventsInfoCard = function() {
+        const panel = document.getElementById('panelInfo');
+        if (!panel) return;
+        let box = document.getElementById('liveEventsInfoBox');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'liveEventsInfoBox';
+          box.style.cssText = 'background:#0b111c;border:1px solid #1e293b;border-radius:10px;padding:9px 10px;margin-bottom:8px;';
+          panel.insertBefore(box, panel.firstChild);
+        }
+        const en = window._eventsNewsData;
+        if (!en) {
+          box.innerHTML = '<div style="font-size:0.74rem;color:#94a3b8;">正在載入 TWSE 重大訊息與除權息資料…</div>';
+          return;
+        }
+        const curCode = (typeof currentStock !== 'undefined' && currentStock && currentStock.code) ? String(currentStock.code) : '';
+        const stkAnns = (curCode && en.announcements && en.announcements[curCode]) || [];
+        const stkEx = (curCode && en.exDividends && en.exDividends[curCode]) || [];
+        const showList = stkAnns.length ? stkAnns : (en.latestAnnouncements || []).slice(0, 8);
+        const listTitle = stkAnns.length ? `${curCode} 重大訊息（${stkAnns.length}）` : '全市場最新重大訊息（TWSE OpenAPI）';
+        const exHtml = stkEx.length
+          ? `<div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:4px;">${stkEx.map(x => `<span style="font-size:0.68rem;padding:2px 6px;border-radius:999px;background:rgba(250,204,21,0.16);color:#fde047;border:1px solid rgba(250,204,21,0.35);">除 ${x.date} ${x.title}</span>`).join('')}</div>`
+          : '';
+        const rowsHtml = showList.map(it =>
+          `<div style="padding:5px 0;border-bottom:1px solid #162033;font-size:0.73rem;line-height:1.35;">
+            <span style="color:#7dd3fc;font-weight:700;">${it.date}</span>
+            <span style="color:#fbbf24;font-weight:700;margin:0 4px;">${it.name || it.code}</span>
+            <span style="color:#e2e8f0;">${it.title}</span>
+          </div>`
+        ).join('');
+        box.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:6px;">
+            <span style="font-size:0.8rem;font-weight:800;color:#f8fafc;">📢 ${listTitle}</span>
+            <span style="font-size:0.63rem;color:#2dd4bf;white-space:nowrap;">${en.date || ''} · TWSE</span>
+          </div>
+          ${exHtml}
+          <div style="max-height:210px;overflow-y:auto;">${rowsHtml || '<div style="font-size:0.72rem;color:#94a3b8;">目前無最新公告</div>'}</div>
+        `;
+      };
+
+      async function loadEventsNewsData() {
+        try {
+          const resp = await fetch(`data/events_news.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) return;
+          window._eventsNewsData = await resp.json();
+          if (typeof renderLiveEventsInfoCard === 'function') renderLiveEventsInfoCard();
+          if (typeof drawChart === 'function') drawChart();
+        } catch (e) {}
+      }
+
+      document.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-tab="panelInfo"]')) {
+          setTimeout(() => { if (typeof renderLiveEventsInfoCard === 'function') renderLiveEventsInfoCard(); }, 40);
+        }
+      });
+
+      setTimeout(kvPullWatchlist, 400);
+      setTimeout(loadEventsNewsData, 500);
+    })();
   </script>
 </body>
 </html>
