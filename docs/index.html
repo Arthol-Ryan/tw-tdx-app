@@ -1023,6 +1023,29 @@
       order: 99 !important;
     }
     #vegasScrSummary { order: 50 !important; margin-top: 4px !important; margin-bottom: 6px !important; font-size: 0.66rem !important; }
+  
+    .kpi-grid {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+    }
+    .kpi-grid > div {
+      padding: 6px 4px !important;
+      text-align: center !important;
+      min-width: 0 !important;
+    }
+    .kpi-grid > div > div:first-child {
+      font-size: 0.64rem !important;
+      white-space: nowrap !important;
+    }
+    .kpi-grid > div > div:last-child {
+      font-size: 0.92rem !important;
+      font-weight: 800 !important;
+      margin-top: 2px !important;
+    }
+  
+    .sf-two-col-row .sf-card-hdr { justify-content: center !important; text-align: center !important; width: 100% !important; margin-bottom: 6px !important; }
+    .sf-two-col-row .sf-card-sub { text-align: center !important; font-size: 0.78rem !important; line-height: 1.25 !important; }
   </style>
 </head>
 <body>
@@ -1289,7 +1312,7 @@
         <div class="sf-two-col-row">
         <div class="scheme-box sf-card">
           <div class="sf-card-hdr">
-            <span class="sf-card-sub" style="color:#facc15;font-weight:800;">⚡ 維佳斯通道</span>
+            <span class="sf-card-sub" style="color:#facc15;font-weight:800;display:block;width:100%;text-align:center;">⚡ 維佳斯通道</span>
             
           </div>
           <div class="vs-filter-row">
@@ -1315,12 +1338,15 @@
           <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">掃描最新買賣訊號</div>
         </div>
         <div class="scheme-box">
+          <div class="sf-card-hdr" style="justify-content:center;"><span class="sf-card-sub" style="color:#e2e8f0;font-weight:800;display:block;width:100%;text-align:center;">自定義選股</span></div>
           <div class="form-row" style="margin-bottom:4px;">
             <select id="screenSchemeSelect"></select>
-            <button class="action-btn warn" id="execScreenBtn" style="flex:0 0 auto;padding:7px 14px;">▶ 執行選股</button>
+            
           </div>
           <div class="scheme-preview" id="schemePreview"></div>
           <div style="font-size:0.76rem;color:var(--muted);" id="screenerSummary">選擇方案後按「執行選股」掃描全市場股池</div>
+        
+          <button class="action-btn warn" id="execScreenBtn" style="flex:0 0 auto;padding:7px 14px;">▶ 執行選股</button>
         </div>
         </div>
         <div id="screenerList"></div>
@@ -2035,7 +2061,7 @@
             id: `${m.code}_n3`, time: '2026-12-10 14:40', source: '工商時報', senti: 'pos', sentiLabel: '產業',
             title: `${m.sector}族群買盤回溫，${m.name}獲投信與主力資金關注`,
             summary: `盤面資金輪動至具基本面支撐個股，${m.tags[0]}供應鏈同步轉強。`,
-            body: `台股近期呈現類股良性輪動，${m.sector}相關個股吸引中長線資金進駐。市場分析師認為，${m.name} 具備穩健獲利基礎（近四季 EPS 約 ${m.eps} 元，現金殖利率約 ${m.dy}%），在技術面站穩關鍵均線後，籌碼面若能維持大戶增持、散戶減碼格局，有利中波段表現。`
+            body: `台股近期呈現類股良性輪動，${m.sector}相關個股吸引中長線資金進駐。市場分析師認為，${m.name} 具備穩健獲利基礎（近四季EPS 約 ${m.eps} 元，殖利率約 ${m.dy}%），在技術面站穩關鍵均線後，籌碼面若能維持大戶增持、散戶減碼格局，有利中波段表現。`
           },
           {
             id: `${m.code}_n4`, time: '2026-12-03 11:05', source: '鉅亨網', senti: 'neg', sentiLabel: '提醒',
@@ -5473,8 +5499,8 @@
             </div>
           </div>
           <div class="kpi-grid">
-            <div class="kpi"><div class="lbl">本益比 PE</div><div class="val">${s.pe || '-'}</div></div>
-            <div class="kpi"><div class="lbl">淨值比 PB</div><div class="val">${s.pb || '-'}</div></div>
+            <div class="kpi"><div class="lbl">本益比</div><div class="val">${s.pe || '-'}</div></div>
+            <div class="kpi"><div class="lbl">淨值比</div><div class="val">${s.pb || '-'}</div></div>
             <div class="kpi"><div class="lbl">現金殖利率</div><div class="val">${s.dy ? s.dy + '%' : '-'}</div></div>
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
           </div>
