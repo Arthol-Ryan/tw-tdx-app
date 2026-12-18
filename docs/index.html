@@ -1052,6 +1052,100 @@
     .period-btn, .tf-btn { padding: 3px 5px !important; font-size: 0.7rem !important; }
     #vegasCompactSelect { display: inline-block !important; max-width: 72px !important; }
     .stk-head-title .nm { font-size: 0.88rem !important; }
+  
+    /* 雙層細產業族群 UI */
+    .subsec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      max-height: 52vh;
+      overflow-y: auto;
+      padding: 2px 0 8px;
+    }
+    .subsec-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #141a23;
+      cursor: pointer;
+      min-width: 0;
+      transition: transform 0.08s ease;
+    }
+    .subsec-tile:active { transform: scale(0.98); }
+    .subsec-tile.is-mine {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 1px rgba(245,158,11,0.35);
+    }
+    .subsec-tile.is-up { background: rgba(242,54,69,0.16); border-color: rgba(242,54,69,0.42); }
+    .subsec-tile.is-dn { background: rgba(0,210,211,0.13); border-color: rgba(0,210,211,0.38); }
+    .subsec-tile.is-mine.is-up { border-color: #f59e0b; }
+    .subsec-tile.is-mine.is-dn { border-color: #f59e0b; }
+    .subsec-nm {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .subsec-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      gap: 4px;
+    }
+    .subsec-cnt { color: var(--muted); font-size: 0.67rem; }
+    .subsec-pct { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .subsec-mine-badge {
+      display: inline-block;
+      background: #f59e0b;
+      color: #111827;
+      font-size: 0.58rem;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 3px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .subsec-chips {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding: 2px 0 7px;
+      margin-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .subsec-chips::-webkit-scrollbar { display: none; }
+    .subsec-chip {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #161b22;
+      color: #cbd5e1;
+      border: 1px solid #2b3441;
+      cursor: pointer;
+    }
+    .subsec-chip.active {
+      background: #1c5f8c;
+      color: #fff;
+      border-color: #38bdf8;
+    }
+    .subsec-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
   </style>
 </head>
 <body>
@@ -1730,6 +1824,22 @@
     </div>
   </div>
 
+  <!-- 細產業族群展開 Modal（雙層分類） -->
+  <div class="modal-bg" id="subSectorModal">
+    <div class="modal" style="max-width:480px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <h3 id="subSecModalTitle" style="margin:0;">細產業族群</h3>
+        <button class="icon-btn" id="closeSubSecModalBtn" type="button">✕</button>
+      </div>
+      <div id="subSecModalStats" style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;"></div>
+      <div class="subsec-grid" id="subSecGrid"></div>
+      <div class="subsec-actions">
+        <button class="btn" id="subSecOpenKlineBtn" type="button" style="font-size:0.78rem;padding:8px 6px;">📈 類股指數 K 線</button>
+        <button class="btn" id="subSecOpenAllBtn" type="button" style="font-size:0.78rem;padding:8px 6px;">📋 全部成分股</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 類股成分股清單 Modal -->
   <div class="modal-bg" id="sectorListModal">
     <div class="modal" style="max-width:480px;">
@@ -1738,6 +1848,7 @@
         <button class="icon-btn" id="closeSecModalBtn" type="button">✕</button>
       </div>
       <div id="secModalStats" style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;"></div>
+      <div class="subsec-chips" id="secSubTabs" style="display:none;"></div>
       <div class="dist-mkt-tabs" id="secSortTabs">
         <button class="dist-mkt-btn active" data-sort="up" type="button">領漲排行</button>
         <button class="dist-mkt-btn" data-sort="dn" type="button">領跌排行</button>
@@ -3728,25 +3839,185 @@
       switchTab('panelChart');
     }
 
+
+    // === 雙層細產業族群分類（資料來源：ic.tpex.org.tw -> data/subsectors.json）===
+    window._subSectorsData = null;
+    let activeSubFilter = 'ALL';
+    let activeSubModalSector = '';
+
+    async function loadSubSectors() {
+      try {
+        const resp = await fetch('data/subsectors.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return;
+        const json = await resp.json();
+        if (json && (json.sector_to_groups || json.stock_tags)) {
+          window._subSectorsData = json;
+        }
+      } catch (e) { /* 靜默退回官方大類 */ }
+    }
+
+    function getSubGroupsForSector(sectorName) {
+      const sec = normalizeSectorName(sectorName);
+      const data = window._subSectorsData;
+      if (!data || !data.sector_to_groups) return [];
+      const groups = data.sector_to_groups[sec] || [];
+      return groups.map(g => {
+        const codeSet = new Set(g.codes || []);
+        let sum = 0, cnt = 0, up = 0, dn = 0, limitUp = 0;
+        Object.values(stockDB).forEach(s => {
+          if (!s || s.isIndex || s.isSector || !codeSet.has(String(s.code))) return;
+          const q = getStockLatestQuote(s);
+          if (!q.hasPct) return;
+          sum += q.pct;
+          cnt += 1;
+          if (q.pct >= 9.5) limitUp += 1;
+          if (q.pct > 0.001) up += 1;
+          else if (q.pct < -0.001) dn += 1;
+        });
+        const avgPct = cnt > 0 ? sum / cnt : 0;
+        return {
+          id: g.id,
+          name: g.name,
+          chain: g.chain || '',
+          codes: g.codes || [],
+          cnt,
+          avgPct,
+          up,
+          dn,
+          limitUp,
+        };
+      }).filter(g => g.cnt > 0);
+    }
+
+    function getSubTagsForStock(code) {
+      const data = window._subSectorsData;
+      if (!data || !data.stock_tags) return [];
+      return data.stock_tags[String(code)] || [];
+    }
+
+    function openSubSectorModal(sectorName, focusCode) {
+      const sec = normalizeSectorName(sectorName);
+      const groups = getSubGroupsForSector(sec);
+      if (!groups.length) {
+        // 若該大類尚未細分，直接開原本的類股指數頁面
+        openSectorPage(sec);
+        return;
+      }
+      activeSubModalSector = sec;
+      const myTags = new Set(focusCode ? getSubTagsForStock(focusCode) : []);
+      const st = getSectorStats(sec);
+      const titleEl = document.getElementById('subSecModalTitle');
+      const statsEl = document.getElementById('subSecModalStats');
+      const gridEl = document.getElementById('subSecGrid');
+      const modal = document.getElementById('subSectorModal');
+      if (titleEl) titleEl.textContent = `${sec} · 細產業族群`;
+      if (statsEl) {
+        const pctCls = st.avgPct >= 0 ? 'tdx-up' : 'tdx-dn';
+        const hint = myTags.size
+          ? `｜<span style="color:#f59e0b;font-weight:700;">★ ${[...myTags].slice(0,2).join('、')}</span>`
+          : '｜點選細項看成分股';
+        statsEl.innerHTML = `大類均漲 <b class="${pctCls}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</b> · 共 ${st.count} 檔${hint}`;
+      }
+      // 排序：個股所屬族群優先，其餘依漲跌幅由高到低
+      groups.sort((a, b) => {
+        const am = myTags.has(a.name) ? 1 : 0;
+        const bm = myTags.has(b.name) ? 1 : 0;
+        if (am !== bm) return bm - am;
+        return b.avgPct - a.avgPct;
+      });
+      if (gridEl) {
+        gridEl.innerHTML = groups.map(g => {
+          const isMine = myTags.has(g.name);
+          const dirCls = g.avgPct > 0.001 ? 'is-up' : (g.avgPct < -0.001 ? 'is-dn' : '');
+          const pctCls = g.avgPct > 0.001 ? 'tdx-up' : (g.avgPct < -0.001 ? 'tdx-dn' : '');
+          const pctTxt = `${g.avgPct > 0 ? '+' : ''}${g.avgPct.toFixed(2)}%`;
+          return `<div class="subsec-tile ${dirCls} ${isMine ? 'is-mine' : ''}" data-sub="${g.name}">
+            <div class="subsec-nm">${g.name}${isMine ? '<span class="subsec-mine-badge">目前個股</span>' : ''}</div>
+            <div class="subsec-meta">
+              <span class="subsec-cnt">${g.cnt} 檔 · 漲${g.up}/跌${g.dn}</span>
+              <span class="subsec-pct ${pctCls}">${pctTxt}</span>
+            </div>
+          </div>`;
+        }).join('');
+        gridEl.querySelectorAll('.subsec-tile').forEach(el => {
+          el.addEventListener('click', () => {
+            const subName = el.dataset.sub;
+            if (modal) modal.classList.remove('open');
+            openSectorListModal(sec, subName);
+          });
+        });
+      }
+      const kBtn = document.getElementById('subSecOpenKlineBtn');
+      if (kBtn) kBtn.onclick = () => { if (modal) modal.classList.remove('open'); openSectorPage(sec); };
+      const allBtn = document.getElementById('subSecOpenAllBtn');
+      if (allBtn) allBtn.onclick = () => { if (modal) modal.classList.remove('open'); openSectorListModal(sec, 'ALL'); };
+      if (modal) modal.classList.add('open');
+    }
+
+    (function bindSubSectorModalClose() {
+      document.addEventListener('click', e => {
+        if (e.target && e.target.id === 'closeSubSecModalBtn') {
+          const m = document.getElementById('subSectorModal');
+          if (m) m.classList.remove('open');
+        } else if (e.target && e.target.id === 'subSectorModal') {
+          e.target.classList.remove('open');
+        }
+      });
+    })();
+
     function renderSectorModalBody() {
       const titleEl = document.getElementById('secModalTitle');
       const statsEl = document.getElementById('secModalStats');
       const listEl = document.getElementById('secModalList');
       if (!activeSectorModalName || !listEl) return;
       const st = getSectorStats(activeSectorModalName);
-      const pctCls = st.avgPct >= 0 ? 'tdx-up' : 'tdx-dn';
-      if (titleEl) titleEl.textContent = `${st.sectorName} 成分股（${st.count} 檔）`;
-      if (statsEl) {
-        statsEl.innerHTML = `均漲幅 <b class="${pctCls}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</b> · 漲停 <b class="tdx-up">${st.limitUp}</b> · 上漲 <b class="tdx-up">${st.up}</b> · 下跌 <b class="tdx-dn">${st.dn}</b>`;
+      const subGroups = getSubGroupsForSector(activeSectorModalName);
+      const subBar = document.getElementById('secSubTabs');
+      let activeSubObj = null;
+      if (subBar && subGroups.length) {
+        subBar.style.display = 'flex';
+        if (activeSubFilter !== 'ALL') {
+          activeSubObj = subGroups.find(g => g.name === activeSubFilter) || null;
+          if (!activeSubObj) activeSubFilter = 'ALL';
+        }
+        subBar.innerHTML = `<button class="subsec-chip ${activeSubFilter === 'ALL' ? 'active' : ''}" data-sub="ALL" type="button">全部(${st.count})</button>` +
+          subGroups.map(g => `<button class="subsec-chip ${activeSubFilter === g.name ? 'active' : ''}" data-sub="${g.name}" type="button">${g.name}(${g.cnt})</button>`).join('');
+        subBar.querySelectorAll('.subsec-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeSubFilter = btn.dataset.sub || 'ALL';
+            renderSectorModalBody();
+          });
+        });
+      } else if (subBar) {
+        subBar.style.display = 'none';
       }
-      const rows = [...st.rows];
+      const filterSet = activeSubObj ? new Set(activeSubObj.codes || []) : null;
+      const rows = filterSet ? st.rows.filter(r => filterSet.has(String(r.stock.code))) : [...st.rows];
+      let dispAvg = st.avgPct, dispLU = st.limitUp, dispUp = st.up, dispDn = st.dn;
+      if (filterSet) {
+        let sm = 0, vc = 0; dispLU = 0; dispUp = 0; dispDn = 0;
+        rows.forEach(r => {
+          if (!r.hasPct) return;
+          sm += r.pct; vc += 1;
+          if (r.pct >= 9.5) dispLU += 1;
+          if (r.pct > 0.001) dispUp += 1;
+          else if (r.pct < -0.001) dispDn += 1;
+        });
+        dispAvg = vc > 0 ? sm / vc : 0;
+      }
+      const pctCls = dispAvg >= 0 ? 'tdx-up' : 'tdx-dn';
+      const titleSuffix = activeSubObj ? ` · ${activeSubObj.name}` : '';
+      if (titleEl) titleEl.textContent = `${st.sectorName}${titleSuffix}（${rows.length} 檔）`;
+      if (statsEl) {
+        statsEl.innerHTML = `均漲幅 <b class="${pctCls}">${dispAvg >= 0 ? '+' : ''}${dispAvg.toFixed(2)}%</b> · 漲停 <b class="tdx-up">${dispLU}</b> · 上漲 <b class="tdx-up">${dispUp}</b> · 下跌 <b class="tdx-dn">${dispDn}</b>`;
+      }
       if (activeSectorSort === 'up') rows.sort((a, b) => b.pct - a.pct);
       else if (activeSectorSort === 'dn') rows.sort((a, b) => a.pct - b.pct);
       else rows.sort((a, b) => String(a.stock.code).localeCompare(String(b.stock.code)));
 
       listEl.innerHTML = rows.map((x, idx) => {
         const s = x.stock;
-        const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+        const mk = (s.market === 'ETF' || String(s.code || '').startsWith('00')) ? 'ETF' : (s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市')));
         const cls = x.pct > 0.001 ? 'tdx-up' : (x.pct < -0.001 ? 'tdx-dn' : '');
         const pTxt = x.close > 0 ? x.close.toFixed(2) : '-';
         const pctTxt = x.hasPct ? ((x.pct > 0 ? '+' : '') + x.pct.toFixed(2) + '%') : '-';
@@ -3777,8 +4048,9 @@
       });
     }
 
-    function openSectorListModal(sectorName) {
+    function openSectorListModal(sectorName, initialSub) {
       activeSectorModalName = sectorName;
+      activeSubFilter = initialSub || 'ALL';
       activeSectorSort = 'up';
       document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === 'up'));
       renderSectorModalBody();
@@ -3903,7 +4175,7 @@
               ${secHtml}
             </div>`;
           const sjb = document.getElementById('sectorJumpBtn');
-          if (sjb) sjb.addEventListener('click', e => { e.stopPropagation(); openSectorPage(secName); });
+          if (sjb) sjb.addEventListener('click', e => { e.stopPropagation(); openSubSectorModal(secName, s.code); });
           qg.onclick = () => { if (!s.isIndex && !s.isSector) openQuoteDetailModal(); };
         }
       }
@@ -6867,7 +7139,7 @@
       }
       box.innerHTML = out;
       box.querySelectorAll('.hm-tile').forEach(tile => {
-        tile.addEventListener('click', () => openSectorPage(tile.dataset.sec));
+        tile.addEventListener('click', () => openSubSectorModal(tile.dataset.sec));
       });
     }
 
@@ -9181,6 +9453,7 @@
       pollWatchlistOnce();
       pollHomeIndicesOnce();
       loadIntradaySnapshot();
+      loadSubSectors();
       setInterval(() => { if (isTwTradingHours() && activeTabId() === 'panelHome') loadIntradaySnapshot(); }, 60000);
       // Free TWSE index polling (ZERO Fugle quota!) every 12s on Home tab during trading hours
       liveHomeIdxTimer = setInterval(() => {
