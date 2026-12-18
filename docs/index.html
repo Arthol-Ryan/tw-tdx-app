@@ -174,7 +174,7 @@
     .kdj-tag.os { background: var(--down-bg); color: var(--down); }
 
     .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; gap: 4px; }
-    .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; }
+    .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; }
     .fs-of-panel {
       display: none; width: 122px; flex-shrink: 0; height: 100%; overflow-y: auto;
       background: #070a0f; border: 1px solid var(--border); border-radius: 6px;
@@ -956,6 +956,21 @@
         <button class="icon-btn" id="closeIndParamBtn" type="button">✕</button>
       </div>
       <div class="param-scroll">
+        <div class="param-grp" style="border-color:#2c425e;background:#0a121d;">
+          <div class="param-grp-title" style="color:#facc15;">版面 · 副圖數量（1～5 個）</div>
+          <div class="param-fields" style="grid-template-columns:1fr;">
+            <div class="param-f">
+              <label>顯示於 K 線下方的獨立副圖數量（各副圖皆可獨立點左上角切換指標）</label>
+              <select id="pSubCount" style="width:100%;background:#000;border:1px solid var(--border);color:#fff;border-radius:5px;padding:6px 8px;font-size:0.84rem;">
+                <option value="1">1 個副圖（預設 VOL）</option>
+                <option value="2">2 個副圖（VOL / MACD）</option>
+                <option value="3" selected>3 個副圖（VOL / MACD / KDJ）</option>
+                <option value="4">4 個副圖（VOL / MACD / KDJ / RSI）</option>
+                <option value="5">5 個副圖（VOL / MACD / KDJ / RSI / SKDJ）</option>
+              </select>
+            </div>
+          </div>
+        </div>
         <div class="param-grp">
           <div class="param-grp-title">主圖 · BOLL 布林通道</div>
           <div class="param-fields">
@@ -2396,9 +2411,27 @@
     let fsDays = 1;
     let isAdjusted = true;
 
-    // 主圖與三個副圖各自獨立選擇狀態
+    // 主圖與可變數量副圖（1～5 個）各自獨立選擇狀態
+    const DEFAULT_SUB_SLOTS = ['VOL', 'MACD', 'KDJ', 'RSI', 'SKDJ'];
+    const SUB_COUNT_KEY = 'tw_tdx_sub_count_v1';
+    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v1';
     let mainIndId = 'builtin_vegas';
-    let subSlots = ['VOL', 'MACD', 'KDJ'];
+    let subChartCount = (() => {
+      try {
+        const v = Number(localStorage.getItem(SUB_COUNT_KEY));
+        if (v >= 1 && v <= 5) return Math.round(v);
+      } catch (e) {}
+      return 3;
+    })();
+    let subSlots = (() => {
+      try {
+        const arr = JSON.parse(localStorage.getItem(SUB_SLOTS_KEY) || 'null');
+        if (Array.isArray(arr) && arr.length >= 1) {
+          return DEFAULT_SUB_SLOTS.map((d, i) => arr[i] || d);
+        }
+      } catch (e) {}
+      return DEFAULT_SUB_SLOTS.slice();
+    })();
     let fsSubSlots = ['VOL', 'MACD'];
     let visibleCount = 95;
     let viewEndOffset = 0;
@@ -3762,6 +3795,16 @@
       const ofPanel = document.getElementById('fsOrderFlowPanel');
       if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
 
+      const subCnt = Math.max(1, Math.min(5, Number(subChartCount) || 3));
+      if (currentTf === 'fs') {
+        canvas.style.height = '100%';
+      } else {
+        const minH = subCnt <= 3 ? 0 : (subCnt === 4 ? 660 : 800);
+        const wrap = canvas.parentElement;
+        const wrapH = wrap ? wrap.getBoundingClientRect().height : 0;
+        canvas.style.height = (minH > 0 && wrapH < minH) ? (minH + 'px') : '100%';
+      }
+
       const rect = canvas.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
 
@@ -3790,13 +3833,18 @@
       const xB = i => padL + (i + 0.5) * step;
 
       const gap = 14;
-      const mainH = usableH * 0.44;
-      const subTops = [
-        padT + mainH + gap,
-        padT + mainH + gap + usableH * 0.14 + gap,
-        padT + mainH + gap + usableH * 0.14 + gap + usableH * 0.17 + gap
-      ];
-      const subHs = [usableH * 0.14, usableH * 0.17, (padT + usableH) - subTops[2]];
+      const mainRatio = subCnt === 1 ? 0.68 : (subCnt === 2 ? 0.54 : (subCnt === 3 ? 0.44 : (subCnt === 4 ? 0.36 : 0.30)));
+      const mainH = usableH * mainRatio;
+      const remSubH = Math.max(40, usableH - mainH - gap * subCnt);
+      const eachSubH = remSubH / subCnt;
+      const subTops = [], subHs = [];
+      let curY = padT + mainH + gap;
+      for (let i = 0; i < subCnt; i++) {
+        subTops.push(curY);
+        const h = (i === subCnt - 1) ? Math.max(24, (padT + usableH) - curY) : eachSubH;
+        subHs.push(h);
+        curY += h + gap;
+      }
 
       // 準備主圖自訂公式（若選中自訂主圖指標）
       let customMainRes = null;
@@ -4338,7 +4386,7 @@
         }
       };
 
-      for (let i = 0; i < 3; i++) renderSubSlot(subSlots[i], subTops[i], subHs[i], i);
+      for (let i = 0; i < subCnt; i++) renderSubSlot(subSlots[i] || DEFAULT_SUB_SLOTS[i] || 'VOL', subTops[i], subHs[i], i);
 
       if (hoverIdx >= 0 && hoverIdx < bars.length) {
         const x = xB(hoverIdx);
@@ -6103,14 +6151,21 @@
         ['pRsi1', 'rsi1'], ['pRsi2', 'rsi2'], ['pRsi3', 'rsi3'],
         ['pVolMa1', 'volMa1'], ['pVolMa2', 'volMa2'],
       ];
-      const fillParamInputs = () => paramMap.forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.value = indParams[k]; });
+      const fillParamInputs = () => {
+        paramMap.forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.value = indParams[k]; });
+        const scEl = document.getElementById('pSubCount');
+        if (scEl) scEl.value = String(subChartCount);
+      };
       if (paramBtn && paramModal) paramBtn.addEventListener('click', () => { fillParamInputs(); paramModal.classList.add('open'); });
       if (closeParamBtn && paramModal) closeParamBtn.addEventListener('click', () => paramModal.classList.remove('open'));
       if (paramModal) paramModal.addEventListener('click', e => { if (e.target === paramModal) paramModal.classList.remove('open'); });
       const resetPBtn = document.getElementById('resetIndParamBtn');
       if (resetPBtn) resetPBtn.addEventListener('click', () => {
         indParams = Object.assign({}, DEFAULT_IND_PARAMS);
-        saveIndParams(); fillParamInputs(); drawChart(); showToast('已恢復預設指標參數');
+        subChartCount = 3;
+        subSlots = DEFAULT_SUB_SLOTS.slice();
+        try { localStorage.setItem(SUB_COUNT_KEY, '3'); localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (e) {}
+        saveIndParams(); fillParamInputs(); drawChart(); showToast('已恢復預設指標參數與 3 個副圖');
       });
       const savePBtn = document.getElementById('saveIndParamBtn');
       if (savePBtn) savePBtn.addEventListener('click', () => {
@@ -6120,10 +6175,16 @@
           const v = parseFloat(el.value);
           if (isFinite(v) && v > 0) indParams[k] = v;
         });
+        const scEl = document.getElementById('pSubCount');
+        if (scEl) {
+          const nv = Math.max(1, Math.min(5, Math.round(Number(scEl.value) || 3)));
+          subChartCount = nv;
+          try { localStorage.setItem(SUB_COUNT_KEY, String(nv)); } catch (e) {}
+        }
         saveIndParams();
         if (paramModal) paramModal.classList.remove('open');
         drawChart();
-        showToast('指標參數已更新');
+        showToast(`已更新設定（${subChartCount} 個副圖）`);
       });
       ['bigThresh', 'smallThresh'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => { drawChart(); if (infoTab === 'chips') renderInfoPage(); });
