@@ -661,6 +661,85 @@
       opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 60; white-space: nowrap;
     }
     .toast.show { opacity: 1; }
+
+    /* Merged Screener/Formula Sub-tabs */
+    .sf-subtabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+      margin-bottom: 7px; flex-shrink: 0;
+    }
+    .sf-sub-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 7px; padding: 7px 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .sf-sub-btn.active { background: #1c4e6b; border-color: var(--accent); color: #fff; }
+
+    /* 暴竹K線 Replay Simulator (#panelSim) */
+    #panelSim { gap: 6px; padding: 4px 2px 6px; overflow-y: auto; }
+    .sim-card {
+      background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 11px;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .sim-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sim-mode-btn {
+      background: #141922; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; padding: 9px 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .sim-mode-btn.active { background: rgba(242,54,69,0.16); border-color: var(--up); color: #fff; }
+    .sim-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .sim-stat {
+      background: #080b10; border: 1px solid #1b222c; border-radius: 7px; padding: 6px 4px; text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .sim-stat .sl { font-size: 0.64rem; color: var(--muted); }
+    .sim-stat .sv { font-size: 0.84rem; font-weight: 800; margin-top: 2px; }
+    .sim-hud {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex-shrink: 0;
+    }
+    .sim-hud-cell {
+      background: #0b0f16; border: 1px solid #1e2733; border-radius: 6px; padding: 4px 5px;
+      text-align: center; font-variant-numeric: tabular-nums;
+    }
+    .sim-hud-cell .hl { font-size: 0.6rem; color: var(--muted); }
+    .sim-hud-cell .hv { font-size: 0.78rem; font-weight: 800; margin-top: 1px; white-space: nowrap; }
+    .sim-ind-row {
+      display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
+    }
+    .sim-ind-row::-webkit-scrollbar { display: none; }
+    .sim-chip {
+      flex-shrink: 0; background: #121720; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 5px; padding: 3px 7px; font-size: 0.68rem; font-weight: 700; cursor: pointer;
+    }
+    .sim-chip.active { background: #1c4e6b; border-color: var(--accent); color: #fff; }
+    .sim-canvas-wrap {
+      position: relative; flex: 1; min-height: 250px; width: 100%;
+    }
+    canvas#simCanvas {
+      width: 100%; height: 100%; display: block; background: #000;
+      border: 1px solid var(--border); border-radius: 7px;
+    }
+    .sim-ctrl-grid { display: grid; grid-template-columns: 1.35fr 1fr 0.9fr; gap: 5px; flex-shrink: 0; }
+    .sim-ord-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex-shrink: 0; }
+    .sim-btn {
+      border: 1px solid var(--border); background: #161c26; color: var(--text);
+      border-radius: 7px; padding: 8px 4px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .sim-btn:active { transform: scale(0.97); }
+    .sim-btn.next { background: #1d4ed8; border-color: #3b82f6; color: #fff; font-size: 0.8rem; }
+    .sim-btn.buy { background: rgba(242,54,69,0.2); border-color: #f23645; color: #fecaca; }
+    .sim-btn.sell { background: rgba(0,210,211,0.18); border-color: #00d2d3; color: #cffafe; }
+    .sim-btn.end { background: rgba(245,158,11,0.16); border-color: #f59e0b; color: #fde68a; }
+    .sim-log { max-height: 150px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; background: #06090e; }
+    .sim-log-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 6px 8px; border-bottom: 1px solid #161d27; font-size: 0.72rem; font-variant-numeric: tabular-nums;
+    }
+    .sim-log-row:last-child { border-bottom: none; }
+    .sim-pick-res {
+      max-height: 140px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 7px; background: #06090e; display: none;
+    }
+    .sim-pick-res.open { display: block; }
   </style>
 </head>
 <body>
@@ -872,8 +951,12 @@
         <div id="infoContent" style="flex:1;min-height:0;overflow-y:auto;"></div>
       </section>
 
-      <!-- 3. 自訂公式頁面（主圖指標編譯 / 副圖指標編譯 / 選股方案編譯） -->
+      <!-- 3. 自訂公式頁面（與選股合併為第 5 分頁） -->
       <section class="panel" id="panelFormula">
+        <div class="sf-subtabs">
+          <button class="sf-sub-btn" data-sf="panelScreener" type="button">條件選股 / 威加斯</button>
+          <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
+        </div>
         <div class="tri-tabs">
           <button class="tri-btn active" data-fcat="main">主圖指標編譯</button>
           <button class="tri-btn" data-fcat="sub">副圖指標編譯</button>
@@ -898,8 +981,12 @@
         <div class="syntax-card" id="formulaHelpCard"></div>
       </section>
 
-      <!-- 4. 選股頁面（威加斯三方案 + 自訂編譯選股方案） -->
+      <!-- 4. 選股頁面（與公式編譯合併為第 5 分頁） -->
       <section class="panel" id="panelScreener">
+        <div class="sf-subtabs">
+          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">條件選股 / 威加斯</button>
+          <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
+        </div>
         <div class="scheme-box" style="border-color:#2c3c52;background:#0a1019;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
             <span style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 威加斯隧道選股（日還原線）</span>
@@ -936,6 +1023,125 @@
         </div>
         <div id="screenerList"></div>
       </section>
+
+      <!-- 5. 🎮 模擬：暴竹 K 線重播訓練（雙模式：隨機盲測／指定個股） -->
+      <section class="panel" id="panelSim">
+        <!-- 畫面 A：開局設定 -->
+        <div id="simSetupView" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="sim-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:0.95rem;font-weight:800;color:#fff;">🎮 暴竹 K 線模擬交易</span>
+              <span style="font-size:0.7rem;color:#facc15;font-weight:700;">無未來函數盲測</span>
+            </div>
+            <div class="sim-mode-tabs">
+              <button class="sim-mode-btn active" data-smode="random" type="button">🎲 隨機盲測</button>
+              <button class="sim-mode-btn" data-smode="pick" type="button">🎯 指定個股</button>
+            </div>
+            <div id="simPickBox" style="display:none;flex-direction:column;gap:6px;">
+              <div class="form-row" style="margin-bottom:0;">
+                <input id="simPickSearch" type="search" placeholder="🔍 搜尋股號或股名（例：2330、台積電）" autocomplete="off" />
+              </div>
+              <div class="sim-pick-res" id="simPickRes"></div>
+              <div style="font-size:0.74rem;color:#7dd3fc;" id="simPickedLabel">目前選擇：隨機（或點上方搜尋／下方自選）</div>
+              <div class="sim-ind-row" id="simWatchChips"></div>
+            </div>
+            <div class="form-row" style="margin-bottom:0;">
+              <div style="flex:1;display:flex;flex-direction:column;gap:3px;">
+                <label style="font-size:0.7rem;color:var(--muted);">初始資金 (NTD)</label>
+                <input id="simCapitalInput" type="number" min="10000" step="10000" value="1000000" />
+              </div>
+              <div style="flex:0.8;display:flex;flex-direction:column;gap:3px;">
+                <label style="font-size:0.7rem;color:var(--muted);">回放天數</label>
+                <select id="simBarsSelect">
+                  <option value="60">60 根</option>
+                  <option value="90" selected>90 根</option>
+                  <option value="120">120 根</option>
+                </select>
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.76rem;color:#cbd5e1;cursor:pointer;">
+              <input id="simFeeToggle" type="checkbox" checked style="width:16px;height:16px;" />
+              套用台股真實費用（手續費 0.1425%＋賣出證交稅 0.3%）
+            </label>
+            <button class="action-btn primary" id="simStartBtn" type="button" style="padding:11px;font-size:0.9rem;">▶ 開始模擬交易</button>
+          </div>
+
+          <div class="sim-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:0.82rem;font-weight:800;color:#fff;">📊 歷史累計戰績</span>
+              <button class="home-mini-btn" id="simResetStatsBtn" type="button" style="color:#fca5a5;">清除紀錄</button>
+            </div>
+            <div class="sim-stats-grid" id="simHistStats"></div>
+          </div>
+        </div>
+
+        <!-- 畫面 B：交易回放中 -->
+        <div id="simPlayView" style="display:none;flex-direction:column;gap:5px;flex:1;min-height:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;">
+            <span style="font-size:0.82rem;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="simPlayTitle">盲測股票 ???</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <span style="font-size:0.72rem;color:#facc15;font-weight:700;" id="simProgressLbl">1/90</span>
+              <button class="home-mini-btn" id="simExitBtn" type="button">↩ 退出</button>
+            </div>
+          </div>
+          <div class="sim-hud">
+            <div class="sim-hud-cell"><div class="hl">總資產</div><div class="hv" id="simHudEquity">100.0萬</div></div>
+            <div class="sim-hud-cell"><div class="hl">總報酬</div><div class="hv" id="simHudRet">0.00%</div></div>
+            <div class="sim-hud-cell"><div class="hl">未實現</div><div class="hv" id="simHudUnrl">0</div></div>
+            <div class="sim-hud-cell"><div class="hl">持股比</div><div class="hv" id="simHudPos">0%</div></div>
+          </div>
+          <div class="sim-ind-row">
+            <button class="sim-chip active" data-simmain="ma" type="button">MA</button>
+            <button class="sim-chip" data-simmain="vegas" type="button">威加斯</button>
+            <button class="sim-chip" data-simmain="boll" type="button">BOLL</button>
+            <span style="color:#334155;font-size:0.7rem;">|</span>
+            <button class="sim-chip active" data-simsub="VOL" type="button">VOL</button>
+            <button class="sim-chip" data-simsub="MACD" type="button">MACD</button>
+            <button class="sim-chip" data-simsub="KDJ" type="button">KDJ</button>
+            <button class="sim-chip" data-simsub="SKDJ" type="button">SKDJ</button>
+            <button class="sim-chip" data-simsub="RSI" type="button">RSI</button>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="simCanvas"></canvas>
+          </div>
+          <div class="sim-ctrl-grid">
+            <button class="sim-btn next" id="simNextBtn" type="button">下一根 (+1日)</button>
+            <button class="sim-btn" id="simAutoBtn" type="button">▶ 自動 (中)</button>
+            <button class="sim-btn end" id="simSettleBtn" type="button">🏁 提前結算</button>
+          </div>
+          <div class="sim-ord-grid">
+            <button class="sim-btn buy" data-simbuy="0.333" type="button">買 1/3</button>
+            <button class="sim-btn buy" data-simbuy="0.5" type="button">買 半倉</button>
+            <button class="sim-btn buy" data-simbuy="1" type="button">買 全倉</button>
+            <button class="sim-btn sell" data-simsell="0.5" type="button">賣 半倉</button>
+            <button class="sim-btn sell" data-simsell="1" type="button">全平</button>
+          </div>
+        </div>
+
+        <!-- 畫面 C：結算揭曉 -->
+        <div id="simResultView" style="display:none;flex-direction:column;gap:8px;">
+          <div class="sim-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:0.98rem;font-weight:800;color:#fff;">🏁 本局結算揭曉</span>
+              <span style="font-size:0.72rem;color:#7dd3fc;" id="simResDateRange">-</span>
+            </div>
+            <div style="font-size:0.9rem;font-weight:800;color:#facc15;" id="simResStock">-</div>
+            <div class="sim-stats-grid" id="simResKpis"></div>
+            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
+              <button class="action-btn primary" id="simReplayBtn" type="button">🔁 再來一局</button>
+              <button class="action-btn" id="simBackSetupBtn" type="button">⚙️ 回設定</button>
+            </div>
+          </div>
+          <div class="sim-card">
+            <span style="font-size:0.82rem;font-weight:800;color:#fff;">📝 交易明細</span>
+            <div class="sim-log" id="simResLog"></div>
+          </div>
+          <div class="sim-card">
+            <span style="font-size:0.82rem;font-weight:800;color:#fff;">📊 歷史累計戰績</span>
+            <div class="sim-stats-grid" id="simResHistStats"></div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <nav class="bottom-nav">
@@ -943,8 +1149,8 @@
       <button class="nav-btn" data-tab="panelWatch"><span class="ico">⭐</span><span>自選</span></button>
       <button class="nav-btn" data-tab="panelChart"><span class="ico">📈</span><span>K線</span></button>
       <button class="nav-btn" data-tab="panelInfo"><span class="ico">📰</span><span>資訊</span></button>
-      <button class="nav-btn" data-tab="panelFormula"><span class="ico">✏️</span><span>公式編譯</span></button>
-      <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股(<span id="navScreenCnt">0</span>)</span></button>
+      <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股公式<span id="navScreenCnt" style="display:none;">0</span></span></button>
+      <button class="nav-btn" data-tab="panelSim"><span class="ico">🎮</span><span>模擬</span></button>
     </nav>
   </div>
 
@@ -5977,14 +6183,16 @@
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       const target = document.getElementById(tabId);
       if (target) target.classList.add('active');
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      const navMatch = (tabId === 'panelFormula') ? 'panelScreener' : tabId;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navMatch));
       document.body.classList.toggle('on-home', tabId === 'panelWatch');
       document.body.classList.toggle('on-chart', tabId === 'panelChart');
-      document.body.classList.toggle('hide-stock-header', tabId === 'panelHome' || tabId === 'panelFormula' || tabId === 'panelScreener');
+      document.body.classList.toggle('hide-stock-header', tabId === 'panelHome' || tabId === 'panelFormula' || tabId === 'panelScreener' || tabId === 'panelSim');
       if (tabId === 'panelHome') setTimeout(renderHome, 30);
       if (tabId === 'panelWatch') setTimeout(renderHomeWatchlist, 30);
       if (tabId === 'panelChart') setTimeout(drawChart, 30);
       if (tabId === 'panelInfo') renderInfoPage();
+      if (tabId === 'panelSim') setTimeout(onOpenSimTab, 30);
     }
 
     function handlePointer(clientX) {
@@ -6622,7 +6830,494 @@
       window.addEventListener('resize', () => { drawChart(); renderIndexCards(); if (mktMode === 'inst') drawMktInstChart(); if (mktMode === 'sentiment') drawMktSentimentChart(); if (infoTab === 'chips') renderInfoPage(); });
     }
 
+    // =====================================================
+    // 9. 🎮 暴竹 K 線模擬交易引擎（無未來函數盲測＋指定個股＋歷史戰績）
+    // =====================================================
+    const SIM_STATS_KEY = 'tw_tdx_sim_stats_v1';
+    const SIM_SPEEDS = [{ label: '慢', ms: 950 }, { label: '中', ms: 480 }, { label: '快', ms: 180 }];
+    let simState = {
+      mode: 'random',
+      pickCode: '',
+      mainInd: 'ma',
+      subInd: 'VOL',
+      speedIdx: 1,
+      autoTimer: null,
+      active: false,
+      stock: null,
+      bars: [],
+      startIdx: 0,
+      curIdx: 0,
+      endIdx: 0,
+      initCash: 1000000,
+      cash: 1000000,
+      shares: 0,
+      avgCost: 0,
+      feesPaid: 0,
+      useFee: true,
+      peakEquity: 1000000,
+      maxDD: 0,
+      trades: []
+    };
+
+    function loadSimStats() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SIM_STATS_KEY) || 'null');
+        if (s && typeof s.rounds === 'number') return s;
+      } catch (e) {}
+      return { rounds: 0, wins: 0, sumRet: 0, bestRet: null, worstRet: null };
+    }
+    function saveSimStats(st) {
+      try { localStorage.setItem(SIM_STATS_KEY, JSON.stringify(st)); } catch (e) {}
+    }
+    function renderSimStatsTo(elId) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const st = loadSimStats();
+      const avg = st.rounds > 0 ? (st.sumRet / st.rounds) : 0;
+      const winR = st.rounds > 0 ? (st.wins / st.rounds * 100) : 0;
+      const fmtP = v => v === null ? '-' : `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+      el.innerHTML = `
+        <div class="sim-stat"><div class="sl">累計局數</div><div class="sv">${st.rounds}</div></div>
+        <div class="sim-stat"><div class="sl">平均報酬</div><div class="sv">${st.rounds ? fmtP(avg) : '-'}</div></div>
+        <div class="sim-stat"><div class="sl">勝率</div><div class="sv">${st.rounds ? winR.toFixed(0) + '%' : '-'}</div></div>
+        <div class="sim-stat"><div class="sl">最佳/最差</div><div class="sv" style="font-size:0.72rem;">${fmtP(st.bestRet)} / ${fmtP(st.worstRet)}</div></div>`;
+    }
+
+    function simStopAuto() {
+      if (simState.autoTimer) { clearInterval(simState.autoTimer); simState.autoTimer = null; }
+      const btn = document.getElementById('simAutoBtn');
+      if (btn) btn.textContent = `▶ 自動 (${SIM_SPEEDS[simState.speedIdx].label})`;
+    }
+
+    function renderSimWatchChips() {
+      const el = document.getElementById('simWatchChips');
+      if (!el) return;
+      const codes = getWatchlist();
+      el.innerHTML = codes.map(c => {
+        const s = stockDB[c];
+        const nm = s ? (s.name || c) : c;
+        return `<button class="sim-chip ${simState.pickCode === c ? 'active' : ''}" data-spick="${c}" type="button">${c} ${nm}</button>`;
+      }).join('');
+      el.querySelectorAll('[data-spick]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simState.pickCode = btn.dataset.spick;
+          const s = stockDB[simState.pickCode];
+          const lbl = document.getElementById('simPickedLabel');
+          if (lbl) lbl.textContent = `目前選擇：${simState.pickCode} ${s ? s.name : ''}`;
+          renderSimWatchChips();
+        });
+      });
+    }
+
+    function onOpenSimTab() {
+      renderSimStatsTo('simHistStats');
+      renderSimWatchChips();
+      if (simState.active) drawSimChart();
+    }
+
+    function simStartRound() {
+      simStopAuto();
+      const roundBars = Number((document.getElementById('simBarsSelect') || {}).value || 90);
+      const initCash = Math.max(10000, Number((document.getElementById('simCapitalInput') || {}).value || 1000000));
+      const useFee = !!(document.getElementById('simFeeToggle') || {}).checked;
+      const warmup = 70;
+      const minLen = warmup + roundBars + 10;
+
+      const eligible = Object.values(stockDB).filter(s => s && !s.isIndex && !s.isSector && Array.isArray(s.dailyBars) && s.dailyBars.length >= minLen);
+      if (!eligible.length) {
+        showToast('尚無足夠歷史長度的個股資料');
+        return;
+      }
+
+      let chosen = null;
+      if (simState.mode === 'pick' && simState.pickCode) {
+        chosen = eligible.find(x => x.code === simState.pickCode) || null;
+        if (!chosen) { showToast('該股票歷史 K 線不足，已改用隨機股票'); }
+      }
+      if (!chosen) chosen = eligible[Math.floor(Math.random() * eligible.length)];
+
+      const allBars = getBarsForTimeframe(chosen, '1d', true);
+      const maxStart = allBars.length - roundBars - 1;
+      const startIdx = warmup + Math.floor(Math.random() * Math.max(1, maxStart - warmup));
+      const endIdx = Math.min(allBars.length - 1, startIdx + roundBars);
+
+      simState.stock = chosen;
+      simState.bars = allBars;
+      simState.startIdx = startIdx;
+      simState.curIdx = startIdx;
+      simState.endIdx = endIdx;
+      simState.initCash = initCash;
+      simState.cash = initCash;
+      simState.shares = 0;
+      simState.avgCost = 0;
+      simState.feesPaid = 0;
+      simState.useFee = useFee;
+      simState.peakEquity = initCash;
+      simState.maxDD = 0;
+      simState.trades = [];
+      simState.active = true;
+
+      document.getElementById('simSetupView').style.display = 'none';
+      document.getElementById('simResultView').style.display = 'none';
+      document.getElementById('simPlayView').style.display = 'flex';
+      document.getElementById('simPlayTitle').textContent = simState.mode === 'random' ? '🎲 盲測股票 ???' : `🎯 ${chosen.code} ${chosen.name}`;
+      updateSimHud();
+      setTimeout(drawSimChart, 20);
+    }
+
+    function simCurrentEquity() {
+      const px = simState.bars[simState.curIdx]?.close || 0;
+      return simState.cash + simState.shares * px;
+    }
+
+    function updateSimHud() {
+      const px = simState.bars[simState.curIdx]?.close || 0;
+      const eq = simCurrentEquity();
+      if (eq > simState.peakEquity) simState.peakEquity = eq;
+      const dd = simState.peakEquity > 0 ? ((simState.peakEquity - eq) / simState.peakEquity * 100) : 0;
+      if (dd > simState.maxDD) simState.maxDD = dd;
+
+      const ret = simState.initCash > 0 ? ((eq - simState.initCash) / simState.initCash * 100) : 0;
+      const unrl = simState.shares > 0 ? (px - simState.avgCost) * simState.shares : 0;
+      const posPct = eq > 0 ? (simState.shares * px / eq * 100) : 0;
+      const step = simState.curIdx - simState.startIdx + 1;
+      const total = simState.endIdx - simState.startIdx + 1;
+
+      document.getElementById('simProgressLbl').textContent = `${step}/${total}`;
+      document.getElementById('simHudEquity').textContent = (eq / 10000).toFixed(1) + '萬';
+      const retEl = document.getElementById('simHudRet');
+      retEl.textContent = `${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%`;
+      retEl.className = 'hv ' + (ret >= 0 ? 'up' : 'down');
+      const unrlEl = document.getElementById('simHudUnrl');
+      unrlEl.textContent = simState.shares > 0 ? `${unrl >= 0 ? '+' : ''}${Math.round(unrl).toLocaleString()}` : '0';
+      unrlEl.className = 'hv ' + (unrl > 0 ? 'up' : (unrl < 0 ? 'down' : ''));
+      document.getElementById('simHudPos').textContent = posPct.toFixed(0) + '%';
+    }
+
+    function simStepNext() {
+      if (!simState.active) return;
+      if (simState.curIdx >= simState.endIdx) {
+        simSettle();
+        return;
+      }
+      simState.curIdx++;
+      updateSimHud();
+      drawSimChart();
+      if (simState.curIdx >= simState.endIdx) simStopAuto();
+    }
+
+    function simBuy(ratio) {
+      if (!simState.active) return;
+      const px = simState.bars[simState.curIdx]?.close || 0;
+      if (px <= 0) return;
+      const feeRate = simState.useFee ? 0.001425 : 0;
+      const budget = simState.cash * ratio;
+      const shares = Math.floor(budget / (px * (1 + feeRate)));
+      if (shares <= 0) { showToast('現金不足'); return; }
+      const gross = shares * px;
+      const fee = gross * feeRate;
+      const totalCost = gross + fee;
+      const newShares = simState.shares + shares;
+      simState.avgCost = ((simState.shares * simState.avgCost) + totalCost) / newShares;
+      simState.shares = newShares;
+      simState.cash -= totalCost;
+      simState.feesPaid += fee;
+      simState.trades.push({ idx: simState.curIdx, date: simState.bars[simState.curIdx].date, type: 'buy', price: px, shares, pnl: null });
+      updateSimHud();
+      drawSimChart();
+      showToast(`買進 ${shares.toLocaleString()} 股 @ ${px.toFixed(2)}`);
+    }
+
+    function simSell(ratio) {
+      if (!simState.active || simState.shares <= 0) { showToast('目前無持股可賣'); return; }
+      const px = simState.bars[simState.curIdx]?.close || 0;
+      const shares = ratio >= 0.99 ? simState.shares : Math.max(1, Math.floor(simState.shares * ratio));
+      const feeRate = simState.useFee ? 0.001425 : 0;
+      const taxRate = simState.useFee ? 0.003 : 0;
+      const gross = shares * px;
+      const feeTax = gross * (feeRate + taxRate);
+      const net = gross - feeTax;
+      const pnl = net - shares * simState.avgCost;
+      simState.shares -= shares;
+      if (simState.shares <= 0) { simState.shares = 0; simState.avgCost = 0; }
+      simState.cash += net;
+      simState.feesPaid += feeTax;
+      simState.trades.push({ idx: simState.curIdx, date: simState.bars[simState.curIdx].date, type: 'sell', price: px, shares, pnl });
+      updateSimHud();
+      drawSimChart();
+      showToast(`賣出 ${shares.toLocaleString()} 股 @ ${px.toFixed(2)} (${pnl >= 0 ? '+' : ''}${Math.round(pnl)})`);
+    }
+
+    function simSettle() {
+      if (!simState.active) return;
+      simStopAuto();
+      // Final equity marks open shares to current close without modifying user log
+      const endPx = simState.bars[simState.curIdx]?.close || 0;
+      const startPx = simState.bars[simState.startIdx]?.close || endPx || 1;
+      const eq = simCurrentEquity();
+      const roundRet = ((eq - simState.initCash) / simState.initCash) * 100;
+      const bhRet = ((endPx - startPx) / startPx) * 100;
+      const closed = simState.trades.filter(t => t.type === 'sell' && t.pnl !== null);
+      const winCnt = closed.filter(t => t.pnl > 0).length;
+      const winRate = closed.length > 0 ? (winCnt / closed.length * 100) : 0;
+
+      const st = loadSimStats();
+      st.rounds++;
+      if (roundRet > 0) st.wins++;
+      st.sumRet += roundRet;
+      st.bestRet = st.bestRet === null ? roundRet : Math.max(st.bestRet, roundRet);
+      st.worstRet = st.worstRet === null ? roundRet : Math.min(st.worstRet, roundRet);
+      saveSimStats(st);
+
+      simState.active = false;
+      document.getElementById('simPlayView').style.display = 'none';
+      document.getElementById('simResultView').style.display = 'flex';
+      document.getElementById('simResStock').textContent = `揭曉：${simState.stock.code} ${simState.stock.name}（${simState.stock.market || ''} · ${simState.stock.sector || ''}）`;
+      document.getElementById('simResDateRange').textContent = `${simState.bars[simState.startIdx].date} ~ ${simState.bars[simState.curIdx].date}`;
+
+      const fmtP = v => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+      document.getElementById('simResKpis').innerHTML = `
+        <div class="sim-stat"><div class="sl">本局報酬</div><div class="sv">${fmtP(roundRet)}</div></div>
+        <div class="sim-stat"><div class="sl">買進持有</div><div class="sv">${fmtP(bhRet)}</div></div>
+        <div class="sim-stat"><div class="sl">平倉勝率</div><div class="sv">${closed.length ? winRate.toFixed(0) + '%' : '-'}</div></div>
+        <div class="sim-stat"><div class="sl">最大回撤</div><div class="sv down">-${simState.maxDD.toFixed(1)}%</div></div>`;
+
+      const logEl = document.getElementById('simResLog');
+      logEl.innerHTML = simState.trades.length
+        ? simState.trades.map(t => `<div class="sim-log-row">
+            <span><b class="${t.type === 'buy' ? 'up' : 'down'}">${t.type === 'buy' ? '買進' : '賣出'}</b> ${t.date}</span>
+            <span>${t.shares.toLocaleString()}股 @ ${t.price.toFixed(2)}</span>
+            <span>${t.pnl === null ? '-' : `<b class="${t.pnl >= 0 ? 'up' : 'down'}">${t.pnl >= 0 ? '+' : ''}${Math.round(t.pnl).toLocaleString()}</b>`}</span>
+          </div>`).join('') + `<div class="sim-log-row" style="color:var(--muted);"><span>總手續費/證交稅</span><span></span><span>$${Math.round(simState.feesPaid).toLocaleString()}</span></div>`
+        : '<div style="padding:14px;text-align:center;color:var(--muted);font-size:0.76rem;">本局無成交紀錄</div>';
+
+      renderSimStatsTo('simResHistStats');
+      renderSimStatsTo('simHistStats');
+    }
+
+    function drawSimChart() {
+      const canvas = document.getElementById('simCanvas');
+      if (!canvas || !simState.bars.length) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // STRICT NO FUTURE LEAKAGE: slice strictly up to curIdx
+      const avail = simState.bars.slice(0, simState.curIdx + 1);
+      const visN = Math.min(85, avail.length);
+      const startOff = avail.length - visN;
+      const bars = avail.slice(startOff);
+      const bi = computeBuiltins(avail);
+
+      const W = rect.width, H = rect.height;
+      const padL = 5, padR = 44, padT = 10, padB = 14;
+      const plotW = W - padL - padR, usableH = H - padT - padB;
+      const gap = 14;
+      const mainH = usableH * 0.68;
+      const subTop = padT + mainH + gap;
+      const subH = Math.max(30, (padT + usableH) - subTop);
+      const step = plotW / bars.length, cw = Math.max(1.8, step * 0.68);
+      const xB = i => padL + (i + 0.5) * step;
+
+      let minP = Infinity, maxP = -Infinity;
+      bars.forEach(b => { if (b.low < minP) minP = b.low; if (b.high > maxP) maxP = b.high; });
+      const pp = (maxP - minP) * 0.1 || 1;
+      minP -= pp; maxP += pp;
+      const yP = p => padT + (maxP - p) / (maxP - minP) * mainH;
+
+      // Grid
+      ctx.strokeStyle = 'rgba(139,148,158,0.14)'; ctx.fillStyle = '#58a6ff'; ctx.font = '9.5px monospace';
+      for (let g = 0; g <= 3; g++) {
+        const y = padT + (mainH / 3) * g;
+        const val = maxP - (maxP - minP) * (g / 3);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(val.toFixed(val >= 100 ? 0 : 2), W - padR + 3, y + 3);
+      }
+
+      // Candles
+      bars.forEach((b, i) => {
+        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#00d2d3';
+        ctx.strokeStyle = col; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(x, yP(b.high)); ctx.lineTo(x, yP(b.low)); ctx.stroke();
+        const yo = yP(b.open), yc = yP(b.close);
+        ctx.fillRect(x - cw / 2, Math.min(yo, yc), cw, Math.max(1.2, Math.abs(yc - yo)));
+      });
+
+      const drawLine = (arr, color, lw = 1.1) => {
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+        let st = false;
+        for (let i = 0; i < bars.length; i++) {
+          const v = arr[startOff + i];
+          if (v == null || !isFinite(v)) { st = false; continue; }
+          const x = xB(i), y = yP(v);
+          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke(); ctx.restore();
+      };
+
+      if (simState.mainInd === 'ma') {
+        drawLine(bi.ma5, '#ffffff', 1.1); drawLine(bi.ma10, '#facc15', 1.1);
+        drawLine(bi.ma20, '#38bdf8', 1.1); drawLine(bi.ma60, '#c084fc', 1.1);
+      } else if (simState.mainInd === 'vegas') {
+        const C = avail.map(b => b.close);
+        drawLine(computeEMAFrac(C, 12), '#ffffff', 1.1);
+        drawLine(computeEMAFrac(C, 36), '#facc15', 1.1);
+        drawLine(computeEMAFrac(C, 42.5), '#fb923c', 1.1);
+        drawLine(computeEMAFrac(C, 144), '#2dd4bf', 1.3);
+        drawLine(computeEMAFrac(C, 169), '#14b8a6', 1.3);
+        drawLine(computeEMAFrac(C, 576), '#c084fc', 1.4);
+      } else if (simState.mainInd === 'boll') {
+        drawLine(bi.bollUp, '#facc15', 1.1); drawLine(bi.bollMid, '#38bdf8', 1.1); drawLine(bi.bollLo, '#c084fc', 1.1);
+      }
+
+      // Simulated trade markers
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      simState.trades.forEach(t => {
+        const i = t.idx - startOff;
+        if (i < 0 || i >= bars.length) return;
+        const x = xB(i);
+        if (t.type === 'buy') {
+          const y = Math.min(padT + mainH - 10, yP(bars[i].low) + 12);
+          ctx.fillStyle = '#f23645'; ctx.fillRect(x - 7, y - 8, 14, 11);
+          ctx.fillStyle = '#fff'; ctx.fillText('買', x, y + 0.5);
+        } else {
+          const y = Math.max(padT + 12, yP(bars[i].high) - 10);
+          ctx.fillStyle = '#00d2d3'; ctx.fillRect(x - 7, y - 8, 14, 11);
+          ctx.fillStyle = '#041216'; ctx.fillText('賣', x, y + 0.5);
+        }
+      });
+      ctx.textAlign = 'left';
+
+      // Sub-chart
+      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(simState.subInd, padL + 3, subTop - 3);
+      if (simState.subInd === 'VOL') {
+        const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
+        bars.forEach((b, i) => {
+          ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3';
+          const bh = (b.volume / maxV) * (subH - 2);
+          ctx.fillRect(xB(i) - cw / 2, subTop + subH - bh, cw, Math.max(1, bh));
+        });
+      } else if (simState.subInd === 'MACD') {
+        const dif = bi.DIF.slice(startOff), dea = bi.DEA.slice(startOff), osc = bi.OSC.slice(startOff);
+        let mA = 0.01;
+        for (let i = 0; i < bars.length; i++) mA = Math.max(mA, Math.abs(dif[i]), Math.abs(dea[i]), Math.abs(osc[i]));
+        mA *= 1.1; const yM = v => subTop + (mA - v) / (2 * mA) * subH, y0 = yM(0);
+        osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
+        [[dif, '#facc15'], [dea, '#38bdf8']].forEach(([a, c]) => { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); a.forEach((v, i) => { if (i === 0) ctx.moveTo(xB(i), yM(v)); else ctx.lineTo(xB(i), yM(v)); }); ctx.stroke(); });
+      } else if (simState.subInd === 'KDJ' || simState.subInd === 'SKDJ' || simState.subInd === 'RSI') {
+        const yS = v => subTop + (100 - Math.max(0, Math.min(100, v))) / 100 * subH;
+        const series = simState.subInd === 'KDJ'
+          ? [[bi.K, '#facc15'], [bi.D, '#38bdf8'], [bi.J, '#c084fc']]
+          : (simState.subInd === 'SKDJ' ? [[bi.skdjK, '#facc15'], [bi.skdjD, '#38bdf8']] : [[bi.rsi6, '#facc15'], [bi.rsi12, '#38bdf8'], [bi.rsi24, '#c084fc']]);
+        series.forEach(([a, c]) => {
+          ctx.strokeStyle = c; ctx.lineWidth = 1.05; ctx.beginPath();
+          for (let i = 0; i < bars.length; i++) {
+            const x = xB(i), y = yS(a[startOff + i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        });
+      }
+
+      // Bottom hint (hide real date during blind test!)
+      const lastB = bars[bars.length - 1];
+      ctx.fillStyle = '#94a3b8'; ctx.font = '9.5px monospace';
+      ctx.fillText(simState.mode === 'random' ? `第 ${simState.curIdx - simState.startIdx + 1} 日  收:${lastB.close.toFixed(2)}` : `${lastB.date}  收:${lastB.close.toFixed(2)}`, padL + 4, H - 3);
+    }
+
+    function bindSimAndSubTabs() {
+      document.querySelectorAll('.sf-sub-btn[data-sf]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.sf));
+      });
+      document.querySelectorAll('.sim-mode-btn[data-smode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simState.mode = btn.dataset.smode;
+          document.querySelectorAll('.sim-mode-btn').forEach(x => x.classList.toggle('active', x === btn));
+          document.getElementById('simPickBox').style.display = simState.mode === 'pick' ? 'flex' : 'none';
+          if (simState.mode === 'pick') renderSimWatchChips();
+        });
+      });
+      const psInp = document.getElementById('simPickSearch');
+      const psRes = document.getElementById('simPickRes');
+      if (psInp && psRes) {
+        psInp.addEventListener('input', () => {
+          const q = psInp.value.trim().toUpperCase();
+          if (!q) { psRes.classList.remove('open'); psRes.innerHTML = ''; return; }
+          const hits = Object.values(stockDB).filter(s => s && !s.isIndex && !s.isSector && (String(s.code).includes(q) || String(s.name || '').toUpperCase().includes(q))).slice(0, 20);
+          psRes.innerHTML = hits.length ? hits.map(s => `<div class="wl-edit-srow" data-pick="${s.code}" style="cursor:pointer;"><span><b>${s.code}</b> ${s.name}</span><span style="color:var(--muted);font-size:0.7rem;">${s.dailyBars ? s.dailyBars.length : 0}日</span></div>`).join('') : '<div class="wl-edit-srow" style="color:var(--muted);">查無結果</div>';
+          psRes.querySelectorAll('[data-pick]').forEach(row => {
+            row.addEventListener('click', () => {
+              simState.pickCode = row.dataset.pick;
+              const s = stockDB[simState.pickCode];
+              document.getElementById('simPickedLabel').textContent = `目前選擇：${simState.pickCode} ${s ? s.name : ''}`;
+              psRes.classList.remove('open'); psInp.value = ''; renderSimWatchChips();
+            });
+          });
+          psRes.classList.add('open');
+        });
+      }
+      document.getElementById('simStartBtn').addEventListener('click', simStartRound);
+      document.getElementById('simReplayBtn').addEventListener('click', simStartRound);
+      document.getElementById('simBackSetupBtn').addEventListener('click', () => {
+        simStopAuto(); simState.active = false;
+        document.getElementById('simResultView').style.display = 'none';
+        document.getElementById('simPlayView').style.display = 'none';
+        document.getElementById('simSetupView').style.display = 'flex';
+        renderSimStatsTo('simHistStats');
+      });
+      document.getElementById('simExitBtn').addEventListener('click', () => {
+        simStopAuto(); simState.active = false;
+        document.getElementById('simPlayView').style.display = 'none';
+        document.getElementById('simSetupView').style.display = 'flex';
+      });
+      document.getElementById('simNextBtn').addEventListener('click', simStepNext);
+      document.getElementById('simAutoBtn').addEventListener('click', () => {
+        if (simState.autoTimer) {
+          // Cycle speed or stop
+          simState.speedIdx = (simState.speedIdx + 1) % (SIM_SPEEDS.length + 1);
+          if (simState.speedIdx === SIM_SPEEDS.length) {
+            simState.speedIdx = 1;
+            simStopAuto();
+          } else {
+            clearInterval(simState.autoTimer);
+            const sp = SIM_SPEEDS[simState.speedIdx];
+            simState.autoTimer = setInterval(simStepNext, sp.ms);
+            document.getElementById('simAutoBtn').textContent = `⏸ 停 (${sp.label})`;
+          }
+        } else {
+          const sp = SIM_SPEEDS[simState.speedIdx];
+          simState.autoTimer = setInterval(simStepNext, sp.ms);
+          document.getElementById('simAutoBtn').textContent = `⏸ 停 (${sp.label})`;
+        }
+      });
+      document.getElementById('simSettleBtn').addEventListener('click', simSettle);
+      document.querySelectorAll('[data-simbuy]').forEach(b => b.addEventListener('click', () => simBuy(Number(b.dataset.simbuy))));
+      document.querySelectorAll('[data-simsell]').forEach(b => b.addEventListener('click', () => simSell(Number(b.dataset.simsell))));
+      document.querySelectorAll('[data-simmain]').forEach(b => b.addEventListener('click', () => {
+        simState.mainInd = b.dataset.simmain;
+        document.querySelectorAll('[data-simmain]').forEach(x => x.classList.toggle('active', x === b));
+        drawSimChart();
+      }));
+      document.querySelectorAll('[data-simsub]').forEach(b => b.addEventListener('click', () => {
+        simState.subInd = b.dataset.simsub;
+        document.querySelectorAll('[data-simsub]').forEach(x => x.classList.toggle('active', x === b));
+        drawSimChart();
+      }));
+      document.getElementById('simResetStatsBtn').addEventListener('click', () => {
+        saveSimStats({ rounds: 0, wins: 0, sumRet: 0, bestRet: null, worstRet: null });
+        renderSimStatsTo('simHistStats');
+        showToast('已清除歷史模擬戰績');
+      });
+      window.addEventListener('resize', () => { if (simState.active) drawSimChart(); });
+    }
+
     bindEvents();
+    bindSimAndSubTabs();
     renderEmaStrip();
     refreshAllPickers();
     renderFormulaCompiler();
