@@ -955,6 +955,15 @@
           </div>
         </div>
 
+        <!-- 盤中全市場快照（GitHub Actions 每15分更新） -->
+        <div id="homeSnapBar" style="display:none;background:#0b1220;border:1px solid #1e293b;border-radius:9px;padding:6px 8px;font-size:0.7rem;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span id="snapTimeLbl" style="color:#2dd4bf;font-weight:700;">盤中快照 --:--</span>
+          <span id="snapBreadthLbl" style="color:#cbd5e1;">漲- / 跌- / 平-</span>
+          <div style="display:flex;gap:5px;">
+            <button id="snapLuBtn" type="button" style="background:rgba(242,54,69,0.2);color:#fecaca;border:1px solid #f23645;border-radius:999px;padding:2px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;">漲停 -</button>
+            <button id="snapLdBtn" type="button" style="background:rgba(16,185,129,0.2);color:#a7f3d0;border:1px solid #10b981;border-radius:999px;padding:2px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;">跌停 -</button>
+          </div>
+        </div>
         <!-- 下方：熱門類股熱力圖 -->
         <div class="home-block">
           <div class="home-block-head">
@@ -8314,6 +8323,61 @@
       }
     }
 
+    window._latestIntradaySnap = null;
+    async function loadIntradaySnapshot() {
+      try {
+        const resp = await fetch(`data/intraday_snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) return;
+        const snap = await resp.json();
+        if (!snap || snap.date !== getTwTodayStr()) return;
+        window._latestIntradaySnap = snap;
+        const bar = document.getElementById('homeSnapBar');
+        if (bar) bar.style.display = 'flex';
+        const tEl = document.getElementById('snapTimeLbl');
+        if (tEl) tEl.textContent = `● 盤中快照 ${snap.time || ''}`;
+        const br = snap.breadth || {};
+        const bEl = document.getElementById('snapBreadthLbl');
+        if (bEl) bEl.innerHTML = `<span style="color:#f87171;">漲${br.up ?? '-'}</span> / <span style="color:#34d399;">跌${br.down ?? '-'}</span> / 平${br.flat ?? '-'}`;
+        const luBtn = document.getElementById('snapLuBtn');
+        const ldBtn = document.getElementById('snapLdBtn');
+        if (luBtn) luBtn.textContent = `漲停 ${br.limitUp ?? 0}`;
+        if (ldBtn) ldBtn.textContent = `跌停 ${br.limitDown ?? 0}`;
+        const hmSub = document.getElementById('hmSub');
+        if (hmSub) hmSub.textContent = `盤中快照 ${snap.time || ''} · 點類股看K線與龍頭`;
+        if (snap.sectors && typeof snap.sectors === 'object') {
+          window._liveSectorSnap = snap.sectors;
+          if (typeof renderSectorHeatmap === 'function') renderSectorHeatmap();
+        }
+      } catch (e) {}
+    }
+
+    function openSnapLimitModal(kind) {
+      const snap = window._latestIntradaySnap;
+      if (!snap) return;
+      const list = kind === 'lu' ? (snap.limitUpList || []) : (snap.limitDownList || []);
+      const title = document.getElementById('snapLimitTitle');
+      if (title) title.textContent = `${kind === 'lu' ? '盤中漲停' : '盤中跌停'}清單（${snap.time || ''} · 共 ${list.length} 檔）`;
+      const box = document.getElementById('snapLimitList');
+      if (box) {
+        box.innerHTML = list.length
+          ? list.map(it => `<div class="dist-modal-row" data-snapcode="${it.code}" style="cursor:pointer;">
+              <div class="wl-left"><span class="wl-code">${it.code}</span><span class="wl-name">${it.name}</span><span style="font-size:0.65rem;color:#64748b;">${it.sector || ''}</span></div>
+              <div class="wl-right"><span class="wl-price ${kind === 'lu' ? 'tdx-up' : 'tdx-dn'}">${Number(it.price || 0).toFixed(2)}</span><span class="wl-pct ${kind === 'lu' ? 'tdx-up' : 'tdx-dn'}">${kind === 'lu' ? '+' : ''}${Number(it.changePercent || 0).toFixed(2)}%</span></div>
+            </div>`).join('')
+          : '<div style="font-size:0.75rem;color:var(--muted);text-align:center;padding:12px;">目前無符合個股</div>';
+        box.querySelectorAll('[data-snapcode]').forEach(row => row.addEventListener('click', () => {
+          document.getElementById('snapLimitModal').classList.remove('open');
+          selectStock(row.dataset.snapcode);
+          switchTab('panelChart');
+        }));
+      }
+      document.getElementById('snapLimitModal').classList.add('open');
+    }
+    const _luB = document.getElementById('snapLuBtn'), _ldB = document.getElementById('snapLdBtn'), _cSB = document.getElementById('closeSnapLimitBtn');
+    if (_luB) _luB.addEventListener('click', () => openSnapLimitModal('lu'));
+    if (_ldB) _ldB.addEventListener('click', () => openSnapLimitModal('ld'));
+    if (_cSB) _cSB.addEventListener('click', () => document.getElementById('snapLimitModal').classList.remove('open'));
+
     function restartLivePolling() {
       if (liveIntradayTimer) { clearInterval(liveIntradayTimer); liveIntradayTimer = null; }
       if (liveWatchlistTimer) { clearInterval(liveWatchlistTimer); liveWatchlistTimer = null; }
@@ -8326,6 +8390,8 @@
       pollActiveStockOnce(false);
       pollWatchlistOnce();
       pollHomeIndicesOnce();
+      loadIntradaySnapshot();
+      setInterval(() => { if (isTwTradingHours() && activeTabId() === 'panelHome') loadIntradaySnapshot(); }, 60000);
       // Free TWSE index polling (ZERO Fugle quota!) every 12s on Home tab during trading hours
       liveHomeIdxTimer = setInterval(() => {
         if (isTwTradingHours() && activeTabId() === 'panelHome') pollHomeIndicesOnce();
@@ -8506,5 +8572,14 @@
       })();
     })();
   </script>
+  <div class="bz-modal-bg" id="snapLimitModal">
+    <div class="bz-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:0.9rem;font-weight:800;color:#fff;" id="snapLimitTitle">盤中漲停清單</span>
+        <button class="home-mini-btn" id="closeSnapLimitBtn" type="button">✕</button>
+      </div>
+      <div id="snapLimitList" style="max-height:58vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+    </div>
+  </div>
 </body>
 </html>
