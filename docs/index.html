@@ -1240,6 +1240,146 @@
       display: none !important;
     }
 
+  
+    /* === 選股公式／策略選股 整體排版美化 === */
+    #panelScreener,
+    #panelFormula {
+      padding: 8px 10px 16px;
+    }
+    #panelScreener .sf-sub-switch,
+    #panelFormula .sf-sub-switch {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 6px !important;
+      padding: 3px !important;
+      border-radius: 10px !important;
+      background: #0d121a !important;
+      border: 1px solid #222c3a !important;
+      margin-bottom: 10px !important;
+    }
+    #panelScreener .sf-sub-btn,
+    #panelFormula .sf-sub-btn {
+      height: 32px !important;
+      border-radius: 7px !important;
+      font-size: 0.8rem !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.02em !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: #8b949e !important;
+      transition: all 0.14s ease !important;
+    }
+    #panelScreener .sf-sub-btn.active,
+    #panelFormula .sf-sub-btn.active {
+      background: linear-gradient(180deg, #1b283a 0%, #131d2b 100%) !important;
+      border-color: #38bdf8 !important;
+      color: #f0f9ff !important;
+      box-shadow: 0 1px 4px rgba(56, 189, 248, 0.18) !important;
+    }
+    #panelScreener .sf-two-col-row {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+      gap: 8px !important;
+      align-items: stretch !important;
+      margin-bottom: 10px !important;
+    }
+    #panelScreener .sf-two-col-row > .card,
+    #panelScreener .sf-two-col-row > div {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 10px 9px !important;
+      border-radius: 11px !important;
+      border: 1px solid #263244 !important;
+      background: linear-gradient(180deg, #141c28 0%, #0e141d 100%) !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35) !important;
+      margin: 0 !important;
+    }
+    #panelScreener .sf-two-col-row select {
+      width: 100% !important;
+      height: 31px !important;
+      border-radius: 7px !important;
+      border: 1px solid #2d3a4e !important;
+      background: #0a0f16 !important;
+      color: #e6edf3 !important;
+      font-size: 0.75rem !important;
+      font-weight: 600 !important;
+      padding: 0 7px !important;
+      margin-bottom: 6px !important;
+    }
+    #panelScreener .sf-two-col-row select:focus {
+      outline: none !important;
+      border-color: #38bdf8 !important;
+    }
+    #panelScreener .sf-two-col-row button.action-btn {
+      width: 100% !important;
+      height: 33px !important;
+      margin-top: auto !important;
+      border-radius: 8px !important;
+      font-size: 0.78rem !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.03em !important;
+      background: linear-gradient(180deg, #d97706 0%, #b45309 100%) !important;
+      border: 1px solid #f59e0b !important;
+      color: #fffbeb !important;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.22) !important;
+    }
+    #panelScreener .sf-two-col-row button.action-btn:active {
+      transform: scale(0.98);
+      filter: brightness(0.95);
+    }
+    #screenerList {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 4px;
+    }
+    #screenerList > .card,
+    #screenerList > .stock-row,
+    #screenerList > div[data-code],
+    #screenerList > .sc-row {
+      border-radius: 10px !important;
+      border: 1px solid #222d3c !important;
+      background: linear-gradient(180deg, #111822 0%, #0c1118 100%) !important;
+      padding: 10px 11px !important;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+      transition: border-color 0.12s ease !important;
+    }
+    #screenerList > *:active {
+      border-color: #38bdf8 !important;
+    }
+    /* 公式編譯分頁美化 */
+    #panelFormula .card {
+      border-radius: 11px !important;
+      border: 1px solid #263244 !important;
+      background: linear-gradient(180deg, #141c28 0%, #0e141d 100%) !important;
+      padding: 11px 11px !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35) !important;
+    }
+    #panelFormula textarea {
+      border-radius: 8px !important;
+      border: 1px solid #2d3a4e !important;
+      background: #080c12 !important;
+      color: #dbeafe !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+      font-size: 0.78rem !important;
+      line-height: 1.5 !important;
+      padding: 10px !important;
+    }
+    #panelFormula select,
+    #panelFormula input[type="text"] {
+      border-radius: 7px !important;
+      border: 1px solid #2d3a4e !important;
+      background: #0a0f16 !important;
+      color: #e6edf3 !important;
+      padding: 6px 8px !important;
+      font-size: 0.78rem !important;
+    }
+    #panelFormula .cat-tabs,
+    #panelFormula .dist-mkt-tabs {
+      gap: 6px !important;
+      margin-bottom: 8px !important;
+    }
+
   </style>
 </head>
 <body>
@@ -4295,7 +4435,7 @@
       renderInfoPage();
       drawChart();
       const _selLastD = (stockDB[code] && stockDB[code].dailyBars && stockDB[code].dailyBars.length) ? stockDB[code].dailyBars[stockDB[code].dailyBars.length - 1].date : '';
-      if (typeof pollLiveOnce === 'function' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url && (isTwTradingHours() || (isTwMarketDayStarted() && _selLastD < getTwTodayStr()))) {
+      if (typeof pollLiveOnce === 'function' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url && (isTwTradingHours() || isTwMarketDayStarted())) {
         clearTimeout(window._selPollTimer);
         window._selPollTimer = setTimeout(() => pollLiveOnce(), 150);
       }
