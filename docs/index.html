@@ -1146,6 +1146,82 @@
       border-top: 1px solid var(--border);
     }
 
+  
+    /* K線週期列：統一盒狀按鈕，375px 手機零重疊 */
+    .period-bar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 3px !important;
+      padding: 4px 5px !important;
+      background: var(--surface) !important;
+      border-bottom: 1px solid var(--border) !important;
+      overflow-x: auto !important;
+      overflow-y: visible !important;
+      flex-shrink: 0 !important;
+      z-index: 25 !important;
+      scrollbar-width: none;
+    }
+    .period-bar::-webkit-scrollbar { display: none; }
+    .period-bar .tf-dd-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .period-bar .tf-btn,
+    .period-bar .adj-btn,
+    .period-bar #vegasCompactSelect {
+      height: 26px !important;
+      line-height: 1 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      border-radius: 5px !important;
+      border: 1px solid #2b3441 !important;
+      background: #161b22 !important;
+      color: #cbd5e1 !important;
+      font-size: 0.68rem !important;
+      font-weight: 600 !important;
+      padding: 0 5px !important;
+      margin: 0 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      cursor: pointer !important;
+      box-sizing: border-box !important;
+    }
+    .period-bar .tf-btn.active {
+      background: rgba(242, 54, 69, 0.16) !important;
+      border-color: #f23645 !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    .period-bar #vegasCompactSelect {
+      appearance: none !important;
+      -webkit-appearance: none !important;
+      text-align: center !important;
+      text-align-last: center !important;
+      color: #facc15 !important;
+      font-weight: 700 !important;
+      padding: 0 5px !important;
+      min-width: 44px !important;
+      max-width: 56px !important;
+      width: auto !important;
+      margin-left: auto !important;
+    }
+    .period-bar #adjToggleBtn.on {
+      background: #1c4e6b !important;
+      border-color: #38bdf8 !important;
+      color: #e0f2fe !important;
+      font-weight: 700 !important;
+    }
+    .period-bar #liveRefreshBtn,
+    .period-bar #indParamBtn {
+      width: 26px !important;
+      padding: 0 !important;
+      font-size: 0.72rem !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1176,7 +1252,7 @@
     <div class="period-bar">
       <button class="tf-btn" data-tf="fs">分時</button>
       <div class="tf-dd-wrap">
-        <button class="tf-btn" id="fsDaysTrigger" type="button">多日 ▾</button>
+        <button class="tf-btn" id="fsDaysTrigger" type="button">多日▾</button>
         <div class="tf-dd-menu" id="fsDaysMenu">
           <button class="tf-dd-item active" data-fsdays="1" type="button">當日 (1日)</button>
           <button class="tf-dd-item" data-fsdays="3" type="button">近 3 日</button>
@@ -1185,11 +1261,11 @@
           <button class="tf-dd-item" data-fsdays="20" type="button">近 20 日</button>
         </div>
       </div>
-      <button class="tf-btn active" data-tf="1d">日K</button>
-      <button class="tf-btn" data-tf="1w">週K</button>
-      <button class="tf-btn" data-tf="1M">月K</button>
+      <button class="tf-btn active" data-tf="1d">日</button>
+      <button class="tf-btn" data-tf="1w">週</button>
+      <button class="tf-btn" data-tf="1M">月</button>
       <div class="tf-dd-wrap">
-        <button class="tf-btn" id="minTfTrigger" type="button">分鐘 ▾</button>
+        <button class="tf-btn" id="minTfTrigger" type="button">分▾</button>
         <div class="tf-dd-menu" id="minTfMenu">
           <button class="tf-dd-item" data-tf="5m" type="button">5分</button>
           <button class="tf-dd-item" data-tf="15m" type="button">15分</button>
@@ -1198,15 +1274,15 @@
           <button class="tf-dd-item" data-tf="120m" type="button">120分</button>
         </div>
       </div>
-      <select id="vegasCompactSelect" title="維佳斯買賣點顯示" style="margin-left:auto;margin-right:3px;background:#0f172a;color:#facc15;border:1px solid #334155;border-radius:5px;padding:2px 4px;font-size:0.65rem;font-weight:700;flex-shrink:0;">
-        <option value="off">買賣:關</option>
-        <option value="v21">V2.1經典</option>
-        <option value="v4l">V4偏左</option>
-        <option value="v4r">V4偏右</option>
+      <select id="vegasCompactSelect" title="維佳斯買賣點顯示" style="">
+        <option value="off">買賣</option>
+        <option value="v21">V2.1</option>
+        <option value="v4l">V4左</option>
+        <option value="v4r">V4右</option>
       </select>
-      <button class="adj-btn on" id="adjToggleBtn">還原權息</button>
-      <button class="adj-btn" id="liveRefreshBtn" type="button" title="立即重新整理即時報價" style="margin-left:4px;padding:3px 7px;">🔄</button>
-      <button class="adj-btn" id="indParamBtn" type="button" title="主副圖指標參數設定" style="margin-left:4px;padding:3px 7px;">⚙️</button>
+      <button class="adj-btn on" id="adjToggleBtn">還原</button>
+      <button class="adj-btn" id="liveRefreshBtn" type="button" title="立即重新整理即時報價" >🔄</button>
+      <button class="adj-btn" id="indParamBtn" type="button" title="主副圖指標參數設定" >⚙️</button>
     </div>
 
     <main class="main-view">
@@ -2684,7 +2760,7 @@
           currentTf = '1d';
           isAdjusted = true;
           const adjBtn = document.getElementById('adjToggleBtn');
-          if (adjBtn) { adjBtn.classList.add('on'); adjBtn.textContent = '還原權息'; }
+          if (adjBtn) { adjBtn.classList.add('on'); adjBtn.textContent = '還原'; }
           document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
           if (vs) setVegasScheme(vs);
           switchTab('panelChart');
@@ -7270,9 +7346,9 @@
           document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
           document.querySelectorAll('#minTfMenu .tf-dd-item').forEach(x => x.classList.remove('active'));
           document.querySelectorAll('#fsDaysMenu .tf-dd-item').forEach(x => x.classList.toggle('active', x.dataset.fsdays === '1'));
-          if (minTrigger) minTrigger.textContent = '分鐘 ▾';
+          if (minTrigger) minTrigger.textContent = '分▾';
           if (minMenu) minMenu.classList.remove('open');
-          if (fsDaysTrigger) fsDaysTrigger.textContent = '多日 ▾';
+          if (fsDaysTrigger) fsDaysTrigger.textContent = '多日▾';
           if (fsDaysMenu) fsDaysMenu.classList.remove('open');
           b.classList.add('active'); drawChart();
         });
@@ -7291,9 +7367,9 @@
             document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
             document.querySelectorAll('#minTfMenu .tf-dd-item').forEach(x => x.classList.remove('active'));
             fsDaysMenu.querySelectorAll('.tf-dd-item').forEach(x => x.classList.toggle('active', x === item));
-            if (minTrigger) minTrigger.textContent = '分鐘 ▾';
+            if (minTrigger) minTrigger.textContent = '分▾';
             if (d === 1) {
-              fsDaysTrigger.textContent = '多日 ▾';
+              fsDaysTrigger.textContent = '多日▾';
               const fsBtn = document.querySelector('.period-bar .tf-btn[data-tf="fs"]');
               if (fsBtn) fsBtn.classList.add('active');
             } else {
@@ -7317,7 +7393,7 @@
             currentTf = item.dataset.tf; viewEndOffset = 0; hoverIdx = -1;
             document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.remove('active'));
             minMenu.querySelectorAll('.tf-dd-item').forEach(x => x.classList.toggle('active', x === item));
-            minTrigger.textContent = item.textContent + ' ▾';
+            minTrigger.textContent = item.textContent.replace('分','') + '分▾';
             minTrigger.classList.add('active');
             minMenu.classList.remove('open');
             drawChart();
@@ -7327,7 +7403,7 @@
       }
       document.getElementById('adjToggleBtn').addEventListener('click', e => {
         isAdjusted = !isAdjusted; e.target.classList.toggle('on', isAdjusted);
-        e.target.textContent = isAdjusted ? '還原權息' : '不還原';
+        e.target.textContent = isAdjusted ? '還原' : '原始';
         renderHeaderAndQuote(); drawChart();
       });
 
