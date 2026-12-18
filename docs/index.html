@@ -5041,15 +5041,23 @@
       if (W < 40 || availH < 80) return;
 
       const gap = 14;
-      const padL = 6, padR = 44, padT = 10, padB = 10;
-      const mainPaneH = Math.round(Math.max(195, Math.min(280, availH * 0.45)));
-      const subAvailH = Math.max(76, availH - mainPaneH);
-      const eachSubH = subCnt <= 3 ? Math.max(62, (subAvailH - gap * subCnt - padB) / subCnt) : 88;
-      const subTotalH = Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + padB));
-      const mainH = mainPaneH - padT;
+      const dateBarEl = document.getElementById('klineXAxisDates');
+      const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
+      const usableTotalH = Math.max(200, availH - dateBarH);
+      const padL = 6, padR = 46, padT = 10, padB = 8;
+      const mainRatio = subCnt <= 1 ? 0.62 : (subCnt === 2 ? 0.50 : 0.42);
+      const mainPaneH = Math.round(Math.max(150, Math.min(240, usableTotalH * mainRatio)));
+      const subAvailH = Math.max(60, usableTotalH - mainPaneH);
+      const eachSubH = subCnt <= 3
+        ? Math.max(44, Math.floor((subAvailH - gap * subCnt - 4) / subCnt))
+        : 82;
+      const subTotalH = subCnt <= 3
+        ? subAvailH
+        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 6));
+      const mainH = mainPaneH - padT - 9;
       const H = mainPaneH + subTotalH;
       const usableH = H - padT - padB;
-      const mainSplitY = mainPaneH + 2;
+      const mainSplitY = mainPaneH;
       window._mainSplitY = mainSplitY;
 
       canvas.style.height = mainSplitY + 'px';
@@ -5433,7 +5441,7 @@
       const renderSubSlot = (slotType, top, h, slotIdx) => {
         _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
-          drawSubHeader(top, '成交量', `${Math.round(hb.volume)}張${arrArrowTxt(allBars.map(b => b.volume), gIdx)}  MA${indParams.volMa1}:${bi.volMa5[gIdx] ? Math.round(bi.volMa5[gIdx]) : '-'}${arrArrowTxt(bi.volMa5, gIdx)}  MA${indParams.volMa2}:${bi.volMa10[gIdx] ? Math.round(bi.volMa10[gIdx]) : '-'}${arrArrowTxt(bi.volMa10, gIdx)}`);
+          const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); drawSubHeader(top, '成交量', `${_fNum(hb.volume)}張${hb.volume >= (bi.vma5[idx] || 0) ? '↑' : '↓'}  MA5:${_fNum(bi.vma5[idx])}${(bi.vma5[idx] || 0) >= (bi.vma5[Math.max(0, idx - 1)] || 0) ? '↑' : '↓'}  MA10:${_fNum(bi.vma10[idx])}${(bi.vma10[idx] || 0) >= (bi.vma10[Math.max(0, idx - 1)] || 0) ? '↑' : '↓'}`);
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(String(Math.round(maxV)), W - padR + 4, top + 9);
           bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
@@ -5681,7 +5689,7 @@
           `<span><span class="oh-tag">低</span><b class="oh-dn">${Number(hb.low).toFixed(2)}</b></span>` +
           `<span><span class="oh-tag">收</span><b class="${cCls}">${Number(hb.close).toFixed(2)}</b></span>` +
           `<span class="${cCls}">${sgn}${chg.toFixed(2)} (${sgn}${chgPct.toFixed(2)}%)</span>` +
-          `<span><span class="oh-tag">量</span>${fmtV(hb.volume)}</span>` +
+          '' +
           (s._isLive ? `` : '');
       }
       // 將完整畫布切分為固定主圖 + 可獨立上下滑動的副圖畫布
