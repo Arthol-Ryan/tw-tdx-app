@@ -101,6 +101,19 @@ def main():
     limit_up_list = []
     limit_down_list = []
     sec_acc = {}
+    bucket_defs = [
+        {"lbl": "漲停", "type": "u", "cnt": 0},
+        {"lbl": ">7%",  "type": "u", "cnt": 0},
+        {"lbl": "5-7",  "type": "u", "cnt": 0},
+        {"lbl": "3-5",  "type": "u", "cnt": 0},
+        {"lbl": "0-3",  "type": "u", "cnt": 0},
+        {"lbl": "平",   "type": "f", "cnt": 0},
+        {"lbl": "0-3",  "type": "d", "cnt": 0},
+        {"lbl": "3-5",  "type": "d", "cnt": 0},
+        {"lbl": "5-7",  "type": "d", "cnt": 0},
+        {"lbl": ">7%",  "type": "d", "cnt": 0},
+        {"lbl": "跌停", "type": "d", "cnt": 0},
+    ]
 
     for i in range(0, len(universe), BATCH_SIZE):
         batch = universe[i : i + BATCH_SIZE]
@@ -153,9 +166,29 @@ def main():
             if is_lu:
                 limit_up += 1
                 limit_up_list.append(rec)
+                bucket_defs[0]["cnt"] += 1
             elif is_ld:
                 limit_down += 1
                 limit_down_list.append(rec)
+                bucket_defs[10]["cnt"] += 1
+            elif pct >= 7.0:
+                bucket_defs[1]["cnt"] += 1
+            elif pct >= 5.0:
+                bucket_defs[2]["cnt"] += 1
+            elif pct >= 3.0:
+                bucket_defs[3]["cnt"] += 1
+            elif pct > 0.001:
+                bucket_defs[4]["cnt"] += 1
+            elif pct <= -7.0:
+                bucket_defs[9]["cnt"] += 1
+            elif pct <= -5.0:
+                bucket_defs[8]["cnt"] += 1
+            elif pct <= -3.0:
+                bucket_defs[7]["cnt"] += 1
+            elif pct < -0.001:
+                bucket_defs[6]["cnt"] += 1
+            else:
+                bucket_defs[5]["cnt"] += 1
 
             sec = m["sector"] or "其他"
             if sec not in sec_acc:
@@ -201,6 +234,7 @@ def main():
             "limitUp": limit_up,
             "limitDown": limit_down,
         },
+        "buckets": bucket_defs,
         "limitUpList": limit_up_list[:60],
         "limitDownList": limit_down_list[:60],
         "sectors": sectors,

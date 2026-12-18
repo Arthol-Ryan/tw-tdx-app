@@ -936,6 +936,34 @@
     #panelHome .tug-row { margin-top: 4px !important; }
     #panelHome .idx-card { padding: 5px 8px 3px !important; }
     #panelHome .idx-spark { height: 26px !important; margin-top: 2px !important; }
+  
+    /* Final 15:09 polish fixes */
+    .stk-head-title .mkt-tag, .mkt-tag { white-space: nowrap !important; flex-shrink: 0 !important; }
+    .stk-head-title .demo-tag { flex-shrink: 0 !important; max-width: none !important; white-space: nowrap !important; }
+    #panelHome .hm-grid-up, #panelHome .hm-grid-dn {
+      display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      gap: 3px !important; width: 100% !important; box-sizing: border-box !important;
+    }
+    #panelHome .hm-tile {
+      min-width: 0 !important; overflow: hidden !important;
+      padding: 6px 2px !important; min-height: 44px !important; font-size: 0.68rem !important;
+    }
+    #panelHome .dist-wrap { width: 100% !important; }
+    #chartLegend { font-size: 0.59rem !important; line-height: 1.22 !important; gap: 1px 5px !important; }
+  
+    .sf-two-col-row {
+      display: grid !important; grid-template-columns: 1fr 1fr !important;
+      gap: 6px !important; margin-bottom: 6px !important; align-items: stretch !important;
+    }
+    .sf-two-col-row > .scheme-box {
+      margin-bottom: 0 !important; padding: 7px 6px !important;
+      display: flex !important; flex-direction: column !important; justify-content: space-between !important;
+      min-width: 0 !important;
+    }
+    .sf-two-col-row .sf-card-hdr { flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+    .sf-two-col-row .sf-scan-btn { width: 100% !important; padding: 5px 6px !important; font-size: 0.72rem !important; }
+    .sf-two-col-row .vs-filter-row { display: flex !important; flex-direction: column !important; gap: 4px !important; }
+    .sf-two-col-row select { width: 100% !important; min-width: 0 !important; font-size: 0.72rem !important; padding: 4px 5px !important; }
   </style>
 </head>
 <body>
@@ -1107,13 +1135,7 @@
       <!-- 1. K線頁面：主圖＋三個副圖皆可各自獨立點擊切換 -->
       <section class="panel" id="panelChart">
         <div class="chart-aux-row">
-          <div class="vegas-bar" id="vegasSchemeBar">
-            <span class="vb-lbl">維加斯</span>
-            <button class="vegas-btn active" data-vs="off" type="button">關</button>
-            <button class="vegas-btn" data-vs="v21" type="button">V2.1經典</button>
-            <button class="vegas-btn" data-vs="v4l" type="button">V4偏左</button>
-            <button class="vegas-btn" data-vs="v4r" type="button">V4偏右</button>
-          </div>
+<div class="vegas-bar" id="vegasSchemeBar" style="display:none !important;"></div>
           <div class="ema-strip" id="emaStrip" style="display:none !important;"></div>
           <div class="vegas-bar" id="fsYScaleBar" style="display:none;">
             <span class="vb-lbl">Y軸</span>
@@ -1150,6 +1172,7 @@
           </div>
           <aside class="fs-of-panel" id="fsOrderFlowPanel"></aside>
           <div class="ind-dd" id="indDropdown"></div>
+        <div id="klineXAxisDates" style="display:flex;justify-content:space-between;align-items:center;padding:1px 4px 2px;font-size:0.68rem;font-family:ui-monospace,monospace;color:#94a3b8;flex-shrink:0;line-height:1.1;letter-spacing:0.01em;"></div>
         </div>
         <div style="display:none !important;" class="foot-meta">
           <span id="footRange">-</span>
@@ -1171,7 +1194,7 @@
       <!-- 3. 自訂公式頁面（與選股合併為第 5 分頁） -->
       <section class="panel" id="panelFormula">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn" data-sf="panelScreener" type="button">維加斯通道</button>
+          <button class="sf-sub-btn" data-sf="panelScreener" type="button">策略選股</button>
           <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="tri-tabs">
@@ -1201,12 +1224,12 @@
       <!-- 4. 選股頁面（與公式編譯合併為第 5 分頁） -->
       <section class="panel" id="panelScreener">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">維加斯通道</button>
+          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">策略選股</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="scheme-box sf-card">
           <div class="sf-card-hdr">
-            <span class="sf-card-sub">日還原線訊號掃描</span>
+            <span class="sf-card-sub" style="color:#facc15;font-weight:800;">⚡ 維加斯通道</span>
             <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描維加斯</button>
           </div>
           <div class="vs-filter-row">
@@ -3608,7 +3631,7 @@
         const _srcName = s._liveSource === 'fugle' ? 'Fugle' : 'TWSE';
         const _md = _lastDForHdr.slice(5);
         const _tLbl = _lastTime || (_openNow ? '' : '13:30');
-        _compactSrcTxt = `● ${_srcName} ${_md}${_tLbl ? ' ' + _tLbl : ''} ${_openNow ? '即時' : '收盤待同步'}`;
+        _compactSrcTxt = `${_md}${_tLbl ? ' ' + _tLbl : ''}${_openNow ? '●' : ''}`;
         _compactSrcCol = _openNow ? '#2dd4bf' : '#7dd3fc';
         _compactSrcBg = _openNow ? 'rgba(45,212,191,0.12)' : 'rgba(125,211,252,0.12)';
       } else if (_lastDForHdr) {
@@ -4439,6 +4462,29 @@
     // =====================================================
     // 5. K線主圖＋三獨立副圖繪製引擎
     // =====================================================
+    
+    /* ADAPTIVE_X_AXIS_DATES */
+    function updateKlineXAxisDates(visBars) {
+      const el = document.getElementById('klineXAxisDates');
+      if (!el || !Array.isArray(visBars) || !visBars.length) return;
+      if (typeof currentTf !== 'undefined' && currentTf === '1d_fs') {
+        el.innerHTML = '<span>09:00</span><span>10:30</span><span>11:15</span><span>12:00</span><span>13:30</span>';
+        return;
+      }
+      const n = visBars.length;
+      const fmt = (d) => {
+        const str = String(d || '');
+        if (!str) return '';
+        if (n > 140 && str.length >= 7) return str.slice(0, 7).replace('-', '/');
+        if (str.length >= 10) return str.slice(5).replace('-', '/');
+        return str.slice(0, 5);
+      };
+      const ticks = n >= 60 ? [0, Math.floor(n * 0.25), Math.floor(n * 0.5), Math.floor(n * 0.75), n - 1]
+                  : n >= 15 ? [0, Math.floor(n * 0.5), n - 1]
+                  : [0, n - 1];
+      el.innerHTML = ticks.map(i => `<span>${fmt((visBars[i] || {}).date)}</span>`).join('');
+    }
+
     function drawChart() {
       const canvas = document.getElementById('klineCanvas');
       if (!canvas) return;
@@ -6383,7 +6429,8 @@
           const t = Number(marketData.trust_net_yi || 0);
           const d = Number(marketData.dealer_net_yi || 0);
           const fmt = v => `<b class="${v >= 0 ? 'tdx-up' : 'tdx-dn'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}億</b>`;
-          elDetail.innerHTML = `<span>三大法人：外資 ${fmt(f)} · 投信 ${fmt(t)} · 自營 ${fmt(d)}</span><span>${marketData.date || latestDate || '-'}</span>`;
+          const _instMd = String(marketData.date || latestDate || '').slice(5);
+          elDetail.innerHTML = `<span>三大法人 (${_instMd || '盤後'})：外資 ${fmt(f)} · 投信 ${fmt(t)} · 自營 ${fmt(d)}</span>`;
         }
       }
 
@@ -6589,9 +6636,17 @@
         map[sec].sum += q.pct;
         map[sec].cnt += 1;
       });
-      const allSecs = Object.values(map)
-        .filter(x => x.cnt >= 2)
-        .map(x => ({ name: x.name, avgPct: x.sum / x.cnt, cnt: x.cnt }));
+      let allSecs = [];
+      if (window._liveSectorSnap && window._latestIntradaySnap && window._latestIntradaySnap.date === (typeof getTwTodayStr === 'function' ? getTwTodayStr() : '')) {
+        allSecs = Object.entries(window._liveSectorSnap)
+          .filter(([sec, info]) => sec && sec !== '其他' && sec !== '匯入' && info && Number(info.count || 0) >= 2 && info.avgPct != null)
+          .map(([sec, info]) => ({ name: sec, avgPct: Number(info.avgPct), cnt: Number(info.count) }));
+      }
+      if (!allSecs.length) {
+        allSecs = Object.values(map)
+          .filter(x => x.cnt >= 2)
+          .map(x => ({ name: x.name, avgPct: x.sum / x.cnt, cnt: x.cnt }));
+      }
       if (!allSecs.length) {
         box.innerHTML = '<div style="font-size:0.76rem;color:var(--muted);padding:12px 4px;text-align:center;">類股資料載入中…</div>';
         return;
@@ -8132,7 +8187,7 @@
       };
 
       const mainLbl = mainIndId === 'builtin_vegas' ? '維加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
-      drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts.slice(0, 6));
+      drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts);
 
       const renderSub = (id, yTop, sH, slotIdx) => {
         ctx.strokeStyle = 'rgba(139,148,158,0.1)';
@@ -8857,15 +8912,17 @@
       const wrap = document.getElementById('mktDistWrap');
       if (wrap) {
         if (Array.isArray(snap.buckets) && snap.buckets.length === 11) {
+          wrap.style.gridTemplateColumns = 'repeat(11, 1fr)';
           const maxCnt = Math.max(1, ...snap.buckets.map(b => Number(b.cnt || 0)));
           wrap.innerHTML = snap.buckets.map(b => {
             const c = Number(b.cnt || 0);
             const hPct = c > 0 ? Math.max(7, Math.round((c / maxCnt) * 100)) : 4;
             const cntCls = b.type === 'u' ? 'tdx-up' : (b.type === 'd' ? 'tdx-dn' : '');
             const lblCls = (b.lbl === '漲停') ? 'u' : ((b.lbl === '跌停') ? 'd' : '');
-            return `<div class="dist-col"><span class="dist-cnt ${cntCls}">${c}</span><div class="dist-track"><div class="dist-bar ${b.type || 'f'}" style="height:${hPct}%;"></div></div><span class="dist-lbl ${lblCls}">${b.lbl}</span></div>`;
+            return `<div class="dist-col"><span class="dist-cnt ${cntCls}">${c}</span><div class="dist-bar-slot"><div class="dist-bar ${b.type || 'f'}" style="height:${hPct}%;"></div></div><span class="dist-lbl ${lblCls}">${b.lbl}</span></div>`;
           }).join('');
         } else if (br.up != null) {
+          wrap.style.gridTemplateColumns = 'repeat(5, 1fr)';
           const liveBars = [
             { lbl: '漲停', cnt: Number(br.limitUp || 0), type: 'u' },
             { lbl: '上漲', cnt: Number(br.up || 0), type: 'u' },
@@ -8878,7 +8935,7 @@
             const hPct = b.cnt > 0 ? Math.max(8, Math.round((b.cnt / maxCnt) * 100)) : 4;
             const cntCls = b.type === 'u' ? 'tdx-up' : (b.type === 'd' ? 'tdx-dn' : '');
             const lblCls = (b.lbl === '漲停') ? 'u' : ((b.lbl === '跌停') ? 'd' : '');
-            return `<div class="dist-col" data-snaplbl="${b.lbl}"><span class="dist-cnt ${cntCls}">${b.cnt}</span><div class="dist-track"><div class="dist-bar ${b.type}" style="height:${hPct}%;"></div></div><span class="dist-lbl ${lblCls}">${b.lbl}</span></div>`;
+            return `<div class="dist-col" data-snaplbl="${b.lbl}"><span class="dist-cnt ${cntCls}">${b.cnt}</span><div class="dist-bar-slot"><div class="dist-bar ${b.type}" style="height:${hPct}%;"></div></div><span class="dist-lbl ${lblCls}">${b.lbl}</span></div>`;
           }).join('');
         }
       }
@@ -8907,7 +8964,7 @@
         if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
         if (snap.sectors && typeof snap.sectors === 'object') {
           window._liveSectorSnap = snap.sectors;
-          if (typeof renderSectorHeatmap === 'function') renderSectorHeatmap();
+          if (typeof renderHomeSectorHeatmap === 'function') renderHomeSectorHeatmap();
         }
       } catch (e) {}
     }
@@ -9271,7 +9328,12 @@
     <div class="bz-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <span style="font-size:0.92rem;font-weight:800;color:#fde047;">🏆 模擬交易排行榜</span>
-        <button class="home-mini-btn" id="closeSimRankBtn" type="button">✕</button>
+        <select id="vegasCompactSelect" title="維加斯策略" style="margin-left:auto;margin-right:3px;background:#0f172a;color:#facc15;border:1px solid #334155;border-radius:5px;padding:2px 4px;font-size:0.66rem;font-weight:700;flex-shrink:0;">
+        <option value="off">維加斯:關</option>
+        <option value="v21">V2.1經典</option>
+        <option value="v4l">V4偏左</option>
+        <option value="v4r">V4偏右</option>
+      </select><button class="home-mini-btn" id="closeSimRankBtn" type="button">✕</button>
       </div>
       <div style="font-size:0.68rem;color:#94a3b8;">依當前總資金（初始 NT$1,000,000）由高至低排序</div>
       <div id="simRankList" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;"></div>
@@ -9308,6 +9370,14 @@
       });
       try { window._showEventMarkers = localStorage.getItem('tw_tdx_show_events_v1') !== '0'; } catch (e) { window._showEventMarkers = true; }
     })();
+  </script>
+
+  <script>
+    document.addEventListener('change', (ev) => {
+      if (ev.target && ev.target.id === 'vegasCompactSelect') {
+        if (typeof setVegasScheme === 'function') setVegasScheme(ev.target.value);
+      }
+    });
   </script>
 </body>
 </html>
