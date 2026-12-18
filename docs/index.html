@@ -990,7 +990,7 @@
       <section class="panel" id="panelChart">
         <div class="chart-aux-row">
           <div class="vegas-bar" id="vegasSchemeBar">
-            <span class="vb-lbl">威加斯</span>
+            <span class="vb-lbl">微加斯</span>
             <button class="vegas-btn active" data-vs="off" type="button">關</button>
             <button class="vegas-btn" data-vs="v21" type="button">V2.1經典</button>
             <button class="vegas-btn" data-vs="v4l" type="button">V4偏左</button>
@@ -1023,6 +1023,7 @@
 
         </div>
 
+        <div id="klineDataTimeBadge" style="font-size:0.65rem;color:#94a3b8;padding:2px 8px;background:#070d18;border-bottom:1px solid #162033;display:flex;justify-content:space-between;"><span>資料：盤後基準</span><span id="klineDataSrcTag"></span></div>
         <div class="ohlc-hud" id="ohlcHud"></div>
         <div class="legend-bar" id="chartLegend">左右滑平移 · 上滑放大 / 下滑縮小 · 長按或點擊查價</div>
         <div class="canvas-box" id="klineCanvasBox">
@@ -1052,7 +1053,7 @@
       <!-- 3. 自訂公式頁面（與選股合併為第 5 分頁） -->
       <section class="panel" id="panelFormula">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn" data-sf="panelScreener" type="button">條件選股 / 威加斯</button>
+          <button class="sf-sub-btn" data-sf="panelScreener" type="button">條件選股 / 微加斯</button>
           <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="tri-tabs">
@@ -1082,13 +1083,13 @@
       <!-- 4. 選股頁面（與公式編譯合併為第 5 分頁） -->
       <section class="panel" id="panelScreener">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">條件選股 / 威加斯</button>
+          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">條件選股 / 微加斯</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="scheme-box" style="border-color:#2c3c52;background:#0a1019;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <span style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 威加斯隧道選股（日還原線）</span>
-            <button class="action-btn warn" id="execVegasBtn" type="button" style="flex:0 0 auto;padding:5px 12px;font-size:0.76rem;">▶ 掃描威加斯</button>
+            <span style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 統一選股 · 微加斯通道（日還原線）</span>
+            <button class="action-btn warn" id="execVegasBtn" type="button" style="flex:0 0 auto;padding:5px 12px;font-size:0.76rem;">▶ 掃描微加斯</button>
           </div>
           <div class="vs-filter-row">
             <select id="vegasScrScheme">
@@ -1109,7 +1110,7 @@
               <option value="10">近 10 日</option>
             </select>
           </div>
-          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描威加斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
+          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描微加斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
         </div>
         <div class="scheme-box">
           <div class="form-row" style="margin-bottom:4px;">
@@ -1126,12 +1127,15 @@
       <section class="panel" id="panelSim">
         <!-- 畫面 A：暴竹 K 線大廳 -->
         <div id="simSetupView" style="display:flex;flex-direction:column;gap:9px;">
-          <div class="bz-top-bar">
+          <div class="bz-top-bar" style="gap:6px;flex-wrap:wrap;">
             <div class="bz-top-tabs">
               <button class="bz-top-tab active" data-bzlobby="random" type="button">模擬訓練</button>
-              <button class="bz-top-tab" data-bzlobby="pick" type="button">指定訓練</button>
             </div>
-            <div class="bz-bal-pill" id="simBalPill">資金 1,000,000</div>
+            <div style="display:flex;align-items:center;gap:5px;margin-left:auto;">
+              <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:3px 9px;font-size:0.7rem;border-color:#475569;color:#e2e8f0;">👤 預設使用者 ▾</button>
+              <button class="home-mini-btn" id="simRankBtn" type="button" style="border-radius:999px;padding:3px 9px;font-size:0.7rem;border-color:#ca8a04;color:#fde047;">🏆 排行榜</button>
+              <div class="bz-bal-pill" id="simBalPill">資金 1,000,000</div>
+            </div>
           </div>
 
           <div class="bz-stats-banner" id="simLobbyStats">
@@ -1696,7 +1700,7 @@
       screen: [
         {
           id: 's_vegas_kdj',
-          name: '維加斯多頭＋KDJ轉強選股',
+          name: '微加斯多頭＋KDJ轉強選股',
           code: '// 選股方案：最後必須有 FILTER（或 BUY）輸出布林條件\nE12 := EMA(C, 12);\nE144 := EMA(C, 144);\nE576 := EMA(C, 576);\nFILTER: C > E144 AND E12 > E144 AND C > E576 AND MACD_HIST(C) > 0;'
         },
         {
@@ -1822,7 +1826,7 @@
             id: `${m.code}_n4`, time: '2026-12-03 11:05', source: '鉅亨網', senti: 'neg', sentiLabel: '提醒',
             title: `國際總經變數猶存，分析師提醒留意${m.sector}短線漲多震盪風險`,
             summary: `外資期現貨操作偏短線，建議搭配停損與技術指標控管部位。`,
-            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或維加斯隧道（EMA144/169）作為波段防守參考，避免追高。`
+            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或微加斯通道（EMA144/169）作為波段防守參考，避免追高。`
           }
         ];
 
@@ -2043,7 +2047,7 @@
     }
 
     // =====================================================
-    // 2C. 威加斯隧道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
+    // 2C. 微加斯通道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
     //     使用日還原線 + EMA12/36/42.5/144/169/576 + 纏論分型/背馳
     //     + MACD(10,20,7) + KDJ(9,3,3) + BOLL(20,2) + VolRatio(1.2)
     // =====================================================
@@ -2161,18 +2165,18 @@
         let isBuy = false, isSell = false, reason = '';
 
         if (schemeId === 'v21') {
-          // V2.1 經典回踩：隧道回踩 + 纏論底分型/背馳 + 指標非高檔
+          // V2.1 經典回踩：通道回踩 + 纏論底分型/背馳 + 指標非高檔
           if (trendOk && (nearShortTunnel || nearMainTunnel || l <= bLo * 1.015) &&
               (botFrac[i] || bullDiv || (osc[i] > osc[i - 1] && K[i] > K[i - 1])) &&
               K[i] <= 58 && (c >= o || c >= e12[i] * 0.985)) {
             isBuy = true;
-            reason = botFrac[i] ? '回踩＋纏論底分型' : (bullDiv ? '回踩＋MACD背馳' : '隧道回踩轉穩');
+            reason = botFrac[i] ? '回踩＋纏論底分型' : (bullDiv ? '回踩＋MACD背馳' : '通道回踩轉穩');
           } else if (
             ((h >= bUp * 0.99 || c >= e144[i] * 1.24) && (topFrac[i] || bearDiv) && K[i] >= 68) ||
             (c < e36[i] && c < e425[i] && C[i - 1] >= e36[i - 1] && osc[i] < 0 && osc[i] < osc[i - 1])
           ) {
             isSell = true;
-            reason = (topFrac[i] || bearDiv) ? '高檔纏論頂背馳' : '跌破短隧道轉弱';
+            reason = (topFrac[i] || bearDiv) ? '高檔纏論頂背馳' : '跌破短通道轉弱';
           }
         } else if (schemeId === 'v4l') {
           // V4 偏左側（買點後置・縮量低接 / 賣點前置・提前防守）
@@ -2295,7 +2299,7 @@
             <span style="color:#cbd5e1;">${h.sig.reason}</span>
           </div>
         </div>`;
-      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發威加斯訊號的個股</div>';
+      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發微加斯訊號的個股</div>';
 
       listEl.querySelectorAll('.screen-card').forEach(c => {
         c.addEventListener('click', () => {
@@ -2968,7 +2972,7 @@
       const isFsSub = target.startsWith('fs');
       const items = isMain
         ? [
-            { id: 'builtin_vegas', name: '維加斯 8EMA' },
+            { id: 'builtin_vegas', name: '微加斯 8EMA' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
             { id: 'builtin_ma', name: '經典均線 MA' },
             { id: 'builtin_sar', name: 'SAR 拋物線' },
@@ -3461,6 +3465,16 @@
     function renderHeaderAndQuote() {
       const s = stockDB[currentCode];
       if (!s) return;
+      const _ktb = document.getElementById('klineDataTimeBadge');
+      if (_ktb) {
+        const lastD = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : '';
+        if (s._isLive) {
+          const hm = new Date().toTimeString().slice(0, 5);
+          _ktb.innerHTML = `<span style="color:#2dd4bf;font-weight:700;">● 資料：${s._liveDate || lastD} ${hm}（盤中即時）</span><span>${s._liveSource === 'fugle' ? 'Fugle' : 'TWSE'}</span>`;
+        } else {
+          _ktb.innerHTML = `<span style="color:#94a3b8;">盤後資料：${lastD || '-'}</span><span>${s.source || ''}</span>`;
+        }
+      }
       const bars = getBarsForTimeframe(s, '1d', isAdjusted);
       const last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
       const prev = bars.length > 1 ? bars[bars.length - 2] : last;
@@ -4544,7 +4558,7 @@
         ctx.textAlign = 'left';
       }
 
-      // 威加斯隧道方案疊加線與買賣訊號標記（日K）
+      // 微加斯通道方案疊加線與買賣訊號標記（日K）
       if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
         const veg = computeVegasSignals(allBars, activeVegasScheme);
         if (veg.emas) {
@@ -4659,7 +4673,7 @@
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
-      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '微加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
       ctx.font = 'bold 10px sans-serif';
       const mw = ctx.measureText(mainLbl).width + 12;
       ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
@@ -6827,12 +6841,12 @@
         btn.addEventListener('click', () => {
           setVegasScheme(btn.dataset.vs);
           if (btn.dataset.vs !== 'off' && currentTf !== '1d') {
-            showToast('威加斯買賣訊號將於日K圖顯示');
+            showToast('微加斯買賣訊號將於日K圖顯示');
           }
         });
       });
       const execVegasBtn = document.getElementById('execVegasBtn');
-      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('威加斯掃描完成'); });
+      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('微加斯掃描完成'); });
       ['vegasScrScheme', 'vegasScrSig', 'vegasScrDays'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', executeVegasScreener);
@@ -7219,6 +7233,7 @@
       endIdx: 0,
       visibleCount: 85,
       viewEndOffset: 0,
+      hoverIdx: -1,
       initCash: 1000000,
       cash: 1000000,
       shares: 0,
@@ -7236,15 +7251,97 @@
       trades: []
     };
 
-    function loadSimStats() {
+    const SIM_USERS_KEY = 'tw_tdx_sim_users_v1';
+    const SIM_EMPTY_ST = () => ({ rounds: 0, wins: 0, holdDays: 0, boomCnt: 0, bustCnt: 0, sumRet: 0, balance: 1000000, history: [] });
+    function loadSimUsersStore() {
       try {
-        const s = JSON.parse(localStorage.getItem(SIM_STATS_KEY) || 'null');
-        if (s && typeof s.rounds === 'number' && Array.isArray(s.history)) return s;
+        const d = JSON.parse(localStorage.getItem(SIM_USERS_KEY) || 'null');
+        if (d && Array.isArray(d.users) && d.users.length) return d;
       } catch (e) {}
-      return { rounds: 0, wins: 0, holdDays: 0, boomCnt: 0, bustCnt: 0, sumRet: 0, balance: 1000000, history: [] };
+      let defSt = SIM_EMPTY_ST();
+      try {
+        const old = JSON.parse(localStorage.getItem(SIM_STATS_KEY) || 'null');
+        if (old && typeof old.rounds === 'number' && Array.isArray(old.history)) defSt = old;
+      } catch (e) {}
+      return { activeId: 'u_default', users: [{ id: 'u_default', name: '預設使用者', stats: defSt }] };
+    }
+    function saveSimUsersStore(store) {
+      try { localStorage.setItem(SIM_USERS_KEY, JSON.stringify(store)); } catch (e) {}
+    }
+    function getActiveSimUser() {
+      const store = loadSimUsersStore();
+      return store.users.find(u => u.id === store.activeId) || store.users[0];
+    }
+    function loadSimStats() {
+      const u = getActiveSimUser();
+      return (u && u.stats) ? u.stats : SIM_EMPTY_ST();
     }
     function saveSimStats(st) {
-      try { localStorage.setItem(SIM_STATS_KEY, JSON.stringify(st)); } catch (e) {}
+      const store = loadSimUsersStore();
+      const u = store.users.find(x => x.id === store.activeId) || store.users[0];
+      if (u) u.stats = st;
+      saveSimUsersStore(store);
+    }
+    function syncSimUserBtn() {
+      const btn = document.getElementById('simUserBtn');
+      const u = getActiveSimUser();
+      if (btn && u) btn.textContent = `👤 ${u.name} ▾`;
+    }
+    function renderSimUserModal() {
+      const store = loadSimUsersStore();
+      const box = document.getElementById('simUserList');
+      if (!box) return;
+      box.innerHTML = store.users.map(u => {
+        const act = u.id === store.activeId;
+        const bal = Math.round((u.stats && u.stats.balance) ?? 1000000).toLocaleString();
+        return `<div style="display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;background:${act ? '#1e3a8a' : '#0f172a'};border:1px solid ${act ? '#60a5fa' : '#1e293b'};">
+          <button data-su-sel="${u.id}" type="button" style="flex:1;text-align:left;background:none;border:none;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">${u.name}<div style="font-size:0.64rem;color:#93c5fd;font-weight:400;">資金 ${bal} · ${(u.stats && u.stats.rounds) || 0} 場</div></button>
+          <button data-su-ren="${u.id}" type="button" class="home-mini-btn" style="padding:2px 6px;font-size:0.66rem;">改名</button>
+          ${store.users.length > 1 ? `<button data-su-del="${u.id}" type="button" class="home-mini-btn" style="padding:2px 6px;font-size:0.66rem;color:#fca5a5;">刪</button>` : ''}
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-su-sel]').forEach(b => b.addEventListener('click', () => {
+        const st = loadSimUsersStore(); st.activeId = b.dataset.suSel; saveSimUsersStore(st);
+        syncSimUserBtn(); renderSimLobby(); document.getElementById('simUserModal').classList.remove('open');
+      }));
+      box.querySelectorAll('[data-su-ren]').forEach(b => b.addEventListener('click', () => {
+        const st = loadSimUsersStore(); const u = st.users.find(x => x.id === b.dataset.suRen); if (!u) return;
+        const nm = prompt('輸入新的玩家名稱：', u.name);
+        if (nm && nm.trim()) { u.name = nm.trim().slice(0, 12); saveSimUsersStore(st); syncSimUserBtn(); renderSimUserModal(); renderSimLobby(); }
+      }));
+      box.querySelectorAll('[data-su-del]').forEach(b => b.addEventListener('click', () => {
+        const st = loadSimUsersStore(); if (st.users.length <= 1) return;
+        st.users = st.users.filter(x => x.id !== b.dataset.suDel);
+        if (!st.users.some(x => x.id === st.activeId)) st.activeId = st.users[0].id;
+        saveSimUsersStore(st); syncSimUserBtn(); renderSimUserModal(); renderSimLobby();
+      }));
+    }
+    function renderSimRankModal() {
+      const store = loadSimUsersStore();
+      const box = document.getElementById('simRankList');
+      if (!box) return;
+      const rows = store.users.slice().sort((a, b) => ((b.stats && b.stats.balance) ?? 1000000) - ((a.stats && a.stats.balance) ?? 1000000));
+      box.innerHTML = rows.map((u, idx) => {
+        const st = u.stats || SIM_EMPTY_ST();
+        const bal = Math.round(st.balance ?? 1000000);
+        const cumPct = ((bal - 1000000) / 1000000 * 100);
+        const winR = st.rounds > 0 ? (st.wins / st.rounds * 100).toFixed(1) : '0.0';
+        const isMe = u.id === store.activeId;
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:${isMe ? '#1e3a8a' : '#0f172a'};border:1px solid ${isMe ? '#60a5fa' : '#1e293b'};">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="font-size:0.95rem;font-weight:800;min-width:28px;text-align:center;">${medal}</span>
+            <div>
+              <div style="font-size:0.82rem;font-weight:800;color:#fff;">${u.name}${isMe ? ' <span style="font-size:0.62rem;color:#7dd3fc;">(目前)</span>' : ''}</div>
+              <div style="font-size:0.66rem;color:#94a3b8;">${st.rounds} 場 · 勝率 ${winR}%</div>
+            </div>
+          </div>
+          <div style="text-align:right;font-variant-numeric:tabular-nums;">
+            <div style="font-size:0.84rem;font-weight:800;color:#fff;">NT$${bal.toLocaleString()}</div>
+            <div style="font-size:0.68rem;font-weight:700;color:${cumPct >= 0 ? '#f87171' : '#34d399'};">${cumPct >= 0 ? '+' : ''}${cumPct.toFixed(2)}%</div>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     function simModeLabel(m) {
@@ -7253,6 +7350,7 @@
 
     function renderSimLobby() {
       const st = loadSimStats();
+      if (typeof syncSimUserBtn === 'function') syncSimUserBtn();
       const balEl = document.getElementById('simBalPill');
       if (balEl) balEl.textContent = `資金 ${Math.round(st.balance || 1000000).toLocaleString()}`;
       const sb = document.getElementById('simLobbyStats');
@@ -7431,8 +7529,9 @@
     }
 
     function simUpdateHud() {
-      const b = simState.bars[simState.curIdx];
-      const prevB = simState.curIdx > 0 ? simState.bars[simState.curIdx - 1] : b;
+      const dispIdx = (simState.hoverIdx >= 0 && simState.hoverIdx <= simState.curIdx) ? simState.hoverIdx : simState.curIdx;
+      const b = simState.bars[dispIdx];
+      const prevB = dispIdx > 0 ? simState.bars[dispIdx - 1] : b;
       const px = b ? Number(b.close) : 0;
       const diff = prevB ? (px - Number(prevB.close)) : 0;
       const pct = (prevB && prevB.close) ? (diff / prevB.close * 100) : 0;
@@ -7564,7 +7663,7 @@
       if (eq > simState.peakEquity) simState.peakEquity = eq;
       const dd = simState.peakEquity > 0 ? ((simState.peakEquity - eq) / simState.peakEquity * 100) : 0;
       if (dd > simState.maxDD) simState.maxDD = dd;
-      simState.viewEndOffset = 0; // Follow live cursor forward
+      simState.viewEndOffset = 0; simState.hoverIdx = -1; // Follow live cursor forward
       simUpdateHud();
       drawSimChart();
       if (simState.curIdx >= simState.endIdx) simSettle();
@@ -7691,7 +7790,7 @@
       if (!dd) return;
       const curVal = target === 'main' ? mainIndId : (subSlots[parseInt(target.replace('sub', ''), 10)] || 'VOL');
       const items = target === 'main'
-        ? [['builtin_vegas', '威加斯隧道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
+        ? [['builtin_vegas', '微加斯通道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
         : [['VOL', '成交量 VOL'], ['MACD', 'MACD'], ['KDJ', 'KDJ'], ['SKDJ', 'SKDJ'], ['RSI', 'RSI'], ...customFormulas.filter(f => f.scope !== 'main').map(f => [f.id, f.name])];
       dd.innerHTML = items.map(([id, nm]) => `<button type="button" data-sind="${id}" class="${curVal === id ? 'active' : ''}">${nm}</button>`).join('');
       dd.style.display = 'flex';
@@ -7889,7 +7988,7 @@
         }
       };
 
-      const mainLbl = mainIndId === 'builtin_vegas' ? '威加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
+      const mainLbl = mainIndId === 'builtin_vegas' ? '微加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
       drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts.slice(0, 6));
 
       const renderSub = (id, yTop, sH, slotIdx) => {
@@ -8003,11 +8102,31 @@
       };
       for (let i = 0; i < subCnt; i++) renderSub(subSlots[i] || DEFAULT_SUB_SLOTS[i] || 'VOL', subTops[i], subHs[i], i);
 
-      // Date labels at bottom
+      const isBlind = (simState.mode === 'random' && !simState.settled);
+      const localHover = (simState.hoverIdx >= startOff && simState.hoverIdx < endPos && (simState.tf || '1d') === '1d') ? (simState.hoverIdx - startOff) : -1;
+      if (localHover >= 0 && localHover < bars.length) {
+        const hx = xB(localHover), hbar = bars[localHover], hy = yP(hbar.close);
+        ctx.strokeStyle = 'rgba(125,211,252,0.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, H - padB); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(padL + plotW, hy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.fill();
+        const tag = isBlind ? `第 ${simState.hoverIdx + 1} 根（盲測隱藏）` : hbar.date;
+        ctx.font = 'bold 8.5px monospace';
+        const tw = ctx.measureText(tag).width + 8;
+        const tx = Math.max(padL, Math.min(padL + plotW - tw, hx - tw / 2));
+        ctx.fillStyle = 'rgba(15,23,42,0.92)'; ctx.fillRect(tx, padT + mainH + 1, tw, 12);
+        ctx.fillStyle = '#7dd3fc'; ctx.fillText(tag, tx + 4, padT + mainH + 10);
+      }
       ctx.fillStyle = '#64748b'; ctx.font = '8.5px monospace';
       if (bars.length > 0) {
-        ctx.fillText(bars[0].date, padL, H - 3);
-        ctx.fillText(hb.date, Math.max(padL + 80, padL + plotW - 58), H - 3);
+        if (isBlind) {
+          ctx.fillText(`第 ${startOff + 1} 根`, padL, H - 3);
+          ctx.fillText(`盲測隱藏`, Math.max(padL + 80, padL + plotW - 44), H - 3);
+        } else {
+          ctx.fillText(bars[0].date, padL, H - 3);
+          ctx.fillText(hb.date, Math.max(padL + 80, padL + plotW - 58), H - 3);
+        }
       }
     }
 
@@ -8098,7 +8217,7 @@
       });
       const resetBtn = document.getElementById('simResetStatsBtn');
       if (resetBtn) resetBtn.addEventListener('click', () => {
-        localStorage.removeItem(SIM_STATS_KEY);
+        saveSimStats(SIM_EMPTY_ST());
         renderSimLobby();
         showToast('已清除歷史模擬戰績');
       });
@@ -8130,6 +8249,18 @@
       const simCanvas = document.getElementById('simCanvas');
       if (simCanvas) {
         let sDragging = false, sStartX = 0, sStartOff = 0, sPinchDist = 0, sStartVis = 85;
+        const setSimHoverAt = (clientX) => {
+          if ((simState.tf || '1d') !== '1d' || !simState.bars.length) return;
+          const rect = simCanvas.getBoundingClientRect();
+          const availLen = simState.curIdx + 1;
+          const visN = Math.max(15, Math.min(availLen, simState.visibleCount || 85));
+          const endPos = availLen - (simState.viewEndOffset || 0);
+          const startOff = Math.max(0, endPos - visN);
+          const plotW = Math.max(10, rect.width - 49);
+          const idxInVis = Math.max(0, Math.min(endPos - startOff - 1, Math.floor((clientX - rect.left - 5) / (plotW / Math.max(1, endPos - startOff)))));
+          simState.hoverIdx = startOff + idxInVis;
+          simUpdateHud(); drawSimChart();
+        };
         simCanvas.addEventListener('click', e => {
           const rect = simCanvas.getBoundingClientRect();
           const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
@@ -8139,7 +8270,10 @@
             }
           }
           const dd = document.getElementById('simIndDropdown'); if (dd) dd.style.display = 'none';
+          setSimHoverAt(e.clientX);
         });
+        simCanvas.addEventListener('mousemove', e => { if (!sDragging) setSimHoverAt(e.clientX); });
+        simCanvas.addEventListener('mouseleave', () => { if (simState.hoverIdx >= 0) { simState.hoverIdx = -1; simUpdateHud(); drawSimChart(); } });
         simCanvas.addEventListener('wheel', e => {
           e.preventDefault();
           simState.visibleCount = Math.max(18, Math.min(300, Math.round(simState.visibleCount * (e.deltaY > 0 ? 1.15 : 0.87))));
@@ -8358,7 +8492,7 @@
         setLiveStatusNote('已關閉（使用盤後資料）', false);
         return;
       }
-      const cur = (currentCode && !currentCode.startsWith('SEC_') && currentCode !== 'TAIEX' && currentCode !== 'TPEX') ? currentCode : null;
+      const cur = (currentCode && !currentCode.startsWith('SEC_')) ? currentCode : null;
       if (!cur) return;
       const base = liveWorkerCfg.url.replace(/\/+$/, '');
       const twToday = getTwTodayStr();
@@ -8366,7 +8500,8 @@
       try {
         // On manual refresh or non-fs K-line tab, also refresh quote snapshot
         const needQuote = force || currentTf !== 'fs';
-        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(cur)}`)];
+        const apiSym = cur === 'TAIEX' ? 'IX0001' : (cur === 'TPEX' ? 'IX0043' : cur);
+        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}`)];
         if (needQuote) tasks.push(safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(cur)}`));
         const [iData, qData] = await Promise.all(tasks);
         const s = stockDB[cur];
@@ -8486,7 +8621,7 @@
         const badge = document.getElementById('homeIdxLiveBadge');
         if (badge) {
           const hms = new Date().toTimeString().slice(0, 8);
-          badge.textContent = `● 指數盤中即時 · ${hms}（TWSE 免費直連）`;
+          badge.textContent = `● 資料時間：${twToday} ${hms.slice(0,5)}（盤中即時 · TWSE）`;
           badge.style.color = '#2dd4bf';
         }
         if (updated && (currentCode === 'TAIEX' || currentCode === 'TPEX')) {
@@ -8771,6 +8906,29 @@
         <button class="home-mini-btn" id="closeSnapLimitBtn" type="button">✕</button>
       </div>
       <div id="snapLimitList" style="max-height:58vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+    </div>
+  </div>
+  <div class="bz-modal-bg" id="simUserModal">
+    <div class="bz-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:0.9rem;font-weight:800;color:#fff;">👤 模擬玩家管理（獨立資金與戰績）</span>
+        <button class="home-mini-btn" id="closeSimUserBtn" type="button">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input id="simNewUserInput" type="text" placeholder="輸入新玩家名稱（例：小明）" style="flex:1;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:6px 8px;color:#fff;font-size:0.78rem;" />
+        <button class="action-btn primary" id="simAddUserBtn" type="button" style="padding:6px 12px;font-size:0.76rem;">新增</button>
+      </div>
+      <div id="simUserList" style="display:flex;flex-direction:column;gap:5px;max-height:50vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+  <div class="bz-modal-bg" id="simRankModal">
+    <div class="bz-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:0.92rem;font-weight:800;color:#fde047;">🏆 模擬交易排行榜</span>
+        <button class="home-mini-btn" id="closeSimRankBtn" type="button">✕</button>
+      </div>
+      <div style="font-size:0.68rem;color:#94a3b8;">依當前總資金（初始 NT$1,000,000）由高至低排序</div>
+      <div id="simRankList" style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;"></div>
     </div>
   </div>
 </body>

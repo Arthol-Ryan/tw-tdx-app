@@ -137,7 +137,9 @@ export default {
     }
 
     if (path === "/intraday") {
-      const sym = (url.searchParams.get("symbol") || "").trim();
+      const rawSym = (url.searchParams.get("symbol") || "").trim();
+      const idxMap = { TAIEX: "IX0001", t00: "IX0001", "^TWII": "IX0001", TPEX: "IX0043", o00: "IX0043", "^TWOII": "IX0043" };
+      const sym = idxMap[rawSym] || idxMap[rawSym.toUpperCase()] || rawSym;
       if (!sym) return jsonResp({ error: "missing symbol" }, 400, headers);
       if (!apiKey) {
         const quotes = await fetchTwseQuotes(sym);
