@@ -1380,6 +1380,79 @@
       margin-bottom: 8px !important;
     }
 
+  
+    /* === 選股頁：上方兩張策略卡精簡高度並固定，僅下方股票結果清單獨立上下捲動 === */
+    #panelScreener.active {
+      display: flex !important;
+      flex-direction: column !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      padding: 6px 8px 0 !important;
+      box-sizing: border-box !important;
+    }
+    #panelScreener .sf-sub-switch {
+      flex-shrink: 0 !important;
+      margin-bottom: 6px !important;
+      padding: 2px !important;
+    }
+    #panelScreener .sf-sub-btn {
+      height: 28px !important;
+      font-size: 0.76rem !important;
+    }
+    #panelScreener .sf-two-col-row {
+      flex-shrink: 0 !important;
+      gap: 6px !important;
+      margin-bottom: 6px !important;
+    }
+    #panelScreener .sf-two-col-row > .card,
+    #panelScreener .sf-two-col-row > div {
+      padding: 7px 8px !important;
+      border-radius: 10px !important;
+    }
+    #panelScreener .sf-two-col-row .card-title {
+      font-size: 0.76rem !important;
+      line-height: 1.2 !important;
+      margin-bottom: 4px !important;
+    }
+    #panelScreener .sf-two-col-row .form-row {
+      margin-bottom: 3px !important;
+      gap: 3px !important;
+    }
+    #panelScreener .sf-two-col-row select {
+      height: 26px !important;
+      font-size: 0.7rem !important;
+      padding: 0 5px !important;
+      margin-bottom: 3px !important;
+      border-radius: 6px !important;
+    }
+    #panelScreener #vegasScanSummary,
+    #panelScreener #screenerSummary {
+      font-size: 0.65rem !important;
+      line-height: 1.25 !important;
+      margin: 2px 0 4px !important;
+    }
+    #panelScreener .sf-two-col-row button.action-btn {
+      height: 28px !important;
+      font-size: 0.73rem !important;
+      padding: 0 8px !important;
+      border-radius: 7px !important;
+    }
+    #panelScreener #screenerList {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 6px !important;
+      margin-top: 0 !important;
+      padding-bottom: 14px !important;
+    }
+    #panelScreener #screenerList > * {
+      flex-shrink: 0 !important;
+    }
+
   </style>
 </head>
 <body>
