@@ -1724,30 +1724,94 @@
         if (acc) grouped.push(acc);
         out = grouped;
       } else if (tf.endsWith('m')) {
-        const mins = parseInt(tf, 10), barsPerDay = Math.max(2, Math.floor(270 / mins));
-        const recentDays = base.slice(-Math.min(base.length, mins >= 60 ? 60 : 18));
-        const rand = mulberry32(parseInt(stock.code, 10) * 31 + mins);
-        const intra = [];
-        for (const d of recentDays) {
-          let p = d.open;
-          for (let k = 0; k < barsPerDay; k++) {
-            const tMin = 540 + k * mins;
-            const hh = String(Math.floor(tMin / 60)).padStart(2, '0'), mm = String(tMin % 60).padStart(2, '0');
-            const target = d.open + (d.close - d.open) * ((k + 1) / barsPerDay);
-            const c = k === barsPerDay - 1 ? d.close : +(target + (rand() - 0.5) * (d.high - d.low) * 0.45).toFixed(2);
-            const h = +Math.min(d.high, Math.max(p, c) + rand() * (d.high - d.low) * 0.25).toFixed(2);
-            const l = +Math.max(d.low, Math.min(p, c) - rand() * (d.high - d.low) * 0.25).toFixed(2);
-            intra.push({
-              date: `${d.date.slice(5)} ${hh}:${mm}`, open: +p.toFixed(2), high: h, low: l, close: c,
-              volume: Math.max(1, Math.round(d.volume / barsPerDay * (0.6 + rand() * 0.8))),
-              foreign: Math.round(d.foreign / barsPerDay), trust: Math.round(d.trust / barsPerDay),
-              dealer: Math.round(d.dealer / barsPerDay), inst: Math.round(d.inst / barsPerDay),
-              mainNet: Math.round(d.mainNet / barsPerDay), tdcc: d.tdcc
+        const mins = Math.max(1, parseInt(tf, 10) || 5);
+        const dailyByDate = new Map(base.map(d => [d.date, d]));
+        const aggMap = new Map();
+        const pushBucket = (dtStr, hhmm, o, h, l, c, v) => {
+          const parts = String(hhmm || '09:00').split(':');
+          const tot = (parseInt(parts[0], 10) || 9) * 60 + (parseInt(parts[1], 10) || 0);
+          if (tot < 540 || tot > 810) return;
+          const bStart = 540 + Math.floor((tot - 540) / mins) * mins;
+          const bKey = `${dtStr} ${String(Math.floor(bStart / 60)).padStart(2, '0')}:${String(bStart % 60).padStart(2, '0')}`;
+          const prev = aggMap.get(bKey);
+          if (!prev) {
+            const db = dailyByDate.get(dtStr) || {};
+            aggMap.set(bKey, {
+              date: `${dtStr.slice(5)} ${bKey.slice(11)}`,
+              _sort: bKey,
+              _real: true,
+              open: o, high: h, low: l, close: c, volume: v,
+              foreign: db.foreign || 0, trust: db.trust || 0, dealer: db.dealer || 0,
+              inst: db.inst || 0, mainNet: db.mainNet || 0, tdcc: db.tdcc
             });
-            p = c;
+          } else {
+            prev.high = Math.max(prev.high, h);
+            prev.low = Math.min(prev.low, l);
+            prev.close = c;
+            prev.volume += v;
+          }
+        };
+
+        // 1) Older real 5m bars (only if not overridden by intraday1m for that date)
+        const real1mDates = new Set(
+          (stock.intraday1m && typeof stock.intraday1m === 'object')
+            ? Object.keys(stock.intraday1m).filter(k => Array.isArray(stock.intraday1m[k]) && stock.intraday1m[k].length >= 1)
+            : []
+        );
+        if (Array.isArray(stock.bars5m) && stock.bars5m.length) {
+          for (const b of stock.bars5m) {
+            const sp = String(b.date || '').trim().split(/\s+/);
+            const dtStr = sp[0] || '';
+            const hhmm = (sp[1] || '09:00').slice(0, 5);
+            if (!dtStr || real1mDates.has(dtStr)) continue;
+            const c = Number(b.close || 0);
+            if (c <= 0) continue;
+            pushBucket(dtStr, hhmm, Number(b.open || c), Number(b.high || c), Number(b.low || c), c, Math.max(0, Number(b.volume || 0)));
           }
         }
-        out = intra;
+        // 2) Real Fugle 1m candles (strictly ascending, stops at exact latest live minute — NEVER padded!)
+        if (real1mDates.size) {
+          Array.from(real1mDates).sort().forEach(dtStr => {
+            const rows = stock.intraday1m[dtStr] || [];
+            const sorted = rows.slice().sort((a, b) => String(a[0] || '').localeCompare(String(b[0] || '')));
+            for (const row of sorted) {
+              const hhmm = String((row || [])[0] || '').slice(0, 5);
+              const p = Number((row || [])[1] || 0);
+              const v = Math.max(0, Number((row || [])[2] || 0));
+              if (hhmm && p > 0) pushBucket(dtStr, hhmm, p, p, p, p, v);
+            }
+          });
+        }
+        if (aggMap.size > 0) {
+          out = Array.from(aggMap.values()).sort((a, b) => a._sort.localeCompare(b._sort));
+        } else {
+          // Only fall back to synthetic preview for non-live historical days when zero real intraday exists
+          const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+          const recentDays = base.filter(d => d.date !== twToday).slice(-Math.min(base.length, mins >= 60 ? 60 : 12));
+          const barsPerDay = Math.max(2, Math.floor(270 / mins));
+          const rand = mulberry32(parseInt(stock.code, 10) * 31 + mins);
+          const intra = [];
+          for (const d of recentDays) {
+            let p = d.open;
+            for (let k = 0; k < barsPerDay; k++) {
+              const tMin = 540 + k * mins;
+              const hh = String(Math.floor(tMin / 60)).padStart(2, '0'), mm = String(tMin % 60).padStart(2, '0');
+              const target = d.open + (d.close - d.open) * ((k + 1) / barsPerDay);
+              const c = k === barsPerDay - 1 ? d.close : +(target + (rand() - 0.5) * (d.high - d.low) * 0.45).toFixed(2);
+              const h = +Math.min(d.high, Math.max(p, c) + rand() * (d.high - d.low) * 0.25).toFixed(2);
+              const l = +Math.max(d.low, Math.min(p, c) - rand() * (d.high - d.low) * 0.25).toFixed(2);
+              intra.push({
+                date: `${d.date.slice(5)} ${hh}:${mm}`, open: +p.toFixed(2), high: h, low: l, close: c,
+                volume: Math.max(1, Math.round(d.volume / barsPerDay * (0.6 + rand() * 0.8))),
+                foreign: Math.round(d.foreign / barsPerDay), trust: Math.round(d.trust / barsPerDay),
+                dealer: Math.round(d.dealer / barsPerDay), inst: Math.round(d.inst / barsPerDay),
+                mainNet: Math.round(d.mainNet / barsPerDay), tdcc: d.tdcc
+              });
+              p = c;
+            }
+          }
+          out = intra;
+        }
       }
       stock.cache[key] = out;
       return out;
@@ -3407,7 +3471,9 @@
         const availDates = Object.keys(stock.intraday1m).filter(k => Array.isArray(stock.intraday1m[k]) && (stock.intraday1m[k].length >= 5 || (k === stock._liveDate && stock.intraday1m[k].length >= 1))).sort();
         if (availDates.length) {
           const picked = availDates.slice(-days);
-          sourceLabel = picked.length > 1 ? `Fugle真實分時(${picked.length}日)` : 'Fugle真實分時';
+          const twTodayLbl = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+          const hasLiveToday = picked.includes(stock._liveDate) && stock._liveDate === twTodayLbl;
+          sourceLabel = picked.length > 1 ? `Fugle真實分時(${picked.length}日)` : (hasLiveToday ? '盤中即時 · 真實分時' : 'Fugle真實分時');
           dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
           const firstP1 = Number((stock.intraday1m[picked[0]][0] || [])[1] || 0);
           prevClose = findPrevCloseForDate(picked[0], firstP1);

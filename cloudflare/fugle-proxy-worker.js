@@ -150,12 +150,24 @@ export default {
         ]);
         const cData = cResp.ok ? await cResp.json() : {};
         const tData = tResp.ok ? await tResp.json() : {};
+        const toTwHHMM = (isoStr) => {
+          const s = String(isoStr || "");
+          if (!s) return "";
+          if (s.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(s)) {
+            const dt = new Date(s);
+            if (!isNaN(dt.getTime())) {
+              const tw = new Date(dt.getTime() + 8 * 3600000);
+              return `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
+            }
+          }
+          return s.slice(11, 16);
+        };
         const date = String(cData.date || tData.date || "").slice(0, 10);
         const candles = (cData.data || []).map(x => [
-          String(x.date || "").slice(11, 16),
+          toTwHHMM(x.date),
           Number(x.close || x.open || 0),
           Number(x.volume || 0)
-        ]).filter(x => x[1] > 0);
+        ]).filter(x => x[0] && x[1] > 0).sort((a, b) => a[0].localeCompare(b[0]));
 
         // Order flow classified by single-trade amount (NTD): >=300w XL, >=100w L, >=30w M, <30w S
         const of = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
