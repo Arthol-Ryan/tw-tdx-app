@@ -724,21 +724,21 @@
     .bz-rc-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:2px; text-align:center; }
     .bz-rc-v { font-size:0.78rem; font-weight:800; font-variant-numeric:tabular-nums; }
     .bz-rc-l { font-size:0.6rem; color:#64748b; }
-    .bz-play-hdr { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(90deg,#1e1b4b,#312e81); border:1px solid #4338ca; border-radius:8px; padding:5px 8px; gap:6px; flex-shrink:0; }
-    .bz-q-strip { display:grid; grid-template-columns:1.15fr 1fr 1fr 0.9fr; gap:4px; background:#0b1220; border:1px solid #1e293b; border-radius:7px; padding:4px 7px; font-size:0.68rem; font-variant-numeric:tabular-nums; flex-shrink:0; }
-    .bz-zoom-bar { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; gap:6px; z-index:12; pointer-events:auto; }
-    .bz-zbtn { width:30px; height:30px; border-radius:999px; border:1px solid rgba(148,163,184,0.45); background:rgba(15,23,42,0.82); color:#e2e8f0; font-size:0.95rem; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(4px); }
+    .bz-play-hdr { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(90deg,#1e1b4b,#312e81); border:1px solid #4338ca; border-radius:7px; padding:3px 7px; gap:5px; flex-shrink:0; }
+    .bz-q-strip { display:grid; grid-template-columns:1.15fr 1fr 1fr 0.9fr; gap:3px; background:#0b1220; border:1px solid #1e293b; border-radius:6px; padding:3px 6px; font-size:0.64rem; line-height:1.2; font-variant-numeric:tabular-nums; flex-shrink:0; }
+    .bz-zoom-bar { position:absolute; left:50%; top:120px; transform:translateX(-50%); display:flex; gap:5px; z-index:12; pointer-events:auto; }
+    .bz-zbtn { width:24px; height:24px; border-radius:999px; border:1px solid rgba(148,163,184,0.42); background:rgba(15,23,42,0.78); color:#e2e8f0; font-size:0.82rem; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(4px); }
     .bz-zbtn:active { background:#2563eb; color:#fff; }
-    .bz-trade-bar { display:grid; grid-template-columns:1.2fr 1fr 1.1fr; gap:6px; flex-shrink:0; }
-    .bz-tbtn { border:none; border-radius:8px; padding:8px 6px; color:#fff; font-weight:800; font-size:0.82rem; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.2; }
-    .bz-tbtn small { font-size:0.64rem; font-weight:600; opacity:0.92; margin-top:1px; }
+    .bz-trade-bar { display:grid; grid-template-columns:1.2fr 1fr 1.1fr; gap:5px; flex-shrink:0; }
+    .bz-tbtn { border:none; border-radius:7px; padding:5px 4px; color:#fff; font-weight:800; font-size:0.78rem; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; }
+    .bz-tbtn small { font-size:0.6rem; font-weight:600; opacity:0.92; margin-top:1px; }
     .bz-tbtn.buy { background:linear-gradient(135deg,#dc2626,#b91c1c); }
     .bz-tbtn.sell { background:linear-gradient(135deg,#059669,#047857); }
     .bz-tbtn.sell:disabled { background:#1e293b; color:#64748b; }
     .bz-tbtn.hold { background:linear-gradient(135deg,#4f46e5,#3730a3); }
-    .bz-bot-stats { display:grid; grid-template-columns:repeat(4,1fr); background:linear-gradient(90deg,#1e1b4b,#312e81); border:1px solid #4338ca; border-radius:8px; padding:6px 4px; text-align:center; flex-shrink:0; }
-    .bz-bs-v { font-size:0.82rem; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
-    .bz-bs-l { font-size:0.62rem; color:#c7d2fe; margin-top:1px; }
+    .bz-bot-stats { display:grid; grid-template-columns:repeat(4,1fr); background:linear-gradient(90deg,#1e1b4b,#312e81); border:1px solid #4338ca; border-radius:7px; padding:4px 3px; text-align:center; flex-shrink:0; }
+    .bz-bs-v { font-size:0.76rem; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+    .bz-bs-l { font-size:0.58rem; color:#c7d2fe; margin-top:0; }
     .bz-cfg-row { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#0f172a; border:1px solid #1e293b; border-radius:9px; padding:8px 10px; font-size:0.78rem; color:#e2e8f0; }
     .bz-seg { display:flex; gap:4px; flex-wrap:wrap; }
     .bz-seg button { background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:999px; padding:3px 9px; font-size:0.72rem; font-weight:700; cursor:pointer; }
@@ -7719,7 +7719,7 @@
       const subCnt = Math.max(1, Math.min(5, Number(subChartCount) || 3));
       const wrap = document.getElementById('simCanvasWrap');
       const wrapH = wrap ? wrap.getBoundingClientRect().height : 0;
-      const minH = subCnt <= 2 ? 0 : (subCnt === 3 ? 390 : (subCnt === 4 ? 500 : 620));
+      const minH = subCnt <= 2 ? 0 : (subCnt === 3 ? 420 : (subCnt === 4 ? 540 : 660));
       canvas.style.height = (minH > 0 && wrapH < minH) ? (minH + 'px') : '100%';
       const rect = canvas.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
@@ -7744,20 +7744,28 @@
       const bi = computeBuiltins(avail);
       const gIdx = endPos - 1;
       const hb = bars[bars.length - 1];
+      const P = indParams;
 
       const W = rect.width, H = rect.height;
-      const padL = 5, padR = 44, padT = 10, padB = 14;
+      const padL = 5, padR = 44, padT = 16, padB = 14;
       const plotW = W - padL - padR, usableH = H - padT - padB;
-      const gap = 14;
-      const mainRatio = subCnt === 1 ? 0.68 : (subCnt === 2 ? 0.54 : (subCnt === 3 ? 0.44 : (subCnt === 4 ? 0.36 : 0.30)));
+      const gap = 16;
+      const mainRatio = subCnt === 1 ? 0.66 : (subCnt === 2 ? 0.54 : (subCnt === 3 ? 0.45 : (subCnt === 4 ? 0.37 : 0.31)));
       const mainH = usableH * mainRatio;
-      const eachSubH = Math.max(40, usableH - mainH - gap * subCnt) / subCnt;
+      const eachSubH = Math.max(38, usableH - mainH - gap * subCnt) / subCnt;
       const subTops = [], subHs = [];
       let curY = padT + mainH + gap;
       for (let i = 0; i < subCnt; i++) {
         subTops.push(curY);
         subHs.push(i === subCnt - 1 ? Math.max(24, (padT + usableH) - curY) : eachSubH);
         curY += subHs[i] + gap;
+      }
+
+      // Anchor floating « ‹ › + − buttons neatly along bottom edge of main chart
+      const zb = document.getElementById('simZoomBar');
+      if (zb) {
+        zb.style.top = Math.max(padT + 20, Math.round(padT + mainH - 27)) + 'px';
+        zb.style.bottom = 'auto';
       }
 
       const step = plotW / bars.length, cw = Math.max(1.6, step * 0.68);
@@ -7776,6 +7784,7 @@
       }
 
       const drawLine = (arr, col, lw = 1.1) => {
+        if (!arr) return;
         ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); let st = false;
         for (let i = 0; i < bars.length; i++) {
           const v = arr[startOff + i]; if (v == null || !isFinite(v)) { st = false; continue; }
@@ -7783,10 +7792,51 @@
         }
         ctx.stroke();
       };
-      if (mainIndId === 'builtin_vegas') EMA_CONFIG.forEach(ec => { if (ec.on) drawLine(bi.emas[ec.period], ec.color, ec.period >= 144 ? 1.25 : 1.0); });
-      else if (mainIndId === 'builtin_boll') { drawLine(bi.bollUp, '#facc15', 1.1); drawLine(bi.bollMid, '#38bdf8', 1.1); drawLine(bi.bollLo, '#c084fc', 1.1); }
-      else { drawLine(bi.ma5, '#ffffff', 1.05); drawLine(bi.ma10, '#facc15', 1.05); drawLine(bi.ma20, '#38bdf8', 1.05); drawLine(bi.ma60, '#c084fc', 1.05); }
 
+      const mainLegendParts = [];
+      if (mainIndId === 'builtin_vegas') {
+        EMA_CONFIG.forEach(ec => {
+          if (!ec.on) return;
+          drawLine(bi.emas[ec.period], ec.color, ec.period >= 144 ? 1.25 : 1.0);
+          const v = bi.emas[ec.period][gIdx];
+          if (v != null && isFinite(v)) mainLegendParts.push([`E${ec.period}:${v.toFixed(1)}`, ec.color]);
+        });
+      } else if (mainIndId === 'builtin_boll') {
+        drawLine(bi.bollUp, '#facc15', 1.1); drawLine(bi.bollMid, '#38bdf8', 1.1); drawLine(bi.bollLo, '#c084fc', 1.1);
+        if (bi.bollUp[gIdx] != null) mainLegendParts.push([`UP:${bi.bollUp[gIdx].toFixed(1)}`, '#facc15']);
+        if (bi.bollMid[gIdx] != null) mainLegendParts.push([`MID:${bi.bollMid[gIdx].toFixed(1)}`, '#38bdf8']);
+        if (bi.bollLo[gIdx] != null) mainLegendParts.push([`DN:${bi.bollLo[gIdx].toFixed(1)}`, '#c084fc']);
+      } else if (mainIndId === 'builtin_sar') {
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        const rad = Math.max(1.6, Math.min(3.2, cw * 0.28));
+        for (let i = 0; i < bars.length; i++) {
+          const v = bi.sar[startOff + i]; if (v == null || !isFinite(v)) continue;
+          ctx.fillStyle = bi.sarUp[startOff + i] ? '#f23645' : '#00d2d3';
+          ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        const sv = bi.sar[gIdx];
+        if (sv != null && isFinite(sv)) mainLegendParts.push([`SAR:${sv.toFixed(2)}`, bi.sarUp[gIdx] ? '#f23645' : '#00d2d3']);
+      } else {
+        const cfMain = (typeof customFormulas !== 'undefined') ? customFormulas.find(f => f.id === mainIndId) : null;
+        if (cfMain && typeof compileAndRunFormula === 'function') {
+          const res = compileAndRunFormula(cfMain.code, avail);
+          if (res && res.ok) {
+            Object.entries(res.lines || {}).forEach(([k, arr], ki) => {
+              const col = (res.lineStyles && res.lineStyles[k] && res.lineStyles[k].color) || LINE_COLORS[ki % LINE_COLORS.length];
+              drawLine(arr, col, 1.15);
+              const v = arr[gIdx]; if (v != null && isFinite(v)) mainLegendParts.push([`${k}:${Number(v).toFixed(1)}`, col]);
+            });
+          }
+        } else {
+          [[bi.ma5, '#ffffff', 'M' + P.ma1], [bi.ma10, '#facc15', 'M' + P.ma2], [bi.ma20, '#38bdf8', 'M' + P.ma3], [bi.ma60, '#c084fc', 'M' + P.ma4]].forEach(([a, c, lb]) => {
+            drawLine(a, c, 1.05);
+            if (a[gIdx] != null && isFinite(a[gIdx])) mainLegendParts.push([`${lb}:${a[gIdx].toFixed(1)}`, c]);
+          });
+        }
+      }
+
+      // Draw candles
       bars.forEach((b, i) => {
         const x = xB(i), up = b.close >= b.open, col = up ? '#f23645' : '#10b981';
         ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
@@ -7795,84 +7845,166 @@
         if (up) ctx.strokeRect(x - cw / 2, top, cw, bh); else ctx.fillRect(x - cw / 2, top, cw, bh);
       });
 
-      // Plot trade markers (B/S) on daily bars
+      // Trade markers (B/S) on daily bars
       if ((simState.tf || '1d') === '1d' && simState.trades.length) {
         simState.trades.forEach(t => {
           const i = t.idx - startOff;
           if (i < 0 || i >= bars.length) return;
           const x = xB(i), isB = t.side === 'BUY';
-          const y = isB ? yP(bars[i].low) + 12 : yP(bars[i].high) - 12;
+          const y = isB ? yP(bars[i].low) + 11 : yP(bars[i].high) - 11;
           ctx.fillStyle = isB ? '#f23645' : '#10b981';
-          ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+          ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(isB ? 'B' : 'S', x, y + 3);
         });
         ctx.textAlign = 'left';
       }
 
-      // Vertical dashed cursor line on round start bar
+      // Round start dashed marker
       if ((simState.tf || '1d') === '1d') {
         const siBar = simState.startIdx - startOff;
         if (siBar >= 0 && siBar < bars.length) {
           const sx = xB(siBar);
-          ctx.strokeStyle = 'rgba(250,204,21,0.5)'; ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(250,204,21,0.45)'; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(sx, padT); ctx.lineTo(sx, padT + mainH); ctx.stroke();
           ctx.setLineDash([]);
         }
       }
 
       window._simIndHitboxes = [];
-      const drawBadge = (target, label, yTop) => {
+      const drawBadgeWithLegend = (target, label, yTop, parts) => {
         ctx.font = 'bold 9.5px sans-serif';
-        const w = Math.max(38, ctx.measureText(label).width + 12);
-        ctx.fillStyle = 'rgba(30,41,59,0.88)'; ctx.fillRect(padL, yTop + 1, w, 14);
-        ctx.fillStyle = '#7dd3fc'; ctx.fillText(label, padL + 5, yTop + 11.5);
-        window._simIndHitboxes.push({ target, x: padL, y: yTop, w, h: 16 });
+        const w = Math.max(38, ctx.measureText(label).width + 10);
+        ctx.fillStyle = 'rgba(30,41,59,0.9)'; ctx.fillRect(padL, yTop, w, 13);
+        ctx.fillStyle = '#7dd3fc'; ctx.fillText(label, padL + 4, yTop + 10);
+        window._simIndHitboxes.push({ target, x: padL, y: yTop, w, h: 15 });
+        let lx = padL + w + 5;
+        ctx.font = '9px monospace';
+        for (const [txt, col] of (parts || [])) {
+          const tw = ctx.measureText(txt).width;
+          if (lx + tw > padL + plotW) break;
+          ctx.fillStyle = col;
+          ctx.fillText(txt, lx, yTop + 10);
+          lx += tw + 6;
+        }
       };
-      const mainLbl = mainIndId === 'builtin_vegas' ? '威加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : 'MA▾'));
-      drawBadge('main', mainLbl, padT);
+
+      const mainLbl = mainIndId === 'builtin_vegas' ? '威加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
+      drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts.slice(0, 6));
 
       const renderSub = (id, yTop, sH, slotIdx) => {
-        drawBadge('sub' + slotIdx, `${id}▾`, yTop - 13);
+        ctx.strokeStyle = 'rgba(139,148,158,0.1)';
+        ctx.beginPath(); ctx.moveTo(padL, yTop); ctx.lineTo(padL + plotW, yTop); ctx.stroke();
+        const fmtV = v => v >= 10000 ? (v / 10000).toFixed(1) + '萬' : Math.round(v).toString();
+        const legend = [];
+
         if (id === 'VOL') {
           let maxV = 1; bars.forEach(b => { if (b.volume > maxV) maxV = b.volume; });
           bars.forEach((b, i) => {
-            const h = (b.volume / maxV) * (sH - 4);
+            const h = (b.volume / maxV) * (sH - 3);
             ctx.fillStyle = b.close >= b.open ? 'rgba(242,54,69,0.85)' : 'rgba(16,185,129,0.85)';
-            ctx.fillRect(xB(i) - cw / 2, yTop + sH - h, cw, h);
+            ctx.fillRect(xB(i) - cw / 2, yTop + sH - h, cw, Math.max(1, h));
           });
+          const drawVL = (arr, col) => {
+            if (!arr) return;
+            ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.beginPath(); let st = false;
+            for (let i = 0; i < bars.length; i++) {
+              const v = arr[startOff + i]; if (v == null || !isFinite(v)) { st = false; continue; }
+              const x = xB(i), y = yTop + sH - (v / maxV) * (sH - 3);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          };
+          drawVL(bi.volMa5, '#facc15'); drawVL(bi.volMa10, '#c084fc');
+          ctx.fillStyle = '#58a6ff'; ctx.font = '8.5px monospace';
+          ctx.fillText(fmtV(maxV), padL + plotW + 3, yTop + 8);
+          legend.push([`V:${fmtV(hb.volume)}`, '#e2e8f0']);
+          if (bi.volMa5[gIdx] != null) legend.push([`M${P.volMa1}:${fmtV(bi.volMa5[gIdx])}`, '#facc15']);
+          if (bi.volMa10[gIdx] != null) legend.push([`M${P.volMa2}:${fmtV(bi.volMa10[gIdx])}`, '#c084fc']);
         } else if (id === 'MACD') {
           let mx = 0.01;
           for (let i = 0; i < bars.length; i++) {
             const g = startOff + i;
-            mx = Math.max(mx, Math.abs(bi.DIF[g] || 0), Math.abs(bi.DEA[g] || 0), Math.abs(bi.HIST[g] || 0));
+            mx = Math.max(mx, Math.abs(bi.DIF[g] || 0), Math.abs(bi.DEA[g] || 0), Math.abs(bi.OSC[g] || 0));
           }
           const ym = v => yTop + sH / 2 - (v / mx) * (sH * 0.44);
+          ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.beginPath(); ctx.moveTo(padL, ym(0)); ctx.lineTo(padL + plotW, ym(0)); ctx.stroke();
           for (let i = 0; i < bars.length; i++) {
-            const hv = bi.HIST[startOff + i] || 0;
+            const hv = bi.OSC[startOff + i] || 0;
             ctx.fillStyle = hv >= 0 ? '#f23645' : '#10b981';
             const y0 = ym(0), y1 = ym(hv);
             ctx.fillRect(xB(i) - cw / 3, Math.min(y0, y1), Math.max(1.2, cw * 0.66), Math.max(1, Math.abs(y1 - y0)));
           }
-          const drawS = (arr, col) => { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); bars.forEach((_, i) => { const x = xB(i), y = ym(arr[startOff + i] || 0); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); };
+          const drawS = (arr, col) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.05; ctx.beginPath();
+            bars.forEach((_, i) => { const x = xB(i), y = ym(arr[startOff + i] || 0); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          };
           drawS(bi.DIF, '#facc15'); drawS(bi.DEA, '#38bdf8');
+          ctx.fillStyle = '#58a6ff'; ctx.font = '8.5px monospace';
+          ctx.fillText(mx.toFixed(2), padL + plotW + 3, yTop + 8);
+          ctx.fillText((-mx).toFixed(2), padL + plotW + 3, yTop + sH - 2);
+          legend.push([`(${P.macdFast},${P.macdSlow},${P.macdSig})`, '#94a3b8']);
+          legend.push([`DIF:${(bi.DIF[gIdx] || 0).toFixed(2)}`, '#facc15']);
+          legend.push([`DEA:${(bi.DEA[gIdx] || 0).toFixed(2)}`, '#38bdf8']);
+          legend.push([`OSC:${(bi.OSC[gIdx] || 0).toFixed(2)}`, (bi.OSC[gIdx] || 0) >= 0 ? '#f23645' : '#10b981']);
         } else if (id === 'KDJ' || id === 'SKDJ') {
-          const arrs = id === 'KDJ' ? [[bi.K, '#ffffff'], [bi.D, '#facc15'], [bi.J, '#c084fc']] : [[bi.SK, '#ffffff'], [bi.SD, '#facc15']];
-          const ym = v => yTop + (100 - Math.max(0, Math.min(100, v))) / 100 * sH;
-          arrs.forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); bars.forEach((_, i) => { const x = xB(i), y = ym(arr[startOff + i] ?? 50); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); });
-        } else if (id === 'RSI') {
-          const ym = v => yTop + (100 - Math.max(0, Math.min(100, v))) / 100 * sH;
-          [[bi.RSI6, '#ffffff'], [bi.RSI12, '#facc15'], [bi.RSI24, '#c084fc']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+          const arrs = id === 'KDJ'
+            ? [[bi.K, '#ffffff', 'K'], [bi.D, '#facc15', 'D'], [bi.J, '#c084fc', 'J']]
+            : [[bi.skdjK, '#ffffff', 'K'], [bi.skdjD, '#facc15', 'D']];
+          const ym = v => yTop + (100 - Math.max(-10, Math.min(110, v))) / 120 * sH;
+          [20, 80].forEach(lv => { ctx.strokeStyle = 'rgba(148,163,184,0.18)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(padL, ym(lv)); ctx.lineTo(padL + plotW, ym(lv)); ctx.stroke(); ctx.setLineDash([]); });
+          arrs.forEach(([arr, col, nm]) => {
+            if (!arr) return;
+            ctx.strokeStyle = col; ctx.lineWidth = 1.0; ctx.beginPath();
             bars.forEach((_, i) => { const x = xB(i), y = ym(arr[startOff + i] ?? 50); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
             ctx.stroke();
+            legend.push([`${nm}:${(arr[gIdx] ?? 50).toFixed(1)}`, col]);
           });
+          ctx.fillStyle = '#58a6ff'; ctx.font = '8.5px monospace';
+          ctx.fillText('80', padL + plotW + 3, ym(80) + 3);
+          ctx.fillText('20', padL + plotW + 3, ym(20) + 3);
+        } else if (id === 'RSI') {
+          const ym = v => yTop + (100 - Math.max(0, Math.min(100, v))) / 100 * sH;
+          [[bi.rsi6, '#ffffff', `R${P.rsi1}`], [bi.rsi12, '#facc15', `R${P.rsi2}`], [bi.rsi24, '#c084fc', `R${P.rsi3}`]].forEach(([arr, col, nm]) => {
+            if (!arr) return;
+            ctx.strokeStyle = col; ctx.lineWidth = 1.0; ctx.beginPath();
+            bars.forEach((_, i) => { const x = xB(i), y = ym(arr[startOff + i] ?? 50); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+            legend.push([`${nm}:${(arr[gIdx] ?? 50).toFixed(1)}`, col]);
+          });
+          ctx.fillStyle = '#58a6ff'; ctx.font = '8.5px monospace';
+          ctx.fillText('70', padL + plotW + 3, ym(70) + 3);
+          ctx.fillText('30', padL + plotW + 3, ym(30) + 3);
+        } else {
+          const cf = (typeof customFormulas !== 'undefined') ? customFormulas.find(f => f.id === id) : null;
+          if (cf && typeof compileAndRunFormula === 'function') {
+            const res = compileAndRunFormula(cf.code, avail);
+            if (res && res.ok) {
+              const vals = [];
+              Object.values(res.lines || {}).forEach(arr => { for (let i = 0; i < bars.length; i++) { const v = arr[startOff + i]; if (v != null && isFinite(v)) vals.push(v); } });
+              const mn = vals.length ? Math.min(...vals) : 0, mx = vals.length ? Math.max(...vals) : 1;
+              const sp = (mx - mn) || 1;
+              const ym = v => yTop + sH - ((v - mn) / sp) * (sH - 4) - 2;
+              Object.entries(res.lines || {}).forEach(([k, arr], ki) => {
+                const col = (res.lineStyles && res.lineStyles[k] && res.lineStyles[k].color) || LINE_COLORS[ki % LINE_COLORS.length];
+                ctx.strokeStyle = col; ctx.lineWidth = 1.0; ctx.beginPath(); let st = false;
+                for (let i = 0; i < bars.length; i++) {
+                  const v = arr[startOff + i]; if (v == null || !isFinite(v)) { st = false; continue; }
+                  const x = xB(i), y = ym(v); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                const cv = arr[gIdx]; if (cv != null && isFinite(cv)) legend.push([`${k}:${Number(cv).toFixed(2)}`, col]);
+              });
+            }
+          }
         }
+        drawBadgeWithLegend('sub' + slotIdx, `${id.slice(0, 6)}▾`, yTop - 13, legend);
       };
       for (let i = 0; i < subCnt; i++) renderSub(subSlots[i] || DEFAULT_SUB_SLOTS[i] || 'VOL', subTops[i], subHs[i], i);
 
       // Date labels at bottom
-      ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+      ctx.fillStyle = '#64748b'; ctx.font = '8.5px monospace';
       if (bars.length > 0) {
         ctx.fillText(bars[0].date, padL, H - 3);
         ctx.fillText(hb.date, Math.max(padL + 80, padL + plotW - 58), H - 3);
