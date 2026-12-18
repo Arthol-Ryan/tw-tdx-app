@@ -870,7 +870,7 @@
     #ohlcHud { padding: 2px 6px !important; font-size: 0.63rem !important; line-height: 1.18 !important; gap: 1px 6px !important; }
     #chartLegend { font-size: 0.61rem !important; line-height: 1.18 !important; gap: 1px 6px !important; margin-bottom: 2px !important; }
 
-    /* Polished dark-mode 選股公式 / 維佳斯通道 & 公式編譯 */
+    /* Polished dark-mode 選股公式 / 維加斯通道 & 公式編譯 */
     .sf-subtabs {
       display: grid !important; grid-template-columns: 1fr 1fr !important;
       gap: 8px !important; margin-bottom: 8px !important;
@@ -1108,7 +1108,7 @@
       <section class="panel" id="panelChart">
         <div class="chart-aux-row">
           <div class="vegas-bar" id="vegasSchemeBar">
-            <span class="vb-lbl">維佳斯</span>
+            <span class="vb-lbl">維加斯</span>
             <button class="vegas-btn active" data-vs="off" type="button">關</button>
             <button class="vegas-btn" data-vs="v21" type="button">V2.1經典</button>
             <button class="vegas-btn" data-vs="v4l" type="button">V4偏左</button>
@@ -1171,7 +1171,7 @@
       <!-- 3. 自訂公式頁面（與選股合併為第 5 分頁） -->
       <section class="panel" id="panelFormula">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn" data-sf="panelScreener" type="button">維佳斯通道</button>
+          <button class="sf-sub-btn" data-sf="panelScreener" type="button">維加斯通道</button>
           <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="tri-tabs">
@@ -1201,13 +1201,13 @@
       <!-- 4. 選股頁面（與公式編譯合併為第 5 分頁） -->
       <section class="panel" id="panelScreener">
         <div class="sf-subtabs">
-          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">維佳斯通道</button>
+          <button class="sf-sub-btn active" data-sf="panelScreener" type="button">維加斯通道</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="scheme-box sf-card">
           <div class="sf-card-hdr">
             <span class="sf-card-sub">日還原線訊號掃描</span>
-            <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描維佳斯</button>
+            <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描維加斯</button>
           </div>
           <div class="vs-filter-row">
             <select id="vegasScrScheme">
@@ -1228,7 +1228,7 @@
               <option value="10">近 10 日</option>
             </select>
           </div>
-          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描維佳斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
+          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">點「掃描維加斯」篩選最新買賣訊號，點擊個股將直接開啟對應方案標記</div>
         </div>
         <div class="scheme-box">
           <div class="form-row" style="margin-bottom:4px;">
@@ -1830,7 +1830,7 @@
       screen: [
         {
           id: 's_vegas_kdj',
-          name: '維佳斯多頭＋KDJ轉強選股',
+          name: '維加斯多頭＋KDJ轉強選股',
           code: '// 選股方案：最後必須有 FILTER（或 BUY）輸出布林條件\nE12 := EMA(C, 12);\nE144 := EMA(C, 144);\nE576 := EMA(C, 576);\nFILTER: C > E144 AND E12 > E144 AND C > E576 AND MACD_HIST(C) > 0;'
         },
         {
@@ -1956,7 +1956,7 @@
             id: `${m.code}_n4`, time: '2026-12-03 11:05', source: '鉅亨網', senti: 'neg', sentiLabel: '提醒',
             title: `國際總經變數猶存，分析師提醒留意${m.sector}短線漲多震盪風險`,
             summary: `外資期現貨操作偏短線，建議搭配停損與技術指標控管部位。`,
-            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或維佳斯通道（EMA144/169）作為波段防守參考，避免追高。`
+            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或維加斯通道（EMA144/169）作為波段防守參考，避免追高。`
           }
         ];
 
@@ -2177,7 +2177,7 @@
     }
 
     // =====================================================
-    // 2C. 維佳斯通道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
+    // 2C. 維加斯通道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
     //     使用日還原線 + EMA12/36/42.5/144/169/576 + 纏論分型/背馳
     //     + MACD(10,20,7) + KDJ(9,3,3) + BOLL(20,2) + VolRatio(1.2)
     // =====================================================
@@ -2429,7 +2429,7 @@
             <span style="color:#cbd5e1;">${h.sig.reason}</span>
           </div>
         </div>`;
-      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發維佳斯訊號的個股</div>';
+      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發維加斯訊號的個股</div>';
 
       listEl.querySelectorAll('.screen-card').forEach(c => {
         c.addEventListener('click', () => {
@@ -3102,7 +3102,7 @@
       const isFsSub = target.startsWith('fs');
       const items = isMain
         ? [
-            { id: 'builtin_vegas', name: '維佳斯 8EMA' },
+            { id: 'builtin_vegas', name: '維加斯 8EMA' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
             { id: 'builtin_ma', name: '經典均線 MA' },
             { id: 'builtin_sar', name: 'SAR 拋物線' },
@@ -4698,7 +4698,7 @@
         ctx.textAlign = 'left';
       }
 
-      // 維佳斯通道方案疊加線與買賣訊號標記（日K）
+      // 維加斯通道方案疊加線與買賣訊號標記（日K）
       if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
         const veg = computeVegasSignals(allBars, activeVegasScheme);
         if (veg.emas) {
@@ -4813,7 +4813,7 @@
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
-      const mainLbl = (mainIndId === 'builtin_vegas' ? '維佳斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
       ctx.font = 'bold 10px sans-serif';
       const mw = ctx.measureText(mainLbl).width + 12;
       ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
@@ -6983,12 +6983,12 @@
         btn.addEventListener('click', () => {
           setVegasScheme(btn.dataset.vs);
           if (btn.dataset.vs !== 'off' && currentTf !== '1d') {
-            showToast('維佳斯買賣訊號將於日K圖顯示');
+            showToast('維加斯買賣訊號將於日K圖顯示');
           }
         });
       });
       const execVegasBtn = document.getElementById('execVegasBtn');
-      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('維佳斯掃描完成'); });
+      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('維加斯掃描完成'); });
       ['vegasScrScheme', 'vegasScrSig', 'vegasScrDays'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', executeVegasScreener);
@@ -7933,7 +7933,7 @@
       if (!dd) return;
       const curVal = target === 'main' ? mainIndId : (subSlots[parseInt(target.replace('sub', ''), 10)] || 'VOL');
       const items = target === 'main'
-        ? [['builtin_vegas', '維佳斯通道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
+        ? [['builtin_vegas', '維加斯通道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
         : [['VOL', '成交量 VOL'], ['MACD', 'MACD'], ['KDJ', 'KDJ'], ['SKDJ', 'SKDJ'], ['RSI', 'RSI'], ...customFormulas.filter(f => f.scope !== 'main').map(f => [f.id, f.name])];
       dd.innerHTML = items.map(([id, nm]) => `<button type="button" data-sind="${id}" class="${curVal === id ? 'active' : ''}">${nm}</button>`).join('');
       dd.style.display = 'flex';
@@ -8131,7 +8131,7 @@
         }
       };
 
-      const mainLbl = mainIndId === 'builtin_vegas' ? '維佳斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
+      const mainLbl = mainIndId === 'builtin_vegas' ? '維加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
       drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts.slice(0, 6));
 
       const renderSub = (id, yTop, sH, slotIdx) => {
