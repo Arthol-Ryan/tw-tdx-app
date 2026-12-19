@@ -1500,6 +1500,60 @@
       font-variant-numeric: tabular-nums !important;
     }
 
+  
+    /* === 五大 UI 優化 === */
+    #mktTitleDateBadge {
+      background: rgba(56,189,248,0.14) !important;
+      color: #7dd3fc !important;
+      border: 1px solid rgba(56,189,248,0.28) !important;
+    }
+    .wl-item {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+    }
+    .wl-left { min-width: 0; flex: 1 1 auto; }
+    .wl-spark { flex: 0 0 60px; display: flex; align-items: center; justify-content: center; }
+    .wl-right { flex: 0 0 auto; min-width: 78px; }
+    #subChartsScrollWrap {
+      border: 1px solid #242f3f !important;
+      border-radius: 8px !important;
+      background: #06090e !important;
+      margin-top: 3px !important;
+      box-sizing: border-box !important;
+    }
+    .ohlc-hud.show {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      gap: 3px 5px !important;
+      padding: 3px 6px !important;
+      font-size: clamp(9.2px, 2.5vw, 11px) !important;
+      letter-spacing: -0.02em !important;
+      line-height: 1.25 !important;
+    }
+    .ohlc-hud > span { flex-shrink: 0; }
+    #panelScreener #vegasScanSummary,
+    #panelScreener #screenerSummary {
+      margin-top: auto !important;
+      margin-bottom: 5px !important;
+      padding-top: 6px !important;
+      order: 98 !important;
+    }
+    #panelScreener .sf-two-col-row button.action-btn {
+      margin-top: 0 !important;
+      order: 99 !important;
+    }
+    #panelScreener .sf-sub-btn:not(.active),
+    #panelFormula .sf-sub-btn:not(.active) {
+      border: 1px solid #334155 !important;
+      background: #0f151e !important;
+      color: #94a3b8 !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1589,10 +1643,10 @@
 
         <!-- 中間：市場概況（總成交額、主力淨額、漲跌家數、市場情緒、11級漲跌幅分佈柱狀圖） -->
         <div class="mkt-card">
-          <div class="mkt-head">
+          <div class="mkt-head" style="flex-wrap:wrap;row-gap:3px;">
             <div class="mkt-title">市場概況 <span style="font-size:0.68rem;color:var(--muted);font-weight:500;">點柱看名單</span></div>
-            <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;">盤後基準</span>
-            <div class="mkt-turnover">
+            <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;white-space:nowrap;">盤後基準</span>
+            <div class="mkt-turnover" style="width:100%;justify-content:flex-start;margin-left:0;text-align:left;">
               <span>總成交額</span>
               <span class="amt" id="mktTurnover">--</span>
               <span>較昨日</span>
@@ -1656,10 +1710,15 @@
         </div>
         <!-- 下方：熱門類股熱力圖 -->
         <div class="home-block">
-          <div class="home-block-head">
-            <span>🔥 熱門類股 <span class="sub" id="hmSub">類股盤後基準 · 點類股看K線與龍頭</span></span>
-            <span class="sub" id="hmCount"></span>
-          <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;white-space:nowrap;">--</span>
+          <div class="home-block-head" style="flex-direction:column;align-items:stretch;gap:2px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;">
+              <span style="font-weight:800;">🔥 熱門類股</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
+                <span class="sub" id="hmCount"></span>
+                <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">--</span>
+              </span>
+            </div>
+            <div class="sub" id="hmSub" style="font-size:0.66rem;color:var(--muted);line-height:1.2;">類股盤後基準 · 點類股看K線與龍頭</div>
           </div>
           <div id="homeSectorHeatmap"></div>
         </div>
@@ -1804,7 +1863,7 @@
           <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">掃描最新買賣訊號</div>
         </div>
         <div class="scheme-box">
-          <div class="sf-card-hdr" style="justify-content:center;"><span class="sf-card-sub" style="color:#e2e8f0;font-weight:800;display:block;width:100%;text-align:center;">自定義選股</span></div>
+          <div class="sf-card-hdr" style="justify-content:center;"><span class="sf-card-sub" style="color:#e2e8f0;font-weight:800;display:block;width:100%;text-align:center;"><span style="color:#38bdf8;font-weight:800;">🧩 自定義選股</span></span></div>
           <div class="form-row" style="margin-bottom:4px;">
             <select id="screenSchemeSelect"></select>
             
@@ -7455,16 +7514,24 @@
         const cls = q.hasPct ? (q.pct > 0 ? 'tdx-up' : (q.pct < 0 ? 'tdx-dn' : '')) : '';
         const pTxt = q.close > 0 ? q.close.toFixed(2) : '-';
         const _diff = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close * q.pct / (100 + q.pct)) : null; const _diffTxt = _diff != null ? ((_diff >= 0 ? '+' : '') + _diff.toFixed(2)) : ''; const pctTxt = q.hasPct ? ((_diffTxt ? _diffTxt + ' ' : '') + '(' + (q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%)') : '-';
+        const _spBars = (s && Array.isArray(s.dailyBars) && s.dailyBars.length >= 2) ? s.dailyBars.slice(-24).map(b => Number(b.close || 0)).filter(v => v > 0) : [];
+        let _spSvg = '';
+        if (_spBars.length >= 2) {
+          const _mn = Math.min(..._spBars), _mx = Math.max(..._spBars), _rng = (_mx - _mn) || 1;
+          const _pts = _spBars.map((v, idx) => `${((idx / (_spBars.length - 1)) * 58).toFixed(1)},${(20 - ((v - _mn) / _rng) * 16).toFixed(1)}`).join(' ');
+          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : '#64748b';
+          _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;"><polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+        }
         return `<div class="wl-item" data-code="${code}">
           <div class="wl-left">
             <span class="wl-code">${code}</span>
             <span class="wl-name">${name}</span>
             ${mk ? `<span class="wl-mkt">(${mk})</span>` : ''}
           </div>
-          <div class="wl-right">
-            <span class="wl-price ${cls}">${pTxt}</span>
-            <span class="wl-pct ${cls}">${pctTxt}</span>
-            <button class="wl-del" data-del="${code}" type="button" title="移除自選">×</button>
+          <div class="wl-spark">${_spSvg}</div>
+          <div class="wl-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;">
+            <span class="wl-price ${cls}" style="font-size:0.86rem;font-weight:800;line-height:1.15;">${pTxt}</span>
+            <span class="wl-pct ${cls}" style="font-size:0.65rem;line-height:1.15;white-space:nowrap;">${pctTxt}</span>
           </div>
         </div>`;
       }).join('');
