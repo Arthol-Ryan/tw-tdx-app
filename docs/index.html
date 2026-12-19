@@ -3084,20 +3084,25 @@
     function computeTianyanSeries(allBars) {
       const n = (allBars || []).length;
       const ratioArr = new Array(n).fill(null);
+      const bigRatioArr = new Array(n).fill(null);
       const amtArr = new Array(n).fill(0);
       const curBigNet = new Array(n).fill(null);
       const curBigNetAmt = new Array(n).fill(null);
       let validDays = 0;
+      let bigValidDays = 0;
 
       for (let i = 0; i < n; i++) {
         const b = allBars[i] || {};
         if (typeof b.l2BigNet === 'number' && isFinite(b.l2BigNet)) curBigNet[i] = b.l2BigNet;
         if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) curBigNetAmt[i] = b.l2BigNetAmt;
         if (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) {
-          // 抑制漲跌停鎖死極端值：夾在 [-0.85, +0.85]
           ratioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2NetAmt / b.l2DenomAmt));
           amtArr[i] = b.l2DenomAmt;
           validDays++;
+          if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) {
+            bigRatioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2BigNetAmt / b.l2DenomAmt));
+            bigValidDays++;
+          }
         } else if (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) {
           ratioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2Ratio));
           amtArr[i] = Math.max(1, Number(b.close || 1) * Number(b.volume || 1) * 1000);
@@ -3105,52 +3110,58 @@
         }
       }
 
-      // 改良版加權天眼：
-      // 1) 單日金額權重封頂在近 60 日中位成交額的 3 倍（消除華航類單日天量階梯綁架）
-      // 2) 60 日視窗內採「半衰期 20 日」時間衰減（消掉 60 日扣抵懸崖，加快高檔轉折反應）
-      // 3) 有效天數 >= 20 日才開始輸出（消除起算期極端值拉扁 Y 軸的 Bug）
       const DECAY_LAMBDA = Math.LN2 / 20;
       const decayLut = new Array(60);
       for (let age = 0; age < 60; age++) decayLut[age] = Math.exp(-DECAY_LAMBDA * age);
 
       const roll = new Array(n).fill(null);
+      const bigRoll = new Array(n).fill(null);
       const winCnt = new Array(n).fill(0);
       for (let i = 0; i < n; i++) {
         const jStart = Math.max(0, i - 59);
         const wAmts = [];
-        let cnt = 0;
+        let cnt = 0, bCnt = 0;
         for (let j = jStart; j <= i; j++) {
           if (ratioArr[j] !== null) {
             cnt++;
             if (amtArr[j] > 0) wAmts.push(amtArr[j]);
           }
+          if (bigRatioArr[j] !== null) bCnt++;
         }
         winCnt[i] = cnt;
         if (cnt < 20 || !wAmts.length) continue;
         wAmts.sort((a, b) => a - b);
         const medAmt = wAmts[wAmts.length >> 1] || 1;
         const capAmt = medAmt * 3.0;
-        let sumNet = 0, sumTot = 0;
+        let sumNet = 0, sumTot = 0, bSumNet = 0, bSumTot = 0;
         for (let j = jStart; j <= i; j++) {
           if (ratioArr[j] === null) continue;
           const effAmt = Math.min(amtArr[j], capAmt) * decayLut[i - j];
           sumNet += ratioArr[j] * effAmt;
           sumTot += effAmt;
+          if (bigRatioArr[j] !== null) {
+            bSumNet += bigRatioArr[j] * effAmt;
+            bSumTot += effAmt;
+          }
         }
         if (sumTot > 0) roll[i] = sumNet / sumTot;
+        if (bCnt >= 5 && bSumTot > 0) bigRoll[i] = bSumNet / bSumTot;
       }
 
-      // 通達信平滑 SMA(x, 5, 3) => (3*X + 2*prev)/5
       const ty = new Array(n).fill(null);
-      let prevSma = null;
+      const bigTy = new Array(n).fill(null);
+      let prevSma = null, prevBig = null;
       for (let i = 0; i < n; i++) {
-        const x = roll[i];
-        if (x === null) continue;
-        prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
-        ty[i] = prevSma;
+        if (roll[i] !== null) {
+          prevSma = prevSma === null ? roll[i] : (3 * roll[i] + 2 * prevSma) / 5;
+          ty[i] = prevSma;
+        }
+        if (bigRoll[i] !== null) {
+          prevBig = prevBig === null ? bigRoll[i] : (3 * bigRoll[i] + 2 * prevBig) / 5;
+          bigTy[i] = prevBig;
+        }
       }
 
-      // 天眼 20 日均線
       const ma20 = new Array(n).fill(null);
       let mSum = 0, mCnt = 0;
       for (let i = 0; i < n; i++) {
@@ -3158,7 +3169,7 @@
         if (i >= 20 && ty[i - 20] !== null) { mSum -= ty[i - 20]; mCnt--; }
         if (mCnt >= 10) ma20[i] = mSum / mCnt;
       }
-      return { ty, ma20, winCnt, validDays, isWeighted: true, curBigNet, curBigNetAmt };
+      return { ty, ma20, bigTy, winCnt, validDays, bigValidDays, isWeighted: true, curBigNet, curBigNetAmt };
     }
 
     function executeTianyanScreener() {
@@ -6154,13 +6165,20 @@
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
-              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx]; const bigTxt = _bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : (curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '');
+              const _bTyVal = tyData.bigTy && tyData.bigTy[gIdx];
+              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx];
+              const bigTxt = _bTyVal != null
+                ? `  藍大戶:${_bTyVal.toFixed(3)}`
+                : (_bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : '  藍大戶:累積中');
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
-              const visAll = visTy.concat(visM);
-              const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
+              const visB = bigTy.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visTy.concat(visM, visB);
+              // Scale 保底保護：至少 ±0.06，避免極度平盤雜訊撐滿畫面；超過則自適應展開
+              const tMax = Math.max(0.06, ...visAll), tMin = Math.min(-0.06, ...visAll), tSpan = (tMax - tMin) || 0.12;
               const yT = v => top + ((tMax - v) / tSpan) * h;
               const yZ = yT(0);
               ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
@@ -6178,6 +6196,18 @@
                 if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
               }
               ctx.stroke(); ctx.setLineDash([]);
+              // 純大戶 (>=100萬) 金額加權對照線（天藍色）
+              if (visB.length) {
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.25; ctx.beginPath();
+                let bStart = false;
+                for (let i = 0; i < bars.length; i++) {
+                  const v = bigTy[startIdx + i];
+                  if (v === null || v === undefined) continue;
+                  const x = xB(i), y = yT(v);
+                  if (!bStart) { ctx.moveTo(x, y); bStart = true; } else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+              }
               ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
               let started = false, lastX = 0, lastY = 0;
               for (let i = 0; i < bars.length; i++) {
@@ -6998,13 +7028,20 @@
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
-              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx]; const bigTxt = _bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : (curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '');
+              const _bTyVal = tyData.bigTy && tyData.bigTy[gIdx];
+              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx];
+              const bigTxt = _bTyVal != null
+                ? `  藍大戶:${_bTyVal.toFixed(3)}`
+                : (_bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : '  藍大戶:累積中');
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
-              const visAll = visTy.concat(visM);
-              const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
+              const visB = bigTy.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visTy.concat(visM, visB);
+              // Scale 保底保護：至少 ±0.06，避免極度平盤雜訊撐滿畫面；超過則自適應展開
+              const tMax = Math.max(0.06, ...visAll), tMin = Math.min(-0.06, ...visAll), tSpan = (tMax - tMin) || 0.12;
               const yT = v => top + ((tMax - v) / tSpan) * h;
               const yZ = yT(0);
               ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
@@ -7022,6 +7059,18 @@
                 if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
               }
               ctx.stroke(); ctx.setLineDash([]);
+              // 純大戶 (>=100萬) 金額加權對照線（天藍色）
+              if (visB.length) {
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.25; ctx.beginPath();
+                let bStart = false;
+                for (let i = 0; i < bars.length; i++) {
+                  const v = bigTy[startIdx + i];
+                  if (v === null || v === undefined) continue;
+                  const x = xB(i), y = yT(v);
+                  if (!bStart) { ctx.moveTo(x, y); bStart = true; } else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+              }
               ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
               let started = false, lastX = 0, lastY = 0;
               for (let i = 0; i < bars.length; i++) {
