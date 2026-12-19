@@ -373,11 +373,20 @@
       gap: 2px; font-size: 0.63rem; white-space: nowrap; cursor: pointer;
     }
     #panelWatch {
-      gap: 8px; padding: 6px 2px 14px; overflow-y: auto;
-      -webkit-overflow-scrolling: touch; align-items: stretch;
+      gap: 8px; padding: 6px 2px 6px; overflow: hidden;
+      height: 100%; min-height: 0; align-items: stretch;
     }
     #panelWatch > .wl-group-bar { flex: 0 0 auto; flex-shrink: 0; min-height: 30px; }
-    #panelWatch > .home-block { flex: 0 0 auto; flex-shrink: 0; }
+    #panelWatch > .home-block {
+      flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+      overflow: hidden; gap: 8px;
+    }
+    #panelWatch > .home-block > .home-block-head,
+    #panelWatch > .home-block > .wl-qadd-wrap { flex: 0 0 auto; flex-shrink: 0; }
+    #panelWatch .wl-list {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto;
+      -webkit-overflow-scrolling: touch; padding-right: 1px;
+    }
     .wl-qadd-wrap { position: relative; margin: 2px 0 4px; }
     .wl-qadd-input {
       width: 100%; background: #0a0f17; border: 1px solid #263447; color: #f8fafc;
@@ -1732,15 +1741,12 @@
         </div>
         <!-- 下方：熱門類股熱力圖 -->
         <div class="home-block">
-          <div class="home-block-head" style="flex-direction:column;align-items:stretch;gap:2px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;">
+          <div class="home-block-head">
+            <span style="display:inline-flex;align-items:baseline;gap:6px;min-width:0;">
               <span style="font-weight:800;">🔥 熱門類股</span>
-              <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
-                <span class="sub" id="hmCount"></span>
-                <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">--</span>
-              </span>
-            </div>
-            <div class="sub" id="hmSub" style="font-size:0.66rem;color:var(--muted);line-height:1.2;">類股盤後基準 · 點類股看K線與龍頭</div>
+              <span class="sub" id="hmCount"></span>
+            </span>
+            <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">--</span>
           </div>
           <div id="homeSectorHeatmap"></div>
         </div>
@@ -4503,6 +4509,37 @@
           switchTab('panelChart');
         });
       });
+      // 自動背景補載尚未載入日 K 的自選股，讓所有自選股都顯示近 24 日小折線圖
+      if (!window._wlFetching) window._wlFetching = new Set();
+      const _needFetch = list.filter(c => {
+        const st = stockDB[c];
+        return st && (!Array.isArray(st.dailyBars) || st.dailyBars.length < 2) && !window._wlFetching.has(c);
+      });
+      if (_needFetch.length) {
+        _needFetch.forEach(c => window._wlFetching.add(c));
+        Promise.all(_needFetch.map(async c => {
+          try {
+            const rs = await fetch('./data/stocks/' + c + '.json?t=' + Date.now());
+            if (!rs.ok) return false;
+            const full = await rs.json();
+            const st = stockDB[c];
+            if (st && full && Array.isArray(full.dailyBars) && full.dailyBars.length) {
+              st.dailyBars = full.dailyBars;
+              if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
+              if (full.pe !== undefined) st.pe = full.pe;
+              if (full.pb !== undefined) st.pb = full.pb;
+              if (full.dy !== undefined) st.dy = full.dy;
+              if (full.capital && full.capital !== '-') st.capital = full.capital;
+              st._cloudPending = false;
+              st.cache = {};
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        })).then(results => {
+          if (results.some(Boolean)) renderHomeWatchlist();
+        });
+      }
     }
 
     function openSectorListModal(sectorName, initialSub) {
@@ -7642,7 +7679,9 @@
         if (_spBars.length >= 2) {
           const _mn = Math.min(..._spBars), _mx = Math.max(..._spBars), _rng = (_mx - _mn) || 1;
           const _pts = _spBars.map((v, idx) => `${((idx / (_spBars.length - 1)) * 58).toFixed(1)},${(20 - ((v - _mn) / _rng) * 16).toFixed(1)}`).join(' ');
-          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : '#64748b';
+          const _trendUp = _spBars[_spBars.length - 1] > _spBars[0];
+          const _trendDn = _spBars[_spBars.length - 1] < _spBars[0];
+          const _sc = _trendUp ? '#f23645' : (_trendDn ? '#00d2d3' : '#94a3b8');
           _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;"><polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
         }
         return `<div class="wl-item" data-code="${code}">
