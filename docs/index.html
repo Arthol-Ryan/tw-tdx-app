@@ -3091,16 +3091,41 @@
       let validDays = 0;
       let bigValidDays = 0;
 
+      // 自動判斷是否為高價/權值股（最新收盤 >= 500 或近 20 日均成交額 >= 20 億）：
+      // 若資料具備 5 檔 l2Amt(10格)，權值股自動改用 >=300萬(前2檔)當大戶線，一般股用 >=100萬(前3檔)
+      let recentTurnSum = 0, recentTurnCnt = 0;
+      for (let i = Math.max(0, n - 20); i < n; i++) {
+        const rb = allBars[i] || {};
+        const tAmt = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
+          ? rb.l2DenomAmt
+          : (Number(rb.close || 0) * Number(rb.volume || 0) * 1000);
+        if (tAmt > 0) { recentTurnSum += tAmt; recentTurnCnt++; }
+      }
+      const latestClose = n > 0 ? Number((allBars[n - 1] || {}).close || 0) : 0;
+      const avgTurn20 = recentTurnCnt > 0 ? (recentTurnSum / recentTurnCnt) : 0;
+      const isHeavyStock = (latestClose >= 500 || avgTurn20 >= 2e9);
+      let has5Tier = false;
+
       for (let i = 0; i < n; i++) {
         const b = allBars[i] || {};
         if (typeof b.l2BigNet === 'number' && isFinite(b.l2BigNet)) curBigNet[i] = b.l2BigNet;
-        if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) curBigNetAmt[i] = b.l2BigNetAmt;
+        let bNetAmt = null;
+        if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
+          has5Tier = true;
+          const a = b.l2Amt;
+          bNetAmt = isHeavyStock
+            ? ((a[0] + a[1]) - (a[5] + a[6]))               // >= 300萬 (500萬+ + 300-500萬)
+            : ((a[0] + a[1] + a[2]) - (a[5] + a[6] + a[7])); // >= 100萬 (500萬+ + 300-500萬 + 100-300萬)
+        } else if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) {
+          bNetAmt = b.l2BigNetAmt;
+        }
+        if (bNetAmt !== null && isFinite(bNetAmt)) curBigNetAmt[i] = bNetAmt;
         if (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) {
           ratioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2NetAmt / b.l2DenomAmt));
           amtArr[i] = b.l2DenomAmt;
           validDays++;
-          if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) {
-            bigRatioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2BigNetAmt / b.l2DenomAmt));
+          if (bNetAmt !== null && isFinite(bNetAmt)) {
+            bigRatioArr[i] = Math.max(-0.85, Math.min(0.85, bNetAmt / b.l2DenomAmt));
             bigValidDays++;
           }
         } else if (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) {
@@ -3169,7 +3194,8 @@
         if (i >= 20 && ty[i - 20] !== null) { mSum -= ty[i - 20]; mCnt--; }
         if (mCnt >= 10) ma20[i] = mSum / mCnt;
       }
-      return { ty, ma20, bigTy, winCnt, validDays, bigValidDays, isWeighted: true, curBigNet, curBigNetAmt };
+      const bigLabel = (isHeavyStock && has5Tier) ? '300萬' : '100萬';
+      return { ty, ma20, bigTy, bigLabel, isHeavyStock, winCnt, validDays, bigValidDays, isWeighted: true, curBigNet, curBigNetAmt };
     }
 
     function executeTianyanScreener() {
@@ -6167,9 +6193,10 @@
             } else {
               const _bTyVal = tyData.bigTy && tyData.bigTy[gIdx];
               const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx];
+              const _bLbl = tyData.bigLabel || '100萬';
               const bigTxt = _bTyVal != null
-                ? `  藍大戶:${_bTyVal.toFixed(3)}`
-                : (_bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : '  藍大戶:累積中');
+                ? `  藍大戶(${_bLbl}):${_bTyVal.toFixed(3)}`
+                : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
               const bigTy = tyData.bigTy || [];
@@ -7030,9 +7057,10 @@
             } else {
               const _bTyVal = tyData.bigTy && tyData.bigTy[gIdx];
               const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx];
+              const _bLbl = tyData.bigLabel || '100萬';
               const bigTxt = _bTyVal != null
-                ? `  藍大戶:${_bTyVal.toFixed(3)}`
-                : (_bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : '  藍大戶:累積中');
+                ? `  藍大戶(${_bLbl}):${_bTyVal.toFixed(3)}`
+                : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
               const bigTy = tyData.bigTy || [];
