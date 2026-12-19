@@ -4263,6 +4263,18 @@
     let activeSubFilter = 'ALL';
     let activeSubModalSector = '';
 
+
+    async function loadRealOrderFlow() {
+      try {
+        const resp = await fetch('data/orderflow.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return;
+        const json = await resp.json();
+        if (json && json.stocks) {
+          window._realOrderFlow = json;
+        }
+      } catch (e) { /* 靜默退回原有估算 */ }
+    }
+
     async function loadSubSectors() {
       try {
         const resp = await fetch('data/subsectors.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5267,6 +5279,18 @@
         of = acc;
       }
 
+      const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
+      if (_sj && (_sj.outer + _sj.inner) > 0) {
+        of = {
+          outer: _sj.outer, inner: _sj.inner,
+          xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
+          lBuy: _sj.lBuy, lSell: _sj.lSell,
+          mBuy: _sj.mBuy, mSell: _sj.mSell,
+          sBuy: _sj.sBuy, sSell: _sj.sSell,
+          _src: 'shioaji'
+        };
+        isRealTick = true;
+      }
       const tot = Math.max(1, of.outer + of.inner);
       const outerPct = (of.outer / tot) * 100;
       const innerPct = 100 - outerPct;
@@ -5292,7 +5316,7 @@
       panel.innerHTML = `
         <div class="of-head">
           <span>內外盤</span>
-          <span class="of-tag">${isRealTick ? 'Fugle逐筆' : '量能估算'}</span>
+          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${of._src === 'shioaji' ? '永豐逐筆' : (isRealTick ? 'Fugle逐筆' : '量能估算')}</span>
         </div>
         <div>
           <div class="of-kv"><span class="l">外盤(買)</span><span class="v up">${fmtV(of.outer)} (${outerPct.toFixed(0)}%)</span></div>
@@ -10021,6 +10045,7 @@
       pollHomeIndicesOnce();
       loadIntradaySnapshot();
       loadSubSectors();
+      loadRealOrderFlow();
       setInterval(() => { if (isTwTradingHours() && activeTabId() === 'panelHome') loadIntradaySnapshot(); }, 60000);
       // Free TWSE index polling (ZERO Fugle quota!) every 12s on Home tab during trading hours
       liveHomeIdxTimer = setInterval(() => {
