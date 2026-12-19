@@ -1908,7 +1908,7 @@
         </div>
         <div class="scheme-box" style="margin:6px 0 8px;padding:8px 10px;border-color:rgba(192,132,252,0.35);background:linear-gradient(180deg,rgba(88,28,135,0.2),rgba(13,17,23,0.92));">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-            <span style="color:#d8b4fe;font-weight:800;font-size:0.82rem;">👁️ 天眼選股（量加權＋抑制漲跌停＋20日均）</span>
+            <span style="color:#d8b4fe;font-weight:800;font-size:0.82rem;">👁️ 天眼選股（金額加權＋抑制漲跌停＋20日均）</span>
             <span id="tyScrSummary" style="font-size:0.68rem;color:#94a3b8;">選擇型態後掃描</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -3086,27 +3086,29 @@
       const netW = new Array(n).fill(null);
       const totW = new Array(n).fill(null);
       const curBigNet = new Array(n).fill(null);
+      const curBigNetAmt = new Array(n).fill(null);
       let validDays = 0;
       let isWeighted = false;
       for (let i = 0; i < n; i++) {
         const b = allBars[i] || {};
         if (typeof b.l2BigNet === 'number' && isFinite(b.l2BigNet)) curBigNet[i] = b.l2BigNet;
-        if (typeof b.l2Outer === 'number' && typeof b.l2Inner === 'number' && (b.l2Outer + b.l2Inner) > 0) {
-          const t = b.l2Outer + b.l2Inner;
-          // 抑制漲跌停鎖死極端值：單日比值夾在 [-0.85, 0.85]
-          const r = Math.max(-0.85, Math.min(0.85, (b.l2Outer - b.l2Inner) / t));
-          netW[i] = r * t;
-          totW[i] = t;
+        if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) curBigNetAmt[i] = b.l2BigNetAmt;
+        // 優先使用 100% 精確成交金額 (l2NetAmt / l2DenomAmt) 做金額加權
+        if (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) {
+          const r = Math.max(-0.85, Math.min(0.85, b.l2NetAmt / b.l2DenomAmt));
+          netW[i] = r * b.l2DenomAmt;
+          totW[i] = b.l2DenomAmt;
           validDays++; isWeighted = true;
         } else if (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) {
+          // 既有回補資料以「收盤價 × 總成交股數」估算金額權重
           const r = Math.max(-0.85, Math.min(0.85, b.l2Ratio));
-          const v = Math.max(1, Number(b.volume || 1));
-          netW[i] = r * v;
-          totW[i] = v;
+          const amt = Math.max(1, Number(b.close || 1) * Number(b.volume || 1) * 1000);
+          netW[i] = r * amt;
+          totW[i] = amt;
           validDays++; isWeighted = true;
         }
       }
-      // 60日成交量加權淨流比（消除量縮假吃貨與爆量真出貨失真）
+      // 60日金額加權淨流比（消除量縮/低價假吃貨與爆量真出貨失真）
       const roll = new Array(n).fill(null);
       const winCnt = new Array(n).fill(0);
       let sumNet = 0, sumTot = 0, cnt = 0;
@@ -3133,7 +3135,7 @@
         if (i >= 20 && ty[i - 20] !== null) { mSum -= ty[i - 20]; mCnt--; }
         if (mCnt >= 5) ma20[i] = mSum / mCnt;
       }
-      return { ty, ma20, winCnt, validDays, isWeighted, curBigNet };
+      return { ty, ma20, winCnt, validDays, isWeighted, curBigNet, curBigNetAmt };
     }
 
     function executeTianyanScreener() {
@@ -3974,8 +3976,8 @@
               { id: 'BIG', name: '大戶持股%' },
               { id: 'SMALL', name: '散戶持股%' },
               { id: 'INST', name: '三大法人' },
-              { id: 'TIANYAN', name: '加權天眼 (量加權+均20)' },
-              { id: 'TIANYAN_RAW', name: '天眼原版 (60日累加)' },
+              { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
+              { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -6069,7 +6071,7 @@
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
           if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
-            const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
+            const ratios = allBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
             const roll60 = new Array(allBars.length).fill(null);
             let winSum = 0, winCnt = 0;
@@ -6129,7 +6131,7 @@
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
-              const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
+              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx]; const bigTxt = _bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : (curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '');
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
@@ -6913,7 +6915,7 @@
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
           if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
-            const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
+            const ratios = allBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
             const roll60 = new Array(allBars.length).fill(null);
             let winSum = 0, winCnt = 0;
@@ -6973,7 +6975,7 @@
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
-              const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
+              const _bAmt = tyData.curBigNetAmt && tyData.curBigNetAmt[gIdx]; const bigTxt = _bAmt != null ? `  大戶:${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : (curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '');
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
