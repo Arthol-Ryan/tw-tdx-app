@@ -3006,7 +3006,7 @@
             <span class="badge ${isBuy ? 'buy' : 'sell'}">${isBuy ? '▲ 買進' : '▼ 賣出'}</span>
           </div>
           <div class="sc-meta">
-            <span class="${pCls}"><b>${h.last.close.toFixed(2)}</b> (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%)</span>
+            <span class="${pCls}"><b>${h.last.close.toFixed(2)}</b> ${(() => { const c = Number(h.last.close || 0), d = (100 + h.pct) !== 0 ? (c * h.pct / (100 + h.pct)) : 0; return (d >= 0 ? '+' : '') + d.toFixed(2); })()} (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%)</span>
             <span>訊號日 ${h.sig.date.slice(5)}</span>
             <span style="color:#cbd5e1;">${h.sig.reason}</span>
           </div>
