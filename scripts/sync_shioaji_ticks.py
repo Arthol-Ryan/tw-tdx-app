@@ -27,11 +27,12 @@ PRIORITY_ORDERFLOW_CODES = [
     "00929", "006208",
 ]
 
-# 通達信 L2 四檔標準（台股換算：滿足「金額」或「張數」任一條件即歸入該級別）
-# 對齊通達信預設：超大 >=30萬股(300張)/90萬RMB(~400萬TWD)、大 >=10萬股(100張)/30萬RMB(~130萬TWD)、中 >=2萬股(20張)/6萬RMB(~25萬TWD)
-XL_AMT_TH, XL_VOL_TH = 4_000_000, 300   # 超大單：>= 400 萬 TWD 或 >= 300 張
-L_AMT_TH,  L_VOL_TH  = 1_300_000, 100   # 大單：  >= 130 萬 TWD 或 >= 100 張
-M_AMT_TH,  M_VOL_TH  = 250_000,   20    # 中單：  >=  25 萬 TWD 或 >=  20 張
+# 台股 5 檔純金額標準（同時涵蓋「標準台股 300/100/30萬」與「權值股 500/300/100/30萬」無損存檔）
+# 檔位順序：[0: >=500萬機構/權值超大, 1: 300-500萬超大, 2: 100-300萬大單, 3: 30-100萬中單, 4: <30萬小單]
+XXL_AMT_TH = 5_000_000  # 特大(機構/權值超大)：>= 500 萬 TWD
+XL_AMT_TH  = 3_000_000  # 超大單：300 萬 ~ 500 萬 TWD
+L_AMT_TH   = 1_000_000  # 大單：  100 萬 ~ 300 萬 TWD
+M_AMT_TH   = 300_000    # 中單：   30 萬 ~ 100 萬 TWD
 SAFE_REMAINING_MB = 25.0
 
 
@@ -76,12 +77,12 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
-    # 四檔金額：[超大, 大, 中, 小]
-    b_amt = [0.0, 0.0, 0.0, 0.0]
-    s_amt = [0.0, 0.0, 0.0, 0.0]
-    # 四檔張數：[超大, 大, 中, 小]
-    b_vol = [0, 0, 0, 0]
-    s_vol = [0, 0, 0, 0]
+    # 5 檔金額：[>=500萬, 300-500萬, 100-300萬, 30-100萬, <30萬]
+    b_amt = [0.0, 0.0, 0.0, 0.0, 0.0]
+    s_amt = [0.0, 0.0, 0.0, 0.0, 0.0]
+    # 5 檔張數：[>=500萬, 300-500萬, 100-300萬, 30-100萬, <30萬]
+    b_vol = [0, 0, 0, 0, 0]
+    s_vol = [0, 0, 0, 0, 0]
     minute_map: dict[str, list] = {}
 
     closes = ticks.close
@@ -94,14 +95,16 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
         nonlocal outer, inner
         if o_vol <= 0 or o_amt <= 0:
             return
-        if o_amt >= XL_AMT_TH or o_vol >= XL_VOL_TH:
+        if o_amt >= XXL_AMT_TH:
             tier = 0
-        elif o_amt >= L_AMT_TH or o_vol >= L_VOL_TH:
+        elif o_amt >= XL_AMT_TH:
             tier = 1
-        elif o_amt >= M_AMT_TH or o_vol >= M_VOL_TH:
+        elif o_amt >= L_AMT_TH:
             tier = 2
-        else:
+        elif o_amt >= M_AMT_TH:
             tier = 3
+        else:
+            tier = 4
         if tt == 1:
             outer += o_vol
             b_amt[tier] += o_amt
@@ -165,25 +168,26 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
 
     buy_amt = sum(b_amt)
     sell_amt = sum(s_amt)
-    big_buy_amt = b_amt[0] + b_amt[1]
-    big_sell_amt = s_amt[0] + s_amt[1]
+    # 預設大戶淨額 (>=100萬 = 500萬+ + 300-500萬 + 100-300萬)
+    big_buy_amt = b_amt[0] + b_amt[1] + b_amt[2]
+    big_sell_amt = s_amt[0] + s_amt[1] + s_amt[2]
 
     # 100% 對齊原版天眼公式：
-    # 淨流入額 = 四檔主動買入額 - 四檔主動賣出額
+    # 淨流入額 = 五檔主動買入額 - 五檔主動賣出額
     # 分母 = 收盤價 × 總成交股數 (台股 1 張 = 1000 股)
     net_amt = buy_amt - sell_amt
     denom_amt = (day_close * day_vol_lots * 1000.0) if (day_close > 0 and day_vol_lots > 0) else (buy_amt + sell_amt)
     ratio_amt = (net_amt / denom_amt) if denom_amt > 0 else 0.0
 
-    # l2Amt: [主買超大, 主買大, 主買中, 主買小, 主賣超大, 主賣大, 主賣中, 主賣小] (台幣元)
-    # l2Vol: [主買超大, 主買大, 主買中, 主買小, 主賣超大, 主賣大, 主賣中, 主賣小] (張)
+    # l2Amt (10格): [主買500+, 300-500, 100-300, 30-100, <30, 主賣500+, 300-500, 100-300, 30-100, <30] (台幣元)
+    # l2Vol (10格): 同順序 (張)
     l2_amt_arr = [round(x) for x in b_amt] + [round(x) for x in s_amt]
     l2_vol_arr = list(b_vol) + list(s_vol)
 
     res = {
         "outer": outer,
         "inner": inner,
-        "bigNet": (b_vol[0] + b_vol[1]) - (s_vol[0] + s_vol[1]),
+        "bigNet": (b_vol[0] + b_vol[1] + b_vol[2]) - (s_vol[0] + s_vol[1] + s_vol[2]),
         "buyAmt": round(buy_amt),
         "sellAmt": round(sell_amt),
         "netAmt": round(net_amt),
@@ -196,10 +200,10 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
     }
     if include_candles:
         res.update({
-            "xlBuy": b_vol[0], "xlSell": s_vol[0],
-            "lBuy": b_vol[1], "lSell": s_vol[1],
-            "mBuy": b_vol[2], "mSell": s_vol[2],
-            "sBuy": b_vol[3], "sSell": s_vol[3],
+            "xlBuy": b_vol[0] + b_vol[1], "xlSell": s_vol[0] + s_vol[1],
+            "lBuy": b_vol[2], "lSell": s_vol[2],
+            "mBuy": b_vol[3], "mSell": s_vol[3],
+            "sBuy": b_vol[4], "sSell": s_vol[4],
             "candles": [[t, round(v[0], 2), v[1]] for t, v in sorted(minute_map.items())],
         })
     return res
