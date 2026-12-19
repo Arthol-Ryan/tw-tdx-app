@@ -1,15 +1,16 @@
 /**
- * Taiwan Stock Live Intraday Proxy + Optional Cloud KV Sync (Cloudflare Worker + Fugle API)
+ * Taiwan Stock Live Intraday Proxy + Cloud KV Sync + Incremental Intraday Flow (Cloudflare Worker + Fugle API)
  *
  * Bindings (Cloudflare Dashboard -> Worker -> Settings):
- * - Secret: `FUGLE_API_KEY` (required for /intraday 1m candles & Fugle quotes)
+ * - Secret: `FUGLE_API_KEY` (required for /intraday 1m candles, trades & Fugle quotes)
  * - Optional Var: `ALLOWED_ORIGIN` (defaults to "https://arthol-ryan.github.io")
- * - Optional KV Binding: `APP_KV` (for shared multi-user watchlist & simulator leaderboard)
+ * - Optional KV Binding: `APP_KV` (for shared watchlist, simulator leaderboard, and incremental intraday flow cache)
  *
  * Endpoints:
  * - GET  /health
  * - GET  /quote?symbols=2330,3006,5410
- * - GET  /intraday?symbol=2330 (maps TAIEX/t00 -> IX0001, TPEX/o00 -> IX0043)
+ * - GET  /intraday?symbol=2330 (returns candles + orderFlow + APP_KV incremental intradayFlow)
+ * - GET  /intraday_flow?symbol=2330 (lightweight intraday 5m cumulative flow only)
  * - GET  /twse?symbols=tse_t00.tw,otc_o00.tw
  * - GET  /kv/watchlist
  * - POST /kv/watchlist
@@ -35,6 +36,11 @@ function jsonResp(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+function getTwTodayStr() {
+  const tw = new Date(Date.now() + 8 * 3600000);
+  return tw.toISOString().slice(0, 10);
+}
+
 function toTwHHMM(isoStr) {
   const s = String(isoStr || "");
   if (!s) return "";
@@ -46,6 +52,239 @@ function toTwHHMM(isoStr) {
     }
   }
   return s.slice(11, 16);
+}
+
+function tradeTimeToSlot5m(row) {
+  // Fugle trade.time is microsecond epoch or ISO string
+  let hh = -1, mm = -1;
+  const raw = row && (row.time ?? row.ts ?? row.date);
+  if (typeof raw === "number" && raw > 1e9) {
+    const ms = raw > 1e14 ? Math.floor(raw / 1000) : (raw > 1e11 ? raw : raw * 1000);
+    const tw = new Date(ms + 8 * 3600000);
+    hh = tw.getUTCHours();
+    mm = tw.getUTCMinutes();
+  } else if (typeof raw === "string" && raw) {
+    const hm = toTwHHMM(raw);
+    const ps = hm.split(":");
+    hh = parseInt(ps[0], 10);
+    mm = parseInt(ps[1], 10);
+  }
+  if (!isFinite(hh) || !isFinite(mm) || hh < 9 || hh > 13) return -1;
+  const mins = (hh - 9) * 60 + mm;
+  if (mins < 0 || mins > 275) return -1;
+  return Math.min(53, Math.floor(mins / 5));
+}
+
+function slot5mToHHMM(slot) {
+  const totalMin = 9 * 60 + slot * 5;
+  const hh = Math.floor(totalMin / 60);
+  const mm = totalMin % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+function buildCumulativeSeries(st) {
+  const buckets = (st && st.buckets) || {};
+  const keys = Object.keys(buckets).map(Number).filter(k => isFinite(k) && k >= 0 && k <= 53);
+  if (!keys.length) return [];
+  const maxSlot = Math.max(...keys);
+  let cAll = 0, c300 = 0, c100 = 0;
+  const series = [];
+  for (let s = 0; s <= maxSlot; s++) {
+    const b = buckets[String(s)];
+    if (Array.isArray(b)) {
+      cAll += Number(b[0] || 0);
+      c300 += Number(b[1] || 0);
+      c100 += Number(b[2] || 0);
+    }
+    series.push([slot5mToHHMM(s), Math.round(cAll), Math.round(c300), Math.round(c100)]);
+  }
+  return series;
+}
+
+/**
+ * Incremental Fugle /intraday/trades fetcher with APP_KV cache & 429/page safety brake.
+ * - First open: paginates up to MAX_PAGES (6 pages = 3,000 trades) so 60 req/min quote budget stays safe.
+ * - Subsequent refreshes: stops immediately upon overlapping cached `lastSerial` (typically 1 API call).
+ * - On HTTP 429: gracefully returns cached KV state with `rateLimited: true`.
+ * - Strictly stored in APP_KV (`iflow_v1:<date>:<sym>`, TTL 7d) — never touches GitHub Shioaji files.
+ */
+async function fetchIncrementalIntradayFlow(sym, apiKey, kv, fallbackDate) {
+  if (!apiKey || sym.startsWith("IX")) return { orderFlow: null, intradayFlow: null };
+  const todayStr = fallbackDate || getTwTodayStr();
+  const kvKey = `iflow_v1:${todayStr}:${sym}`;
+  let st = null;
+  if (kv) {
+    try {
+      const raw = await kv.get(kvKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === todayStr) st = parsed;
+      }
+    } catch (e) {}
+  }
+
+  const MAX_PAGES = 6; // Safety brake: max 6 requests (3,000 trades) per call
+  const LIMIT = 500;
+  const cachedSerial = st ? Number(st.lastSerial || 0) : 0;
+  const newRows = [];
+  let tradeDate = todayStr;
+  let hitRateLimit = false;
+  let hitPageCap = false;
+  let reachedOverlap = false;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const offset = page * LIMIT;
+    const tUrl = `https://api.fugle.tw/marketdata/v1.0/stock/intraday/trades/${encodeURIComponent(sym)}?limit=${LIMIT}&offset=${offset}`;
+    let tResp;
+    try {
+      tResp = await fetch(tUrl, { headers: { "X-API-KEY": apiKey } });
+    } catch (e) {
+      break;
+    }
+    if (tResp.status === 429) {
+      hitRateLimit = true;
+      break;
+    }
+    if (!tResp.ok) break;
+    const tData = await tResp.json();
+    if (tData && tData.date) tradeDate = String(tData.date).slice(0, 10);
+    const rows = Array.isArray(tData && tData.data) ? tData.data : [];
+    if (!rows.length) break;
+
+    // Reset KV state if upstream tradeDate differs from cached todayStr (e.g. weekend/holiday showing last trading day)
+    if (st && st.date && tradeDate && st.date !== tradeDate) {
+      st = null;
+    }
+    const effCachedSerial = st ? Number(st.lastSerial || 0) : 0;
+
+    for (const row of rows) {
+      const ser = Number(row.serial || 0);
+      if (effCachedSerial > 0 && ser > 0 && ser <= effCachedSerial) {
+        reachedOverlap = true;
+        break;
+      }
+      newRows.push(row);
+    }
+    if (reachedOverlap || rows.length < LIMIT) break;
+    if (page === MAX_PAGES - 1) hitPageCap = true;
+  }
+
+  if (!st) {
+    st = {
+      date: tradeDate,
+      lastSerial: 0,
+      lastPrice: null,
+      lastSide: 1,
+      buckets: {},
+      of: { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 },
+      totalTrades: 0,
+      partial: false,
+      updatedAt: Date.now()
+    };
+  }
+
+  if (newRows.length > 0) {
+    // Sort chronologically ascending by serial (or reverse since Fugle returns newest-first)
+    newRows.sort((a, b) => Number(a.serial || 0) - Number(b.serial || 0));
+
+    let prevP = st.lastPrice;
+    let lastSide = st.lastSide || 1;
+    let maxSerial = Number(st.lastSerial || 0);
+
+    // Same-timestamp + same-side burst merge (aligns with Shioaji sweep reconstruction)
+    let curKey = null, curSide = 0, curSlot = -1, curLots = 0, curAmt = 0;
+
+    const commitBurst = () => {
+      if (curLots <= 0 || curAmt <= 0 || curSide === 0) return;
+      const amtTwd = curAmt;
+      const sign = curSide >= 0 ? 1 : -1;
+      const is300 = amtTwd >= 3000000;
+      const is100 = amtTwd >= 1000000;
+      const is30 = amtTwd >= 300000;
+
+      if (sign > 0) {
+        st.of.outer += curLots;
+        if (is300) st.of.xlBuy += curLots;
+        else if (is100) st.of.lBuy += curLots;
+        else if (is30) st.of.mBuy += curLots;
+        else st.of.sBuy += curLots;
+      } else {
+        st.of.inner += curLots;
+        if (is300) st.of.xlSell += curLots;
+        else if (is100) st.of.lSell += curLots;
+        else if (is30) st.of.mSell += curLots;
+        else st.of.sSell += curLots;
+      }
+
+      if (curSlot >= 0 && curSlot <= 53) {
+        const bk = String(curSlot);
+        if (!Array.isArray(st.buckets[bk])) st.buckets[bk] = [0, 0, 0];
+        st.buckets[bk][0] += sign * amtTwd;
+        if (is300) st.buckets[bk][1] += sign * amtTwd;
+        if (is100) st.buckets[bk][2] += sign * amtTwd;
+      }
+    };
+
+    for (const row of newRows) {
+      const ser = Number(row.serial || 0);
+      if (ser > maxSerial) maxSerial = ser;
+      const p = Number(row.price || 0);
+      const sz = Number(row.size || row.volume || 0);
+      if (p <= 0 || sz <= 0) continue;
+      const lots = (sz >= 1000 && row.volume && !row.size) ? (sz / 1000) : sz;
+      let side = lastSide;
+      if (row.ask != null && p >= Number(row.ask)) side = 1;
+      else if (row.bid != null && p <= Number(row.bid)) side = -1;
+      else if (prevP !== null) side = p > prevP ? 1 : (p < prevP ? -1 : lastSide);
+      prevP = p;
+      lastSide = side;
+
+      const slot = tradeTimeToSlot5m(row);
+      const amtTwd = p * lots * 1000;
+      const burstKey = `${row.time ?? ""}_${side}`;
+      if (burstKey === curKey && slot === curSlot) {
+        curLots += lots;
+        curAmt += amtTwd;
+      } else {
+        commitBurst();
+        curKey = burstKey;
+        curSide = side;
+        curSlot = slot;
+        curLots = lots;
+        curAmt = amtTwd;
+      }
+      st.totalTrades += 1;
+    }
+    commitBurst();
+
+    st.lastSerial = maxSerial;
+    st.lastPrice = prevP;
+    st.lastSide = lastSide;
+    st.date = tradeDate;
+    st.partial = Boolean(st.partial || hitPageCap);
+    st.updatedAt = Date.now();
+
+    if (kv && st.date) {
+      try {
+        await kv.put(`iflow_v1:${st.date}:${sym}`, JSON.stringify(st), { expirationTtl: 604800 });
+      } catch (e) {}
+    }
+  }
+
+  const series = buildCumulativeSeries(st);
+  const hasOf = (st.of.outer + st.of.inner) > 0;
+  return {
+    orderFlow: hasOf ? st.of : null,
+    intradayFlow: {
+      date: st.date || tradeDate,
+      series,
+      partial: Boolean(st.partial || hitPageCap),
+      rateLimited: hitRateLimit,
+      tradesCount: st.totalTrades || 0,
+      cached: cachedSerial > 0,
+      updatedAt: st.updatedAt || Date.now()
+    }
+  };
 }
 
 async function fetchTwseQuotes(rawSymbols) {
@@ -89,7 +328,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, features: ["intraday_flow_kv_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -102,8 +341,9 @@ export default {
       if (request.method === "POST") {
         try {
           const body = await request.json();
+          if (!body || typeof body !== "object") return jsonResp({ ok: false, error: "invalid_body" }, 400, headers);
           await kv.put("watchlists_v1", JSON.stringify(body));
-          return jsonResp({ ok: true, updatedAt: Date.now() }, 200, headers);
+          return jsonResp({ ok: true, ts: Date.now() }, 200, headers);
         } catch (e) {
           return jsonResp({ ok: false, error: "invalid_json" }, 400, headers);
         }
@@ -111,7 +351,7 @@ export default {
       return jsonResp({ ok: false, error: "method_not_allowed" }, 405, headers);
     }
 
-    // Cloud KV: Shared multi-user Simulator PK Leaderboard (upsert per player)
+    // Cloud KV: Shared 暴竹K線 Simulator Leaderboard
     if (path === "/kv/sim_leaderboard") {
       if (!kv) return jsonResp({ ok: false, error: "kv_not_bound" }, 501, headers);
       if (request.method === "GET") {
@@ -192,6 +432,14 @@ export default {
       return jsonResp({ source: "fugle", quotes, ts: Date.now() }, 200, headers);
     }
 
+    if (path === "/intraday_flow") {
+      const rawSym = (url.searchParams.get("symbol") || "").trim();
+      if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
+      if (!apiKey) return jsonResp({ source: "none", symbol: rawSym, intradayFlow: null, ts: Date.now() }, 200, headers);
+      const flowRes = await fetchIncrementalIntradayFlow(rawSym, apiKey, kv, getTwTodayStr());
+      return jsonResp({ source: "fugle", symbol: rawSym, ...flowRes, ts: Date.now() }, 200, headers);
+    }
+
     if (path === "/intraday") {
       const rawSym = (url.searchParams.get("symbol") || "").trim();
       if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
@@ -199,55 +447,35 @@ export default {
       const sym = idxMap[rawSym] || idxMap[rawSym.toUpperCase()] || rawSym;
       if (!apiKey) {
         const quotes = await fetchTwseQuotes(rawSym);
-        return jsonResp({ source: "twse_fallback", symbol: sym, quote: quotes[0] || null, candles: [], orderFlow: null, ts: Date.now() }, 200, headers);
+        return jsonResp({ source: "twse_fallback", symbol: sym, quote: quotes[0] || null, candles: [], orderFlow: null, intradayFlow: null, ts: Date.now() }, 200, headers);
       }
       try {
-        const [cResp, tResp] = await Promise.all([
-          fetch(`https://api.fugle.tw/marketdata/v1.0/stock/intraday/candles/${encodeURIComponent(sym)}?timeframe=1`, { headers: { "X-API-KEY": apiKey } }),
-          fetch(`https://api.fugle.tw/marketdata/v1.0/stock/intraday/trades/${encodeURIComponent(sym)}?limit=500`, { headers: { "X-API-KEY": apiKey } })
-        ]);
+        const cResp = await fetch(`https://api.fugle.tw/marketdata/v1.0/stock/intraday/candles/${encodeURIComponent(sym)}?timeframe=1`, {
+          headers: { "X-API-KEY": apiKey }
+        });
         const cData = cResp.ok ? await cResp.json() : {};
-        const tData = tResp.ok ? await tResp.json() : {};
-        const date = String(cData.date || tData.date || "").slice(0, 10);
+        const date = String(cData.date || "").slice(0, 10) || getTwTodayStr();
         const candles = (cData.data || []).map(x => [
           toTwHHMM(x.date),
           Number(x.close || x.open || 0),
           Number(x.volume || 0)
         ]).filter(x => x[0] && x[1] > 0).sort((a, b) => a[0].localeCompare(b[0]));
 
-        const of = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
-        let prevP = null, lastSide = 1;
-        for (const row of (tData.data || []).slice().reverse()) {
-          const p = Number(row.price || 0);
-          const sz = Number(row.size || row.volume || 0);
-          if (p <= 0 || sz <= 0) continue;
-          const lots = sz >= 1000 && row.volume && !row.size ? sz / 1000 : sz;
-          let side = lastSide;
-          if (row.ask != null && p >= Number(row.ask)) side = 1;
-          else if (row.bid != null && p <= Number(row.bid)) side = -1;
-          else if (prevP !== null) side = p > prevP ? 1 : (p < prevP ? -1 : lastSide);
-          prevP = p; lastSide = side;
-          const amtWan = (p * lots) / 10;
-          if (side >= 0) {
-            of.outer += lots;
-            if (amtWan >= 300) of.xlBuy += lots;
-            else if (amtWan >= 100) of.lBuy += lots;
-            else if (amtWan >= 30) of.mBuy += lots;
-            else of.sBuy += lots;
-          } else {
-            of.inner += lots;
-            if (amtWan >= 300) of.xlSell += lots;
-            else if (amtWan >= 100) of.lSell += lots;
-            else if (amtWan >= 30) of.mSell += lots;
-            else of.sSell += lots;
-          }
-        }
-        return jsonResp({ source: "fugle", symbol: sym, date, candles, orderFlow: of, ts: Date.now() }, 200, headers);
+        const flowRes = await fetchIncrementalIntradayFlow(sym, apiKey, kv, date);
+        return jsonResp({
+          source: "fugle",
+          symbol: sym,
+          date: (flowRes.intradayFlow && flowRes.intradayFlow.date) || date,
+          candles,
+          orderFlow: flowRes.orderFlow,
+          intradayFlow: flowRes.intradayFlow,
+          ts: Date.now()
+        }, 200, headers);
       } catch (e) {
         return jsonResp({ error: "upstream_error", message: String(e) }, 502, headers);
       }
     }
 
-    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/twse", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
+    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
   }
 };
