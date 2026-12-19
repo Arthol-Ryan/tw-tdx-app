@@ -3974,7 +3974,8 @@
               { id: 'BIG', name: '大戶持股%' },
               { id: 'SMALL', name: '散戶持股%' },
               { id: 'INST', name: '三大法人' },
-              { id: 'TIANYAN', name: '天眼指標 (內外盤)' },
+              { id: 'TIANYAN', name: '加權天眼 (量加權+均20)' },
+              { id: 'TIANYAN_RAW', name: '天眼原版 (60日累加)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -6065,54 +6066,105 @@
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
             ctx.stroke();
           });
-        } else if (slotType === 'TIANYAN') {
-          const tyData = computeTianyanSeries(allBars);
-          const { ty, ma20, validDays, isWeighted, curBigNet } = tyData;
-          const curTy = ty[gIdx];
-          const curM20 = ma20[gIdx];
-          const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
-          if (validDays === 0) {
-            drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
-            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-            ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
+          if (slotType === 'TIANYAN_RAW') {
+            // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
+            const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
+            const validDays = ratios.filter(v => v !== null).length;
+            const roll60 = new Array(allBars.length).fill(null);
+            let winSum = 0, winCnt = 0;
+            for (let i = 0; i < allBars.length; i++) {
+              const rv = ratios[i];
+              if (rv !== null) { winSum += rv; winCnt++; }
+              if (i >= 60 && ratios[i - 60] !== null) { winSum -= ratios[i - 60]; winCnt--; }
+              if (winCnt > 0) roll60[i] = winSum;
+            }
+            const tianyan = new Array(allBars.length).fill(null);
+            let prevSma = null;
+            for (let i = 0; i < allBars.length; i++) {
+              const x = roll60[i];
+              if (x === null) continue;
+              prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
+              tianyan[i] = prevSma;
+            }
+            const curTy = tianyan[gIdx];
+            if (validDays === 0) {
+              drawSubHeader(top, '天眼原版', '尚無真實內外盤(盤後永豐自動累積)');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('原版 60 日滾動累加 SMA(x,5,3)（滿60日完整）', padL + 8, top + h / 2 + 3);
+            } else {
+              const w60 = Math.min(60, validDays);
+              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)`);
+              const vis = tianyan.slice(startIdx, endIdx).filter(v => v !== null);
+              const tMax = Math.max(0.01, ...vis), tMin = Math.min(-0.01, ...vis), tSpan = (tMax - tMin) || 0.02;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = tianyan[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
           } else {
-            const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
-            const warnTxt = winValid < 55 ? ' [累積中]' : '';
-            drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
-            const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
-            const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
-            const visAll = visTy.concat(visM);
-            const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
-            const yT = v => top + ((tMax - v) / tSpan) * h;
-            const yZ = yT(0);
-            ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
-            ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
-            ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
-            ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
-            // MA20 baseline (amber dashed) to filter 60d drop-off illusions
-            ctx.strokeStyle = 'rgba(250,204,21,0.78)'; ctx.lineWidth = 1.1; ctx.setLineDash([3, 2]); ctx.beginPath();
-            let mStart = false;
-            for (let i = 0; i < bars.length; i++) {
-              const v = ma20[startIdx + i];
-              if (v === null) continue;
-              const x = xB(i), y = yT(v);
-              if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
+            // 加權天眼：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
+            const tyData = computeTianyanSeries(allBars);
+            const { ty, ma20, validDays, curBigNet } = tyData;
+            const curTy = ty[gIdx];
+            const curM20 = ma20[gIdx];
+            const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
+            if (validDays === 0) {
+              drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
+            } else {
+              const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
+              const warnTxt = winValid < 55 ? ' [累積中]' : '';
+              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visTy.concat(visM);
+              const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              ctx.strokeStyle = 'rgba(250,204,21,0.82)'; ctx.lineWidth = 1.15; ctx.setLineDash([3, 2]); ctx.beginPath();
+              let mStart = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke(); ctx.setLineDash([]);
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ty[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
-            ctx.stroke(); ctx.setLineDash([]);
-            // Main purple curve
-            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
-            let started = false, lastX = 0, lastY = 0;
-            for (let i = 0; i < bars.length; i++) {
-              const v = ty[startIdx + i];
-              if (v === null) continue;
-              const x = xB(i), y = yT(v);
-              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-              lastX = x; lastY = y;
-            }
-            ctx.stroke();
-            if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
           }
         } else if (slotType === 'RSI') {
           const sx = drawFsSubBadge(top, 'RSI', slotIdx);
@@ -6858,55 +6910,105 @@
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
             ctx.stroke();
           });
-        } else if (slotType === 'TIANYAN') {
-          const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
-          const validDays = ratios.filter(v => v !== null).length;
-          // 60日滾動求和（每日加入新一天，移出最早一天）
-          const roll60 = new Array(allBars.length).fill(null);
-          let winSum = 0, winCnt = 0;
-          for (let i = 0; i < allBars.length; i++) {
-            const rv = ratios[i];
-            if (rv !== null) { winSum += rv; winCnt++; }
-            if (i >= 60 && ratios[i - 60] !== null) { winSum -= ratios[i - 60]; winCnt--; }
-            if (winCnt > 0) roll60[i] = winSum;
-          }
-          // 通達信平滑 SMA(滾動值, 5, 3) => (3 * X + 2 * prev) / 5
-          const tianyan = new Array(allBars.length).fill(null);
-          let prevSma = null;
-          for (let i = 0; i < allBars.length; i++) {
-            const x = roll60[i];
-            if (x === null) continue;
-            prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
-            tianyan[i] = prevSma;
-          }
-          const curTy = tianyan[gIdx];
-          if (validDays === 0) {
-            drawSubHeader(top, '天眼', '尚無真實內外盤(盤後Fugle自動累積)');
-            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-            ctx.fillText('自啟用日起每日盤後累積 Fugle 逐筆內外盤淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
-          } else {
-            drawSubHeader(top, '天眼', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (累積${validDays}/60日)`);
-            const vis = tianyan.slice(startIdx, endIdx).filter(v => v !== null);
-            const tMax = Math.max(0.01, ...vis), tMin = Math.min(-0.01, ...vis), tSpan = (tMax - tMin) || 0.02;
-            const yT = v => top + ((tMax - v) / tSpan) * h;
-            const yZ = yT(0);
-            ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
-            ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
-            ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
-            ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
-            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
-            let started = false, lastX = 0, lastY = 0;
-            for (let i = 0; i < bars.length; i++) {
-              const v = tianyan[startIdx + i];
-              if (v === null) continue;
-              const x = xB(i), y = yT(v);
-              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-              lastX = x; lastY = y;
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
+          if (slotType === 'TIANYAN_RAW') {
+            // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
+            const ratios = allBars.map(b => (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null);
+            const validDays = ratios.filter(v => v !== null).length;
+            const roll60 = new Array(allBars.length).fill(null);
+            let winSum = 0, winCnt = 0;
+            for (let i = 0; i < allBars.length; i++) {
+              const rv = ratios[i];
+              if (rv !== null) { winSum += rv; winCnt++; }
+              if (i >= 60 && ratios[i - 60] !== null) { winSum -= ratios[i - 60]; winCnt--; }
+              if (winCnt > 0) roll60[i] = winSum;
             }
-            ctx.stroke();
-            if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            const tianyan = new Array(allBars.length).fill(null);
+            let prevSma = null;
+            for (let i = 0; i < allBars.length; i++) {
+              const x = roll60[i];
+              if (x === null) continue;
+              prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
+              tianyan[i] = prevSma;
+            }
+            const curTy = tianyan[gIdx];
+            if (validDays === 0) {
+              drawSubHeader(top, '天眼原版', '尚無真實內外盤(盤後永豐自動累積)');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('原版 60 日滾動累加 SMA(x,5,3)（滿60日完整）', padL + 8, top + h / 2 + 3);
+            } else {
+              const w60 = Math.min(60, validDays);
+              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)`);
+              const vis = tianyan.slice(startIdx, endIdx).filter(v => v !== null);
+              const tMax = Math.max(0.01, ...vis), tMin = Math.min(-0.01, ...vis), tSpan = (tMax - tMin) || 0.02;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = tianyan[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          } else {
+            // 加權天眼：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
+            const tyData = computeTianyanSeries(allBars);
+            const { ty, ma20, validDays, curBigNet } = tyData;
+            const curTy = ty[gIdx];
+            const curM20 = ma20[gIdx];
+            const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
+            if (validDays === 0) {
+              drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
+            } else {
+              const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
+              const warnTxt = winValid < 55 ? ' [累積中]' : '';
+              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visTy.concat(visM);
+              const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              ctx.strokeStyle = 'rgba(250,204,21,0.82)'; ctx.lineWidth = 1.15; ctx.setLineDash([3, 2]); ctx.beginPath();
+              let mStart = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke(); ctx.setLineDash([]);
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ty[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
           }
         } else if (slotType === 'RSI') {
           drawSubHeader(top, 'RSI', `R${indParams.rsi1}:${bi.rsi6[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi6, gIdx)}  R${indParams.rsi2}:${bi.rsi12[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi12, gIdx)}  R${indParams.rsi3}:${bi.rsi24[gIdx].toFixed(1)}${arrArrowTxt(bi.rsi24, gIdx)}`);
