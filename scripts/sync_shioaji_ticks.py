@@ -27,9 +27,11 @@ PRIORITY_ORDERFLOW_CODES = [
     "00929", "006208",
 ]
 
-XL_THRESHOLD = 3_000_000  # 特大單 >= 300 萬 TWD
-L_THRESHOLD = 1_000_000   # 大單 100-300 萬 TWD
-M_THRESHOLD = 300_000     # 中單 30-100 萬 TWD
+# 通達信 L2 四檔標準（台股換算：滿足「金額」或「張數」任一條件即歸入該級別）
+# 對齊通達信預設：超大 >=30萬股(300張)/90萬RMB(~400萬TWD)、大 >=10萬股(100張)/30萬RMB(~130萬TWD)、中 >=2萬股(20張)/6萬RMB(~25萬TWD)
+XL_AMT_TH, XL_VOL_TH = 4_000_000, 300   # 超大單：>= 400 萬 TWD 或 >= 300 張
+L_AMT_TH,  L_VOL_TH  = 1_300_000, 100   # 大單：  >= 130 萬 TWD 或 >= 100 張
+M_AMT_TH,  M_VOL_TH  = 250_000,   20    # 中單：  >=  25 萬 TWD 或 >=  20 張
 SAFE_REMAINING_MB = 25.0
 
 
@@ -74,47 +76,77 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
-    buy_amt = sell_amt = 0.0
-    big_buy_amt = big_sell_amt = 0.0
-    xl_b = xl_s = l_b = l_s = m_b = m_s = s_b = s_s = 0
+    # 四檔金額：[超大, 大, 中, 小]
+    b_amt = [0.0, 0.0, 0.0, 0.0]
+    s_amt = [0.0, 0.0, 0.0, 0.0]
+    # 四檔張數：[超大, 大, 中, 小]
+    b_vol = [0, 0, 0, 0]
+    s_vol = [0, 0, 0, 0]
     minute_map: dict[str, list] = {}
 
     closes = ticks.close
     vols = ticks.volume
     ttypes = ticks.tick_type
     timestamps = ticks.ts
+    n = len(timestamps)
 
-    for i in range(len(timestamps)):
+    def _commit_order(tt: int, o_vol: int, o_amt: float):
+        nonlocal outer, inner
+        if o_vol <= 0 or o_amt <= 0:
+            return
+        if o_amt >= XL_AMT_TH or o_vol >= XL_VOL_TH:
+            tier = 0
+        elif o_amt >= L_AMT_TH or o_vol >= L_VOL_TH:
+            tier = 1
+        elif o_amt >= M_AMT_TH or o_vol >= M_VOL_TH:
+            tier = 2
+        else:
+            tier = 3
+        if tt == 1:
+            outer += o_vol
+            b_amt[tier] += o_amt
+            b_vol[tier] += o_vol
+        elif tt == 2:
+            inner += o_vol
+            s_amt[tier] += o_amt
+            s_vol[tier] += o_vol
+
+    # 先還原再分類：同一時間戳 (ts) 且同方向 (tick_type) 的連續掃單先歸併為一筆母單
+    cur_ts = None
+    cur_tt = 0
+    cur_vol = 0
+    cur_amt = 0.0
+
+    for i in range(n):
         price = float(closes[i] or 0)
         vol = int(vols[i] or 0)
         if price <= 0 or vol <= 0:
             continue
+        ts_val = int(timestamps[i])
         tt = int(ttypes[i] or 0)
         amt = price * vol * 1000.0
 
-        if tt == 1:
-            outer += vol
-            buy_amt += amt
-            if amt >= XL_THRESHOLD:
-                xl_b += vol; big_buy_amt += amt
-            elif amt >= L_THRESHOLD:
-                l_b += vol; big_buy_amt += amt
-            elif include_candles:
-                if amt >= M_THRESHOLD: m_b += vol
-                else: s_b += vol
-        elif tt == 2:
-            inner += vol
-            sell_amt += amt
-            if amt >= XL_THRESHOLD:
-                xl_s += vol; big_sell_amt += amt
-            elif amt >= L_THRESHOLD:
-                l_s += vol; big_sell_amt += amt
-            elif include_candles:
-                if amt >= M_THRESHOLD: m_s += vol
-                else: s_s += vol
+        if tt in (1, 2):
+            if ts_val == cur_ts and tt == cur_tt:
+                cur_vol += vol
+                cur_amt += amt
+            else:
+                if cur_tt in (1, 2):
+                    _commit_order(cur_tt, cur_vol, cur_amt)
+                cur_ts = ts_val
+                cur_tt = tt
+                cur_vol = vol
+                cur_amt = amt
+        else:
+            if cur_tt in (1, 2):
+                _commit_order(cur_tt, cur_vol, cur_amt)
+                cur_ts = None
+                cur_tt = 0
+                cur_vol = 0
+                cur_amt = 0.0
 
         if include_candles:
-            sec = int(timestamps[i]) // 1_000_000_000
+            sec = ts_val // 1_000_000_000
             hhmm = datetime.fromtimestamp(sec, tz=timezone.utc).strftime("%H:%M")
             if "09:00" <= hhmm <= "13:35":
                 prev = minute_map.get(hhmm)
@@ -124,37 +156,67 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
                     prev[0] = price
                     prev[1] += vol
 
+    if cur_tt in (1, 2):
+        _commit_order(cur_tt, cur_vol, cur_amt)
+
     total_oi = outer + inner
     if total_oi == 0:
         return None
 
-    # 100% 對齊原版天眼圖1 & 圖2：
-    # 淨流入額 = 主動買入金額 - 主動賣出金額
+    buy_amt = sum(b_amt)
+    sell_amt = sum(s_amt)
+    big_buy_amt = b_amt[0] + b_amt[1]
+    big_sell_amt = s_amt[0] + s_amt[1]
+
+    # 100% 對齊原版天眼公式：
+    # 淨流入額 = 四檔主動買入額 - 四檔主動賣出額
     # 分母 = 收盤價 × 總成交股數 (台股 1 張 = 1000 股)
     net_amt = buy_amt - sell_amt
     denom_amt = (day_close * day_vol_lots * 1000.0) if (day_close > 0 and day_vol_lots > 0) else (buy_amt + sell_amt)
     ratio_amt = (net_amt / denom_amt) if denom_amt > 0 else 0.0
+
+    # l2Amt: [主買超大, 主買大, 主買中, 主買小, 主賣超大, 主賣大, 主賣中, 主賣小] (台幣元)
+    # l2Vol: [主買超大, 主買大, 主買中, 主買小, 主賣超大, 主賣大, 主賣中, 主賣小] (張)
+    l2_amt_arr = [round(x) for x in b_amt] + [round(x) for x in s_amt]
+    l2_vol_arr = list(b_vol) + list(s_vol)
+
     res = {
         "outer": outer,
         "inner": inner,
-        "bigNet": (xl_b + l_b) - (xl_s + l_s),
+        "bigNet": (b_vol[0] + b_vol[1]) - (s_vol[0] + s_vol[1]),
         "buyAmt": round(buy_amt),
         "sellAmt": round(sell_amt),
         "netAmt": round(net_amt),
         "denomAmt": round(denom_amt),
         "bigNetAmt": round(big_buy_amt - big_sell_amt),
         "l2Ratio": round(ratio_amt, 6),
-        "ticks": len(timestamps),
+        "l2Amt": l2_amt_arr,
+        "l2Vol": l2_vol_arr,
+        "ticks": n,
     }
     if include_candles:
         res.update({
-            "xlBuy": xl_b, "xlSell": xl_s,
-            "lBuy": l_b, "lSell": l_s,
-            "mBuy": m_b, "mSell": m_s,
-            "sBuy": s_b, "sSell": s_s,
+            "xlBuy": b_vol[0], "xlSell": s_vol[0],
+            "lBuy": b_vol[1], "lSell": s_vol[1],
+            "mBuy": b_vol[2], "mSell": s_vol[2],
+            "sBuy": b_vol[3], "sSell": s_vol[3],
             "candles": [[t, round(v[0], 2), v[1]] for t, v in sorted(minute_map.items())],
         })
     return res
+
+
+def write_l2_fields(bar: dict, res: dict):
+    bar["l2Ratio"] = res["l2Ratio"]
+    bar["l2Outer"] = res["outer"]
+    bar["l2Inner"] = res["inner"]
+    bar["l2BigNet"] = res["bigNet"]
+    bar["l2BuyAmt"] = res["buyAmt"]
+    bar["l2SellAmt"] = res["sellAmt"]
+    bar["l2NetAmt"] = res["netAmt"]
+    bar["l2DenomAmt"] = res["denomAmt"]
+    bar["l2BigNetAmt"] = res["bigNetAmt"]
+    bar["l2Amt"] = res["l2Amt"]
+    bar["l2Vol"] = res["l2Vol"]
 
 
 def load_universe(data_dir: Path) -> list[dict]:
@@ -285,13 +347,13 @@ def main():
                         ticks = api.ticks(contract=contract, date=dt)
                         res = classify_ticks(ticks, include_candles=is_latest, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                         if res:
-                            b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]; b["l2BuyAmt"] = res["buyAmt"]; b["l2SellAmt"] = res["sellAmt"]; b["l2NetAmt"] = res["netAmt"]; b["l2DenomAmt"] = res["denomAmt"]; b["l2BigNetAmt"] = res["bigNetAmt"]
+                            write_l2_fields(b, res)
                             modified = True
                             fetched_sd += 1
                             ok += 1
                             total_ticks += res["ticks"]
                             if is_latest:
-                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt")}
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol")}
                     except Exception as e:
                         print(f"    ! {code} {dt}: {e}")
                     time.sleep(0.22)
@@ -340,14 +402,14 @@ def main():
                     ticks = api.ticks(contract=contract, date=dt)
                     res = classify_ticks(ticks, include_candles=need_candles, day_close=float(last_b.get("close") or 0), day_vol_lots=float(last_b.get("volume") or 0))
                     if res:
-                        last_b["l2Ratio"] = res["l2Ratio"]; last_b["l2Outer"] = res["outer"]; last_b["l2Inner"] = res["inner"]; last_b["l2BigNet"] = res["bigNet"]; last_b["l2BuyAmt"] = res["buyAmt"]; last_b["l2SellAmt"] = res["sellAmt"]; last_b["l2NetAmt"] = res["netAmt"]; last_b["l2DenomAmt"] = res["denomAmt"]; last_b["l2BigNetAmt"] = res["bigNetAmt"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
+                        write_l2_fields(last_b, res)
                         save_stock(sp, sdata)
                         updated_files += 1
                         fetched_sd += 1
                         s0_ok += 1
                         total_ticks += res["ticks"]
                         if need_candles:
-                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt")}
+                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol")}
                 except Exception:
                     pass
                 time.sleep(0.21)
@@ -390,7 +452,7 @@ def main():
                             ticks = api.ticks(contract=contract, date=dt)
                             res = classify_ticks(ticks, include_candles=False, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                             if res:
-                                b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]; b["l2BuyAmt"] = res["buyAmt"]; b["l2SellAmt"] = res["sellAmt"]; b["l2NetAmt"] = res["netAmt"]; b["l2DenomAmt"] = res["denomAmt"]; b["l2BigNetAmt"] = res["bigNetAmt"]
+                                write_l2_fields(b, res)
                                 modified = True
                                 fetched_sd += 1
                                 p_ok += 1
