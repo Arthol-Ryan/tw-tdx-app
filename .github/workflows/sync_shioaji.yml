@@ -2,15 +2,16 @@ name: Sync Shioaji Real Ticks (Orderflow)
 
 on:
   schedule:
-    - cron: '15 0 * * 1-5' # 週一至週五台灣時間 08:15（永豐流量剛重置，推進漸進回補）
-    - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45（盤後全市場當日天眼更新）
-    - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30（備援補抓＋繼續推進歷史回補）
+    - cron: '15 0 * * 1-5' # 週一至週五台灣時間 08:15（保留 180MB 給當日盤後，其餘回補）
+    - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45（盤後全市場更新＋剩餘回補留 25MB）
+    - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30（備援補抓＋繼續回補留 25MB）
+    - cron: '0 1 * * 6,0'  # 週六日台灣時間 09:00（非開盤日，全額回補僅留 25MB 緩衝）
   workflow_dispatch:
     inputs:
       mode:
-        description: '模式：codes（指定股號）或 daily_progressive（全市場每日+漸進回補）'
+        description: '模式：daily_progressive（預設）或 codes（指定股號）'
         required: false
-        default: ''
+        default: 'daily_progressive'
       codes:
         description: '指定股號（逗號分隔，codes 模式使用）'
         required: false
@@ -19,6 +20,10 @@ on:
         description: '回補交易日數（codes 模式使用，例如 200）'
         required: false
         default: '200'
+      safe_mb:
+        description: '保留安全流量 MB（留空依時段自動判斷：平日早盤180 / 盤後與假日25）'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -34,16 +39,30 @@ jobs:
           python-version: '3.11'
       - name: Install Shioaji
         run: pip install --upgrade shioaji
+      - name: Compute quota reserve buffer
+        id: quota
+        run: |
+          OVERRIDE="${{ github.event.inputs.safe_mb }}"
+          if [ -n "$OVERRIDE" ]; then
+            echo "safe_mb=$OVERRIDE" >> "$GITHUB_OUTPUT"
+            echo "使用手動指定保留額度: ${OVERRIDE} MB"
+          elif [ "${{ github.event.schedule }}" = "15 0 * * 1-5" ]; then
+            echo "safe_mb=180" >> "$GITHUB_OUTPUT"
+            echo "平日早盤 08:15：預留 180 MB 給當日盤後全市場更新"
+          else
+            echo "safe_mb=25" >> "$GITHUB_OUTPUT"
+            echo "盤後或非開盤日：保留 25 MB 防撞緩衝，其餘全額回補"
+          fi
       - name: Sync real ticks, l2Ratio & 4-tier orderflow
         env:
           SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
           SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
-          SHIOAJI_MODE: ${{ github.event.inputs.mode }}
+          SHIOAJI_MODE: ${{ github.event.inputs.mode || 'daily_progressive' }}
           SHIOAJI_CODES: ${{ github.event.inputs.codes }}
           SHIOAJI_DAYS: ${{ github.event.inputs.days || '200' }}
           SHIOAJI_HISTORY_TARGET: '200'
           SHIOAJI_MAX_MINUTES: '95'
-          SHIOAJI_SAFE_MB: '25'
+          SHIOAJI_SAFE_MB: ${{ steps.quota.outputs.safe_mb }}
         run: python3 scripts/sync_shioaji_ticks.py
       - name: Commit orderflow.json & updated stock bars
         run: |
