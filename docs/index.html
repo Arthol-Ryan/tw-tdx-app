@@ -1479,6 +1479,27 @@
       white-space: normal !important;
     }
 
+  
+    /* 首頁頂部三區塊右上角時間膠囊 + 自選報價漲跌價差 */
+    .mkt-head,
+    .home-block-head {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+    }
+    #mktTitleDateBadge,
+    #hmDateBadge {
+      margin-left: auto !important;
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
+    }
+    .wl-pct {
+      font-size: 0.7rem !important;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1569,7 +1590,8 @@
         <!-- 中間：市場概況（總成交額、主力淨額、漲跌家數、市場情緒、11級漲跌幅分佈柱狀圖） -->
         <div class="mkt-card">
           <div class="mkt-head">
-            <div class="mkt-title">市場概況 <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:4px;">盤後基準</span> <span style="font-size:0.68rem;color:var(--muted);font-weight:500;">點柱看名單</span></div>
+            <div class="mkt-title">市場概況 <span style="font-size:0.68rem;color:var(--muted);font-weight:500;">點柱看名單</span></div>
+            <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;">盤後基準</span>
             <div class="mkt-turnover">
               <span>總成交額</span>
               <span class="amt" id="mktTurnover">--</span>
@@ -1635,8 +1657,9 @@
         <!-- 下方：熱門類股熱力圖 -->
         <div class="home-block">
           <div class="home-block-head">
-            <span>🔥 熱門類股 <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:4px;white-space:nowrap;">--</span> <span class="sub" id="hmSub">類股盤後基準 · 點類股看K線與龍頭</span></span>
+            <span>🔥 熱門類股 <span class="sub" id="hmSub">類股盤後基準 · 點類股看K線與龍頭</span></span>
             <span class="sub" id="hmCount"></span>
+          <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;white-space:nowrap;">--</span>
           </div>
           <div id="homeSectorHeatmap"></div>
         </div>
@@ -7431,7 +7454,7 @@
         const q = getStockLatestQuote(s);
         const cls = q.hasPct ? (q.pct > 0 ? 'tdx-up' : (q.pct < 0 ? 'tdx-dn' : '')) : '';
         const pTxt = q.close > 0 ? q.close.toFixed(2) : '-';
-        const pctTxt = q.hasPct ? ((q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%') : '-';
+        const _diff = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close * q.pct / (100 + q.pct)) : null; const _diffTxt = _diff != null ? ((_diff >= 0 ? '+' : '') + _diff.toFixed(2)) : ''; const pctTxt = q.hasPct ? ((_diffTxt ? _diffTxt + ' ' : '') + '(' + (q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%)') : '-';
         return `<div class="wl-item" data-code="${code}">
           <div class="wl-left">
             <span class="wl-code">${code}</span>
