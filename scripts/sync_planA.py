@@ -115,7 +115,7 @@ def fetch_common_stock_universe(session: requests.Session) -> list[dict[str, str
             section_mode = None
             for _, row in df.iterrows():
                 c0 = str(row.iloc[0]).strip()
-                if len(c0) < 22:
+                if len(c0) < 22 and not re.match(r"^\d{4}", c0):
                     if "ETF" in c0 and "認購" not in c0 and "認售" not in c0:
                         section_mode = "etf"
                         continue
