@@ -2093,11 +2093,11 @@
               <div class="param-f">
                 <label>顯示於 K 線下方的獨立副圖數量（各副圖皆可獨立點左上角切換指標）</label>
                 <select id="pSubCount" style="width:100%;background:#000;border:1px solid var(--border);color:#fff;border-radius:5px;padding:6px 8px;font-size:0.84rem;">
-                  <option value="1">1 個副圖（預設 VOL）</option>
-                  <option value="2">2 個副圖（VOL / MACD）</option>
-                  <option value="3" selected>3 個副圖（VOL / MACD / KDJ）</option>
-                  <option value="4">4 個副圖（VOL / MACD / KDJ / RSI）</option>
-                  <option value="5">5 個副圖（VOL / MACD / KDJ / RSI / SKDJ）</option>
+                  <option value="1">1 個副圖</option>
+                  <option value="2">2 個副圖</option>
+                  <option value="3" selected>3 個副圖</option>
+                  <option value="4">4 個副圖</option>
+                  <option value="5">5 個副圖</option>
                 </select>
               </div>
             </div>
@@ -8043,15 +8043,13 @@
           const rect = subCanvasEl.getBoundingClientRect();
           const lx = e.clientX - rect.left;
           const ly = (e.clientY - rect.top) + (window._mainSplitY || 0);
+          const subScroll = document.getElementById('subChartsScrollWrap');
+          const scrolled = subScroll ? subScroll.scrollTop : 0;
+          const dateBar = document.getElementById('klineXAxisDates');
+          const dateH = dateBar ? Math.max(0, dateBar.getBoundingClientRect().height) : 0;
           for (const hb of (window._indHitboxes || [])) {
-            if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
-              const dd = document.getElementById('indDropdown');
-              if (dd) {
-                const subScroll = document.getElementById('subChartsScrollWrap');
-                const scrolled = subScroll ? subScroll.scrollTop : 0;
-                const boxTop = (hb.y - scrolled);
-                openIndDropdown(hb.target, Math.min(rect.width - 140, Math.max(4, hb.x)), Math.max(4, boxTop + 18));
-              }
+            if (lx >= hb.x && lx <= hb.x + hb.w + 8 && ly >= hb.y - 4 && ly <= hb.y + hb.h + 6) {
+              openIndicatorModal(hb.target, { ...hb, y: Math.max(4, hb.y + dateH - scrolled) });
               return;
             }
           }
