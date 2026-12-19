@@ -255,6 +255,45 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
     except Exception as exc:
         print(f"[警告] TPEx 全市場行情抓取失敗：{exc}")
 
+    # TPEx RWD fallback（當 OpenAPI 異常或回傳空資料時補抓最新收盤行情）
+    if tpex_cnt == 0:
+        try:
+            r_tp = session.get(
+                "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?response=json",
+                timeout=25,
+            ).json()
+            raw_d = str(r_tp.get("date", "")).strip()
+            iso_date = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}" if len(raw_d) == 8 else ""
+            tbl = (r_tp.get("tables") or [{}])[0]
+            if iso_date and tbl:
+                for row in tbl.get("data") or []:
+                    code = str(row[0]).strip()
+                    if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
+                        continue
+                    c = to_float(row[2])
+                    if c <= 0:
+                        continue
+                    o = to_float(row[4], c) or c
+                    h = to_float(row[5], c) or c
+                    l = to_float(row[6], c) or c
+                    vol = int(round(to_float(row[7]) / 1000.0))
+                    out[code] = {
+                        "date": iso_date,
+                        "open": o,
+                        "high": h,
+                        "low": l,
+                        "close": c,
+                        "rawOpen": o,
+                        "rawHigh": h,
+                        "rawLow": l,
+                        "rawClose": c,
+                        "volume": vol,
+                    }
+                    tpex_cnt += 1
+                print(f"[TPEx RWD] 全市場收盤行情：{tpex_cnt} 檔（{iso_date}）")
+        except Exception as exc:
+            print(f"[警告] TPEx RWD 備援抓取失敗：{exc}")
+
     return out
 
 

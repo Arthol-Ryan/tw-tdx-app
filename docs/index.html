@@ -9730,7 +9730,21 @@
       if (liveHomeIdxInFlight) return;
       if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) return;
       const base = liveWorkerCfg.url.replace(/\/+$/, '');
-      const twToday = getTwTodayStr();
+      const _getEffTradeDate = () => {
+        const now = new Date();
+        const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+        const tw = new Date(utcMs + 8 * 3600000);
+        const dow = tw.getDay(); // 0=Sun, 6=Sat
+        if (dow === 6) tw.setDate(tw.getDate() - 1);
+        else if (dow === 0) tw.setDate(tw.getDate() - 2);
+        else if (tw.getHours() * 60 + tw.getMinutes() < 540) {
+          // 平日 09:00 前仍顯示前一交易日
+          tw.setDate(tw.getDate() - (dow === 1 ? 3 : 1));
+        }
+        return `${tw.getFullYear()}-${String(tw.getMonth() + 1).padStart(2, '0')}-${String(tw.getDate()).padStart(2, '0')}`;
+      };
+      const effDate = _getEffTradeDate();
+      const openNow = isTwTradingHours();
       liveHomeIdxInFlight = true;
       try {
         const data = await safeFetchJson(`${base}/twse?symbols=tse_t00.tw,otc_o00.tw`);
@@ -9738,19 +9752,23 @@
         const mapCode = { t00: 'TAIEX', o00: 'TPEX' };
         window._liveIdxQuotes = window._liveIdxQuotes || {};
         let updated = false;
+        let qDate = effDate;
         data.quotes.forEach(q => {
           const id = mapCode[String(q.symbol || '').toLowerCase()];
           if (!id) return;
-          window._liveIdxQuotes[id] = { ...q, _date: twToday };
+          const dStr = (q.date && /^\d{4}-\d{2}-\d{2}$/.test(q.date)) ? q.date : effDate;
+          if (dStr) qDate = dStr;
+          window._liveIdxQuotes[id] = { ...q, _date: dStr };
           const s = stockDB[id];
-          if (s && applyLiveQuoteToStock(s, { ...q, source: 'twse' }, twToday)) updated = true;
+          if (s && applyLiveQuoteToStock(s, { ...q, source: 'twse' }, dStr)) updated = true;
         });
         if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
         const badge = document.getElementById('homeIdxLiveBadge');
         if (badge) {
-          const openNow = isTwTradingHours();
+          const isToday = (qDate === getTwTodayStr());
           const tStr = openNow ? new Date().toTimeString().slice(0, 5) : '13:30';
-          badge.textContent = `● 資料時間：${twToday} ${tStr}（${openNow ? '盤中即時' : '今日收盤'} · TWSE）`;
+          const statusLbl = openNow ? '盤中即時' : (isToday ? '今日收盤' : '盤後');
+          badge.textContent = `● 資料時間：${qDate} ${tStr}（${statusLbl} · TWSE）`;
           badge.style.color = openNow ? '#2dd4bf' : '#7dd3fc';
         }
         if (updated && (currentCode === 'TAIEX' || currentCode === 'TPEX')) {
