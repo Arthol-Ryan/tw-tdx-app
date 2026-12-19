@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """
-使用永豐金證券官方 Shioaji Python SDK 抓取真實逐筆成交 (Ticks)：
-  1. 計算精確內外盤張數（outer / inner）、四階單筆金額分類、1 分 K 分時曲線
-  2. 將每日真實 l2Ratio = (outer - inner) / (outer + inner) 寫入 docs/data/stocks/<code>.json
-     （直接驅動 K 線副圖『天眼指標』TIANYAN 滿 60 日真實曲線）
-  3. 同步最新交易日明細至 docs/data/orderflow.json（分時圖右側『內外盤』永豐逐筆面板）
-  4. 內建 api.usage() 流量實測統計
+永豐金證券官方 Shioaji 真實逐筆成交 (Ticks) 同步與漸進式回補引擎：
+  - 計算精確內外盤、l2Ratio = (outer - inner) / (outer + inner) 寫入 docs/data/stocks/<code>.json
+  - 維護 docs/data/orderflow.json（分時圖右側『內外盤』與當日分時小折線圖）
+  - 內建 api.usage() 流量保護（保留 25MB 安全緩衝）與時間保護（優雅停機並存檔推送）
 
-環境變數：
-  SHIOAJI_API_KEY / SHIOAJI_SECRET_KEY : 必填（來自 GitHub Secrets）
-  SHIOAJI_CODES       : 可選，逗號分隔代號清單（例：2472,8261,2603）
-  SHIOAJI_DAYS        : 可選，回補最近幾個交易日（預設 1，滿 60 日請設 60）
-  SHIOAJI_DATE        : 可選，指定單一交易日 YYYY-MM-DD（僅 SHIOAJI_DAYS=1 時生效）
-  SHIOAJI_MAX_STOCKS  : 可選，未指定 SHIOAJI_CODES 時最多抓幾檔（預設 40）
-  SHIOAJI_FORCE       : 可選，設為 1 強制重抓已有 l2Ratio 的日期
+模式 (SHIOAJI_MODE):
+  codes             : 針對 SHIOAJI_CODES 回補 SHIOAJI_DAYS 個交易日（用於自選股 200 日等指定回補）
+  daily_progressive :
+    Step 0 (每日必跑): 更新全市場所有個股（上市+上櫃+ETF）最新交易日 l2Ratio（跳過已有當日者）
+    Step 1 (優先補滿): 上市/上櫃普通股補滿近 60 日天眼 l2Ratio
+    Step 2 (其次補滿): ETF 補滿近 60 日天眼 l2Ratio
+    Step 3 (歷史回補): 全部 60 日滿後，依序往回補滿至 SHIOAJI_HISTORY_TARGET（預設 200 日）
 """
 import json
 import os
@@ -22,8 +20,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DEFAULT_CODES = [
-    "2472", "8261", "2603", "2610", "8028", "2316", "5410", "3006", "8112",
+PRIORITY_ORDERFLOW_CODES = [
+    "00850", "3006", "8112", "5410", "2316", "8261", "2472", "2610", "8028", "2603",
     "2330", "2317", "2454", "2308", "2368", "6274", "3026", "3653", "3017",
     "2382", "3231", "2881", "2882", "2609", "0050", "0056", "00878", "00919",
     "00929", "006208",
@@ -32,6 +30,7 @@ DEFAULT_CODES = [
 XL_THRESHOLD = 3_000_000  # 特大單 >= 300 萬 TWD
 L_THRESHOLD = 1_000_000   # 大單 100-300 萬 TWD
 M_THRESHOLD = 300_000     # 中單 30-100 萬 TWD
+SAFE_REMAINING_MB = 25.0
 
 
 def last_weekday_tw() -> str:
@@ -43,39 +42,6 @@ def last_weekday_tw() -> str:
     elif tw.hour * 60 + tw.minute < 540:
         tw -= timedelta(days=3 if tw.weekday() == 0 else 1)
     return tw.strftime("%Y-%m-%d")
-
-
-def collect_target_codes(data_dir: Path, max_stocks: int) -> list[str]:
-    env_codes = os.environ.get("SHIOAJI_CODES", "").strip()
-    if env_codes:
-        seen, out = set(), []
-        for raw in env_codes.replace(" ", ",").split(","):
-            c = raw.strip()
-            if c and c not in seen:
-                seen.add(c)
-                out.append(c)
-        return out
-
-    codes = list(DEFAULT_CODES)
-    idx_path = data_dir / "index.json"
-    if idx_path.exists():
-        try:
-            idx = json.loads(idx_path.read_text(encoding="utf-8"))
-            stocks = idx.get("stocks", idx) if isinstance(idx, dict) else idx
-            ranked = sorted(
-                [s for s in stocks if s.get("code") and s.get("market") in ("市", "櫃", "ETF")],
-                key=lambda s: abs(float(s.get("change_pct") or 0)),
-                reverse=True,
-            )
-            for s in ranked:
-                c = str(s["code"]).strip()
-                if c not in codes:
-                    codes.append(c)
-                if len(codes) >= max_stocks:
-                    break
-        except Exception as e:
-            print(f"[警告] 讀取 index.json 失敗：{e}")
-    return codes[:max_stocks]
 
 
 def resolve_contract(api, code: str):
@@ -104,7 +70,7 @@ def get_usage_mb(api):
         return None
 
 
-def classify_ticks(ticks, include_candles: bool = True) -> dict | None:
+def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
@@ -121,29 +87,23 @@ def classify_ticks(ticks, include_candles: bool = True) -> dict | None:
         vol = int(vols[i] or 0)
         if price <= 0 or vol <= 0:
             continue
-        tt = int(ttypes[i] or 0)  # 1=外盤(買), 2=內盤(賣)
+        tt = int(ttypes[i] or 0)
         amt = price * vol * 1000.0
 
         if tt == 1:
             outer += vol
-            if amt >= XL_THRESHOLD:
-                xl_b += vol
-            elif amt >= L_THRESHOLD:
-                l_b += vol
-            elif amt >= M_THRESHOLD:
-                m_b += vol
-            else:
-                s_b += vol
+            if include_candles:
+                if amt >= XL_THRESHOLD: xl_b += vol
+                elif amt >= L_THRESHOLD: l_b += vol
+                elif amt >= M_THRESHOLD: m_b += vol
+                else: s_b += vol
         elif tt == 2:
             inner += vol
-            if amt >= XL_THRESHOLD:
-                xl_s += vol
-            elif amt >= L_THRESHOLD:
-                l_s += vol
-            elif amt >= M_THRESHOLD:
-                m_s += vol
-            else:
-                s_s += vol
+            if include_candles:
+                if amt >= XL_THRESHOLD: xl_s += vol
+                elif amt >= L_THRESHOLD: l_s += vol
+                elif amt >= M_THRESHOLD: m_s += vol
+                else: s_s += vol
 
         if include_candles:
             sec = int(timestamps[i]) // 1_000_000_000
@@ -164,29 +124,41 @@ def classify_ticks(ticks, include_candles: bool = True) -> dict | None:
         "outer": outer,
         "inner": inner,
         "l2Ratio": round((outer - inner) / total_oi, 6),
-        "xlBuy": xl_b,
-        "xlSell": xl_s,
-        "lBuy": l_b,
-        "lSell": l_s,
-        "mBuy": m_b,
-        "mSell": m_s,
-        "sBuy": s_b,
-        "sSell": s_s,
         "ticks": len(timestamps),
     }
     if include_candles:
-        res["candles"] = [[t, round(v[0], 2), v[1]] for t, v in sorted(minute_map.items())]
+        res.update({
+            "xlBuy": xl_b, "xlSell": xl_s,
+            "lBuy": l_b, "lSell": l_s,
+            "mBuy": m_b, "mSell": m_s,
+            "sBuy": s_b, "sSell": s_s,
+            "candles": [[t, round(v[0], 2), v[1]] for t, v in sorted(minute_map.items())],
+        })
     return res
 
 
-def get_stock_bars(stock_path: Path):
-    if not stock_path.exists():
-        return None, None
-    data = json.loads(stock_path.read_text(encoding="utf-8"))
+def load_universe(data_dir: Path) -> list[dict]:
+    idx_path = data_dir / "index.json"
+    if not idx_path.exists():
+        return []
+    idx = json.loads(idx_path.read_text(encoding="utf-8"))
+    stocks = idx.get("stocks", idx) if isinstance(idx, dict) else idx
+    return [s for s in stocks if s.get("code") and s.get("market") in ("市", "櫃", "ETF")]
+
+
+def load_stock(stocks_dir: Path, code: str):
+    sp = stocks_dir / f"{code}.json"
+    if not sp.exists():
+        return sp, None, None
+    data = json.loads(sp.read_text(encoding="utf-8"))
     bars = data.get("dailyBars") if isinstance(data, dict) else None
     if not isinstance(bars, list):
-        return None, None
-    return data, bars
+        return sp, data, None
+    return sp, data, bars
+
+
+def save_stock(sp: Path, data: dict):
+    sp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 def main():
@@ -201,107 +173,225 @@ def main():
     data_dir = Path("docs/data")
     stocks_dir = data_dir / "stocks"
     data_dir.mkdir(parents=True, exist_ok=True)
+    of_path = data_dir / "orderflow.json"
 
-    days = max(1, int(os.environ.get("SHIOAJI_DAYS", "1") or "1"))
-    max_stocks = int(os.environ.get("SHIOAJI_MAX_STOCKS", "40") or "40")
+    env_codes = os.environ.get("SHIOAJI_CODES", "").strip()
+    mode = os.environ.get("SHIOAJI_MODE", "").strip()
+    if not mode:
+        mode = "codes" if env_codes else "daily_progressive"
+
+    days = max(1, int(os.environ.get("SHIOAJI_DAYS", "200" if mode == "codes" else "1") or "1"))
+    hist_target = max(60, int(os.environ.get("SHIOAJI_HISTORY_TARGET", "200") or "200"))
+    max_minutes = float(os.environ.get("SHIOAJI_MAX_MINUTES", "95") or "95")
+    safe_rem_mb = float(os.environ.get("SHIOAJI_SAFE_MB", str(SAFE_REMAINING_MB)) or SAFE_REMAINING_MB)
     force = os.environ.get("SHIOAJI_FORCE", "").strip() == "1"
-    explicit_date = os.environ.get("SHIOAJI_DATE", "").strip()
-    is_subset_override = bool(os.environ.get("SHIOAJI_CODES", "").strip())
-    codes = collect_target_codes(data_dir, max_stocks)
 
-    print(f"[Shioaji] 準備登入 | 檔數: {len(codes)} | 回補天數: {days} | 代號: {','.join(codes[:15])}{'...' if len(codes)>15 else ''}")
     t_start = time.time()
+    deadline = t_start + max_minutes * 60.0
+
+    existing_of = {}
+    if of_path.exists():
+        try:
+            old_p = json.loads(of_path.read_text(encoding="utf-8"))
+            existing_of = dict(old_p.get("stocks") or {})
+        except Exception:
+            existing_of = {}
+    stocks_of_out = dict(existing_of)
+    latest_date_seen = last_weekday_tw()
+    priority_set = set(PRIORITY_ORDERFLOW_CODES)
+
+    def should_stop(api, query_count: int) -> str | None:
+        if time.time() >= deadline:
+            return f"達單次時間上限 ({max_minutes:.0f} 分鐘)，安全存檔收工"
+        if query_count > 0 and query_count % 25 == 0:
+            u = get_usage_mb(api)
+            if u and u[2] <= safe_rem_mb:
+                return f"剩餘流量僅 {u[2]:.2f} MB (低於安全緩衝 {safe_rem_mb:.0f} MB)，安全存檔收工"
+        return None
+
     api = sj.Shioaji(simulation=True)
+    fetched_sd = 0
+    total_ticks = 0
+    updated_files = 0
+    stop_reason = None
+
     try:
         api.login(api_key=api_key, secret_key=secret_key)
         u_before = get_usage_mb(api)
         if u_before:
             print(f"[用量-開始] 已用 {u_before[0]:.2f} MB / 上限 {u_before[1]:.0f} MB / 剩餘 {u_before[2]:.2f} MB")
 
-        of_path = data_dir / "orderflow.json"
-        existing_of = {}
-        if is_subset_override and of_path.exists():
-            try:
-                old_payload = json.loads(of_path.read_text(encoding="utf-8"))
-                existing_of = dict(old_payload.get("stocks") or {})
-            except Exception:
-                existing_of = {}
+        if mode == "codes":
+            codes = []
+            for raw in env_codes.replace(" ", ",").split(","):
+                c = raw.strip()
+                if c and c not in codes:
+                    codes.append(c)
+            print(f"[Shioaji codes 模式] 檔數: {len(codes)} | 回補目標: {days} 交易日 | 代號: {','.join(codes)}")
 
-        latest_date_seen = explicit_date or last_weekday_tw()
-        stocks_of_out = dict(existing_of)
-        fetched_stock_days = 0
-        updated_files = 0
-        total_ticks_fetched = 0
-
-        for code in codes:
-            contract = resolve_contract(api, code)
-            if not contract:
-                print(f"  - {code}: 找不到合約，略過")
-                continue
-
-            sp = stocks_dir / f"{code}.json"
-            stock_data, bars = get_stock_bars(sp)
-            bar_by_date = {}
-            target_dates = []
-            if bars:
-                for b in bars:
-                    dt = b.get("date")
-                    if dt:
-                        bar_by_date[dt] = b
-                if days == 1 and explicit_date:
-                    target_dates = [explicit_date]
-                else:
-                    target_dates = [b["date"] for b in bars[-days:] if b.get("date")]
-            else:
-                target_dates = [explicit_date or last_weekday_tw()]
-
-            if not target_dates:
-                print(f"  - {code}: 無交易日可抓取")
-                continue
-
-            stock_modified = False
-            stock_ok = 0
-            stock_skip = 0
-            latest_dt_for_code = target_dates[-1]
-            if latest_dt_for_code > latest_date_seen:
-                latest_date_seen = latest_dt_for_code
-
-            for dt in target_dates:
-                b = bar_by_date.get(dt)
-                is_latest_dt = (dt == latest_dt_for_code)
-                has_l2 = (b is not None and isinstance(b.get("l2Ratio"), (int, float)))
-                if has_l2 and not force and not is_latest_dt:
-                    stock_skip += 1
+            for code in codes:
+                stop_reason = should_stop(api, fetched_sd)
+                if stop_reason:
+                    print(f"[停止] {stop_reason}")
+                    break
+                contract = resolve_contract(api, code)
+                if not contract:
+                    print(f"  - {code}: 找不到合約，略過")
                     continue
+                sp, sdata, bars = load_stock(stocks_dir, code)
+                if not bars:
+                    print(f"  - {code}: 無日 K 檔，略過")
+                    continue
+                target_bars = bars[-days:]
+                latest_dt = target_bars[-1].get("date", "")
+                if latest_dt > latest_date_seen:
+                    latest_date_seen = latest_dt
+                modified = False
+                ok = skip = 0
+                for b in target_bars:
+                    dt = b.get("date")
+                    if not dt:
+                        continue
+                    is_latest = (dt == latest_dt)
+                    has_l2 = isinstance(b.get("l2Ratio"), (int, float))
+                    if has_l2 and not force and not (is_latest and code not in stocks_of_out):
+                        skip += 1
+                        continue
+                    stop_reason = should_stop(api, fetched_sd)
+                    if stop_reason:
+                        print(f"[停止] {stop_reason}")
+                        break
+                    try:
+                        ticks = api.ticks(contract=contract, date=dt)
+                        res = classify_ticks(ticks, include_candles=is_latest)
+                        if res:
+                            b["l2Ratio"] = res["l2Ratio"]
+                            modified = True
+                            fetched_sd += 1
+                            ok += 1
+                            total_ticks += res["ticks"]
+                            if is_latest:
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k != "l2Ratio"}
+                    except Exception as e:
+                        print(f"    ! {code} {dt}: {e}")
+                    time.sleep(0.22)
+                if modified:
+                    save_stock(sp, sdata)
+                    updated_files += 1
+                cnt_valid = sum(1 for b in bars[-days:] if isinstance(b.get("l2Ratio"), (int, float)))
+                print(f"  + {code}: 新增 {ok} 天 / 略過 {skip} 天 | 近{days}日有效 l2Ratio: {cnt_valid}/{len(target_bars)}")
+                if stop_reason:
+                    break
 
+        else:
+            # daily_progressive: Step 0 (all latest day) -> Step 1 (市/櫃 60d) -> Step 2 (ETF 60d) -> Step 3 (history target)
+            universe = load_universe(data_dir)
+            common_codes = [s["code"] for s in universe if s.get("market") in ("市", "櫃")]
+            etf_codes = [s["code"] for s in universe if s.get("market") == "ETF"]
+            all_codes = common_codes + etf_codes
+            print(f"[Shioaji daily_progressive] 上市櫃 {len(common_codes)} 檔 | ETF {len(etf_codes)} 檔 | 歷史目標 {hist_target} 日")
+
+            # Step 0: 全市場當日最新交易日必更新
+            print("\n--- Step 0: 全市場最新交易日 l2Ratio ---")
+            s0_ok = s0_skip = 0
+            for code in all_codes:
+                stop_reason = should_stop(api, fetched_sd)
+                if stop_reason:
+                    print(f"[停止於 Step 0] {stop_reason}")
+                    break
+                sp, sdata, bars = load_stock(stocks_dir, code)
+                if not bars:
+                    continue
+                last_b = bars[-1]
+                dt = last_b.get("date")
+                if not dt:
+                    continue
+                if dt > latest_date_seen:
+                    latest_date_seen = dt
+                has_l2 = isinstance(last_b.get("l2Ratio"), (int, float))
+                need_candles = (code in priority_set)
+                if has_l2 and not force and (not need_candles or code in stocks_of_out):
+                    s0_skip += 1
+                    continue
+                contract = resolve_contract(api, code)
+                if not contract:
+                    continue
                 try:
                     ticks = api.ticks(contract=contract, date=dt)
-                    res = classify_ticks(ticks, include_candles=is_latest_dt)
+                    res = classify_ticks(ticks, include_candles=need_candles)
                     if res:
-                        fetched_stock_days += 1
-                        stock_ok += 1
-                        total_ticks_fetched += res["ticks"]
-                        if b is not None:
-                            b["l2Ratio"] = res["l2Ratio"]
-                            stock_modified = True
-                        if is_latest_dt:
-                            of_entry = {k: v for k, v in res.items() if k != "l2Ratio"}
-                            stocks_of_out[code] = of_entry
-                    else:
-                        if is_latest_dt:
-                            print(f"    - {code} {dt}: 無當日逐筆資料")
-                except Exception as e:
-                    print(f"    ! {code} {dt}: 抓取錯誤 ({e})")
-                # 遵守永豐行情速率上限：每 10 秒 50 次 (0.22s 留安全緩衝)
-                time.sleep(0.22)
+                        last_b["l2Ratio"] = res["l2Ratio"]
+                        save_stock(sp, sdata)
+                        updated_files += 1
+                        fetched_sd += 1
+                        s0_ok += 1
+                        total_ticks += res["ticks"]
+                        if need_candles:
+                            stocks_of_out[code] = {k: v for k, v in res.items() if k != "l2Ratio"}
+                except Exception:
+                    pass
+                time.sleep(0.21)
+            print(f"[Step 0 完成] 新增當日 {s0_ok} 檔 / 已有略過 {s0_skip} 檔")
 
-            if stock_modified and stock_data is not None:
-                sp.write_text(json.dumps(stock_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-                updated_files += 1
+            # Helper for progressive backfill phases
+            def run_backfill_phase(label: str, codes_list: list[str], target_days: int):
+                nonlocal fetched_sd, total_ticks, updated_files, stop_reason
+                if stop_reason:
+                    return
+                print(f"\n--- {label} (目標 {target_days} 交易日) ---")
+                p_ok = p_stocks = 0
+                for code in codes_list:
+                    stop_reason = should_stop(api, fetched_sd)
+                    if stop_reason:
+                        print(f"[停止於 {label}] {stop_reason}")
+                        return
+                    sp, sdata, bars = load_stock(stocks_dir, code)
+                    if not bars:
+                        continue
+                    window = bars[-target_days:]
+                    missing_bars = [b for b in window if b.get("date") and not isinstance(b.get("l2Ratio"), (int, float))]
+                    if not missing_bars:
+                        continue
+                    contract = resolve_contract(api, code)
+                    if not contract:
+                        continue
+                    modified = False
+                    # 由最新往回補，確保近期先滿
+                    for b in reversed(missing_bars):
+                        stop_reason = should_stop(api, fetched_sd)
+                        if stop_reason:
+                            if modified:
+                                save_stock(sp, sdata)
+                                updated_files += 1
+                            print(f"[停止於 {label}] {stop_reason}")
+                            return
+                        dt = b["date"]
+                        try:
+                            ticks = api.ticks(contract=contract, date=dt)
+                            res = classify_ticks(ticks, include_candles=False)
+                            if res:
+                                b["l2Ratio"] = res["l2Ratio"]
+                                modified = True
+                                fetched_sd += 1
+                                p_ok += 1
+                                total_ticks += res["ticks"]
+                        except Exception:
+                            pass
+                        time.sleep(0.21)
+                    if modified:
+                        save_stock(sp, sdata)
+                        updated_files += 1
+                        p_stocks += 1
+                print(f"[{label} 完成] 補寫 {p_stocks} 檔、共 {p_ok} 股日")
 
-            l2_total = sum(1 for b in (bars[-60:] if bars else []) if isinstance(b.get("l2Ratio"), (int, float)))
-            print(f"  + {code}: 新增 {stock_ok} 天 / 略過 {stock_skip} 天 | 近60日有效 l2Ratio: {l2_total}/60")
+            # Step 1: 上市/上櫃普通股補滿 60 天
+            run_backfill_phase("Step 1: 上市櫃普通股 60日", common_codes, 60)
+            # Step 2: ETF 補滿 60 天
+            run_backfill_phase("Step 2: ETF 60日", etf_codes, 60)
+            # Step 3: 所有個股往回補滿 200 天歷史
+            run_backfill_phase(f"Step 3: 全市場 {hist_target}日歷史", common_codes + etf_codes, hist_target)
 
+        # 寫出 orderflow.json
         tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
         of_payload = {
             "source": "sinopac_shioaji",
@@ -315,22 +405,16 @@ def main():
         elapsed = time.time() - t_start
         u_after = get_usage_mb(api)
         print("\n========== 執行與流量實測統計 ==========")
-        print(f"總耗時：{elapsed:.1f} 秒 | 抓取股日數：{fetched_stock_days} | 總 ticks：{total_ticks_fetched:,}")
-        print(f"更新日K檔數：{updated_files} | orderflow.json 總檔數：{len(stocks_of_out)} ({of_path.stat().st_size:,} bytes)")
+        print(f"模式：{mode} | 總耗時：{elapsed:.1f} 秒 | 抓取股日數：{fetched_sd} | 總 ticks：{total_ticks:,}")
+        print(f"更新日K檔數：{updated_files} | orderflow.json：{len(stocks_of_out)} 檔 ({of_path.stat().st_size:,} bytes)")
         if u_before and u_after:
             delta_mb = max(0.0, u_after[0] - u_before[0])
             print(f"[用量-結束] 已用 {u_after[0]:.2f} MB / 上限 {u_after[1]:.0f} MB / 剩餘 {u_after[2]:.2f} MB")
             print(f"[本次實耗流量] {delta_mb:.2f} MB")
-            if fetched_stock_days > 0 and delta_mb > 0:
-                mb_per_sd = delta_mb / fetched_stock_days
-                est_all_mb = mb_per_sd * 2190 * 60
-                est_days_500 = est_all_mb / 500.0
-                est_days_2g = est_all_mb / 2048.0
-                est_time_h = (2190 * 60 * 0.25) / 3600.0
-                print(f"[平均每檔每日] {mb_per_sd:.4f} MB/stock-day")
-                print(f"[推算 2,190檔×60天 總流量] {est_all_mb:.1f} MB ({est_all_mb/1024:.2f} GB)")
-                print(f"[推算所需天數] 500MB/天: 約 {est_days_500:.1f} 天 | 2GB/天: 約 {est_days_2g:.1f} 天")
-                print(f"[推算純抓取時間] 約 {est_time_h:.1f} 小時 (以每筆 0.25s 計)")
+            if fetched_sd > 0 and delta_mb > 0:
+                print(f"[平均每檔每日] {delta_mb / fetched_sd:.4f} MB/stock-day")
+        if stop_reason:
+            print(f"[優雅停機原因] {stop_reason}")
         print("========================================")
     finally:
         try:
