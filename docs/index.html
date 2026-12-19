@@ -6613,7 +6613,7 @@
             <span class="badge ${m.res.latestBuy ? 'buy' : 'match'}">符合條件</span>
           </div>
           <div class="sc-meta">
-            <span class="${m.pct >= 0 ? 'up' : 'down'}"><b>${m.last.close}</b> (${m.pct >= 0 ? '+' : ''}${m.pct.toFixed(2)}%)</span>
+            <span class="${m.pct >= 0 ? 'up' : 'down'}"><b>${Number(m.last.close).toFixed(2)}</b> ${(() => { const c = Number(m.last.close || 0), d = (100 + m.pct) !== 0 ? (c * m.pct / (100 + m.pct)) : 0; return (d >= 0 ? '+' : '') + d.toFixed(2); })()} (${m.pct >= 0 ? '+' : ''}${m.pct.toFixed(2)}%)</span>
             <span>主力 ${m.last.mainNet >= 0 ? '+' : ''}${m.last.mainNet}張</span>
             <span>大戶 ${m.td.big}%</span>
             <span>PE ${m.stock.pe || '-'}</span>
