@@ -2,22 +2,23 @@ name: Sync Shioaji Real Ticks (Orderflow)
 
 on:
   schedule:
-    - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45
-    - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30 備援補抓
+    - cron: '15 0 * * 1-5' # 週一至週五台灣時間 08:15（永豐流量剛重置，推進漸進回補）
+    - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45（盤後全市場當日天眼更新）
+    - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30（備援補抓＋繼續推進歷史回補）
   workflow_dispatch:
     inputs:
+      mode:
+        description: '模式：codes（指定股號）或 daily_progressive（全市場每日+漸進回補）'
+        required: false
+        default: ''
       codes:
-        description: '指定股號（逗號分隔，留空抓預設40檔）'
+        description: '指定股號（逗號分隔，codes 模式使用）'
         required: false
         default: ''
       days:
-        description: '回補交易日數（預設 1，天眼指標滿 60 日請填 60）'
+        description: '回補交易日數（codes 模式使用，例如 200）'
         required: false
-        default: '1'
-      date:
-        description: '指定單一交易日 YYYY-MM-DD（僅 days=1 生效）'
-        required: false
-        default: ''
+        default: '200'
 
 permissions:
   contents: write
@@ -25,6 +26,7 @@ permissions:
 jobs:
   sync-ticks:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,10 +38,12 @@ jobs:
         env:
           SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
           SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
+          SHIOAJI_MODE: ${{ github.event.inputs.mode }}
           SHIOAJI_CODES: ${{ github.event.inputs.codes }}
-          SHIOAJI_DAYS: ${{ github.event.inputs.days || '1' }}
-          SHIOAJI_DATE: ${{ github.event.inputs.date }}
-          SHIOAJI_MAX_STOCKS: '40'
+          SHIOAJI_DAYS: ${{ github.event.inputs.days || '200' }}
+          SHIOAJI_HISTORY_TARGET: '200'
+          SHIOAJI_MAX_MINUTES: '95'
+          SHIOAJI_SAFE_MB: '25'
         run: python3 scripts/sync_shioaji_ticks.py
       - name: Commit orderflow.json & updated stock bars
         run: |
@@ -49,7 +53,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "data: sync Shioaji real ticks & l2Ratio"
+            git commit -m "data: sync Shioaji real ticks & progressive l2Ratio"
             git pull --rebase origin main || true
             git push
           fi
