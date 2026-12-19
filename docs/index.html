@@ -7729,7 +7729,7 @@
       if (closeIndBtn) closeIndBtn.addEventListener('click', () => document.getElementById('indModal').classList.remove('open'));
       document.addEventListener('click', e => {
         const dd = document.getElementById('indDropdown');
-        if (dd && dd.classList.contains('open') && !e.target.closest('#indDropdown') && e.target.id !== 'klineCanvas') {
+        if (dd && dd.classList.contains('open') && !e.target.closest('#indDropdown') && e.target.id !== 'klineCanvas' && e.target.id !== 'klineSubCanvas') {
           dd.classList.remove('open');
         }
       });
@@ -8049,7 +8049,11 @@
           const dateH = dateBar ? Math.max(0, dateBar.getBoundingClientRect().height) : 0;
           for (const hb of (window._indHitboxes || [])) {
             if (lx >= hb.x && lx <= hb.x + hb.w + 8 && ly >= hb.y - 4 && ly <= hb.y + hb.h + 6) {
-              openIndicatorModal(hb.target, { ...hb, y: Math.max(4, hb.y + dateH - scrolled) });
+              e.stopPropagation();
+              const boxEl = document.getElementById('klineCanvasBox');
+              const boxH = boxEl ? boxEl.getBoundingClientRect().height : 400;
+              const clampedY = Math.min(Math.max(4, boxH - 220), Math.max(4, hb.y + dateH - scrolled));
+              openIndicatorModal(hb.target, { ...hb, y: clampedY });
               return;
             }
           }
