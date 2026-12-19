@@ -7698,10 +7698,12 @@
           _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;">${_py !== null ? `<line x1="0" y1="${_py}" x2="58" y2="${_py}" stroke="rgba(148,163,184,0.38)" stroke-width="0.8" stroke-dasharray="2,2"/>` : ''}<polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
         }
         return `<div class="wl-item" data-code="${code}">
-          <div class="wl-left">
-            <span class="wl-code">${code}</span>
-            <span class="wl-name">${name}</span>
-            ${mk ? `<span class="wl-mkt">(${mk})</span>` : ''}
+          <div class="wl-left" style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;flex:1 1 auto;">
+            <span style="display:inline-flex;align-items:baseline;gap:4px;line-height:1.15;">
+              <span class="wl-code" style="font-size:0.84rem;font-weight:800;color:var(--accent);">${code}</span>
+              ${mk ? `<span class="wl-mkt" style="font-size:0.62rem;">(${mk})</span>` : ''}
+            </span>
+            <span class="wl-name" style="font-size:0.78rem;font-weight:700;color:#e2e8f0;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span>
           </div>
           <div class="wl-spark">${_spSvg}</div>
           <div class="wl-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;">
