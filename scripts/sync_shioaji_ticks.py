@@ -92,17 +92,17 @@ def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
 
         if tt == 1:
             outer += vol
-            if include_candles:
-                if amt >= XL_THRESHOLD: xl_b += vol
-                elif amt >= L_THRESHOLD: l_b += vol
-                elif amt >= M_THRESHOLD: m_b += vol
+            if amt >= XL_THRESHOLD: xl_b += vol
+            elif amt >= L_THRESHOLD: l_b += vol
+            elif include_candles:
+                if amt >= M_THRESHOLD: m_b += vol
                 else: s_b += vol
         elif tt == 2:
             inner += vol
-            if include_candles:
-                if amt >= XL_THRESHOLD: xl_s += vol
-                elif amt >= L_THRESHOLD: l_s += vol
-                elif amt >= M_THRESHOLD: m_s += vol
+            if amt >= XL_THRESHOLD: xl_s += vol
+            elif amt >= L_THRESHOLD: l_s += vol
+            elif include_candles:
+                if amt >= M_THRESHOLD: m_s += vol
                 else: s_s += vol
 
         if include_candles:
@@ -123,6 +123,7 @@ def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
     res = {
         "outer": outer,
         "inner": inner,
+        "bigNet": (xl_b + l_b) - (xl_s + l_s),
         "l2Ratio": round((outer - inner) / total_oi, 6),
         "ticks": len(timestamps),
     }
@@ -265,7 +266,7 @@ def main():
                         ticks = api.ticks(contract=contract, date=dt)
                         res = classify_ticks(ticks, include_candles=is_latest)
                         if res:
-                            b["l2Ratio"] = res["l2Ratio"]
+                            b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
                             modified = True
                             fetched_sd += 1
                             ok += 1
@@ -320,7 +321,7 @@ def main():
                     ticks = api.ticks(contract=contract, date=dt)
                     res = classify_ticks(ticks, include_candles=need_candles)
                     if res:
-                        last_b["l2Ratio"] = res["l2Ratio"]
+                        last_b["l2Ratio"] = res["l2Ratio"]; last_b["l2Outer"] = res["outer"]; last_b["l2Inner"] = res["inner"]; last_b["l2BigNet"] = res["bigNet"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
                         save_stock(sp, sdata)
                         updated_files += 1
                         fetched_sd += 1
@@ -370,7 +371,7 @@ def main():
                             ticks = api.ticks(contract=contract, date=dt)
                             res = classify_ticks(ticks, include_candles=False)
                             if res:
-                                b["l2Ratio"] = res["l2Ratio"]
+                                b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
                                 modified = True
                                 fetched_sd += 1
                                 p_ok += 1
