@@ -1906,6 +1906,27 @@
           <button class="action-btn warn" id="execScreenBtn" style="flex:0 0 auto;padding:7px 14px;">▶ 執行選股</button>
         </div>
         </div>
+        <div class="scheme-box" style="margin:6px 0 8px;padding:8px 10px;border-color:rgba(192,132,252,0.35);background:linear-gradient(180deg,rgba(88,28,135,0.2),rgba(13,17,23,0.92));">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="color:#d8b4fe;font-weight:800;font-size:0.82rem;">👁️ 天眼選股（量加權＋抑制漲跌停＋20日均）</span>
+            <span id="tyScrSummary" style="font-size:0.68rem;color:#94a3b8;">選擇型態後掃描</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <select id="tyScrMode" style="flex:1 1 130px;background:#0a0f17;border:1px solid #3b2d54;color:#f8fafc;border-radius:6px;padding:6px 8px;font-size:0.76rem;">
+              <option value="all" selected>全部天眼型態</option>
+              <option value="turn_up">零軸翻多（突破均20）</option>
+              <option value="bull_div">低檔底背離（吃貨）</option>
+              <option value="trend_up">趨勢共振（強勢續抱）</option>
+              <option value="bear_div">高檔頂背離（警戒）</option>
+            </select>
+            <select id="tyScrMinDays" style="flex:0 0 112px;background:#0a0f17;border:1px solid #3b2d54;color:#f8fafc;border-radius:6px;padding:6px 8px;font-size:0.76rem;">
+              <option value="55" selected>滿 55 日 (推薦)</option>
+              <option value="30">滿 30 日</option>
+              <option value="1">全部有資料</option>
+            </select>
+            <button class="action-btn" id="execTyBtn" type="button" style="flex:0 0 auto;background:linear-gradient(135deg,#9333ea,#7e22ce);border:1px solid #a855f7;color:#fff;padding:6px 12px;font-size:0.76rem;border-radius:6px;font-weight:700;cursor:pointer;">▶ 掃描天眼</button>
+          </div>
+        </div>
         <div id="screenerList"></div>
       </section>
 
@@ -3058,6 +3079,136 @@
         b.classList.toggle('active', b.dataset.vs === activeVegasScheme);
       });
       drawChart();
+    }
+
+    function computeTianyanSeries(allBars) {
+      const n = (allBars || []).length;
+      const netW = new Array(n).fill(null);
+      const totW = new Array(n).fill(null);
+      const curBigNet = new Array(n).fill(null);
+      let validDays = 0;
+      let isWeighted = false;
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        if (typeof b.l2BigNet === 'number' && isFinite(b.l2BigNet)) curBigNet[i] = b.l2BigNet;
+        if (typeof b.l2Outer === 'number' && typeof b.l2Inner === 'number' && (b.l2Outer + b.l2Inner) > 0) {
+          const t = b.l2Outer + b.l2Inner;
+          // 抑制漲跌停鎖死極端值：單日比值夾在 [-0.85, 0.85]
+          const r = Math.max(-0.85, Math.min(0.85, (b.l2Outer - b.l2Inner) / t));
+          netW[i] = r * t;
+          totW[i] = t;
+          validDays++; isWeighted = true;
+        } else if (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) {
+          const r = Math.max(-0.85, Math.min(0.85, b.l2Ratio));
+          const v = Math.max(1, Number(b.volume || 1));
+          netW[i] = r * v;
+          totW[i] = v;
+          validDays++; isWeighted = true;
+        }
+      }
+      // 60日成交量加權淨流比（消除量縮假吃貨與爆量真出貨失真）
+      const roll = new Array(n).fill(null);
+      const winCnt = new Array(n).fill(0);
+      let sumNet = 0, sumTot = 0, cnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (netW[i] !== null) { sumNet += netW[i]; sumTot += totW[i]; cnt++; }
+        if (i >= 60 && netW[i - 60] !== null) { sumNet -= netW[i - 60]; sumTot -= totW[i - 60]; cnt--; }
+        winCnt[i] = cnt;
+        if (cnt > 0 && sumTot > 0) roll[i] = (sumNet / sumTot);
+      }
+      // 通達信平滑 SMA(x, 5, 3) => (3*X + 2*prev)/5
+      const ty = new Array(n).fill(null);
+      let prevSma = null;
+      for (let i = 0; i < n; i++) {
+        const x = roll[i];
+        if (x === null) continue;
+        prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
+        ty[i] = prevSma;
+      }
+      // 天眼 20 日均線（辨識 60 日扣抵假象與零軸翻多）
+      const ma20 = new Array(n).fill(null);
+      let mSum = 0, mCnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (ty[i] !== null) { mSum += ty[i]; mCnt++; }
+        if (i >= 20 && ty[i - 20] !== null) { mSum -= ty[i - 20]; mCnt--; }
+        if (mCnt >= 5) ma20[i] = mSum / mCnt;
+      }
+      return { ty, ma20, winCnt, validDays, isWeighted, curBigNet };
+    }
+
+    function executeTianyanScreener() {
+      const mode = (document.getElementById('tyScrMode') || {}).value || 'all';
+      const minDays = Number((document.getElementById('tyScrMinDays') || {}).value || 55);
+      const listEl = document.getElementById('screenerList');
+      const sumEl = document.getElementById('tyScrSummary');
+      if (!listEl) return;
+      const all = Object.values(stockDB).filter(x => x && !x.isIndex && !x.isSector && Array.isArray(x.dailyBars) && x.dailyBars.length >= 25);
+      const hits = [];
+      let scannedWithData = 0;
+      for (const s of all) {
+        const bars = s.dailyBars;
+        const n = bars.length;
+        const res = computeTianyanSeries(bars);
+        const wCnt = res.winCnt[n - 1] || 0;
+        if (wCnt < minDays) continue;
+        scannedWithData++;
+        const t0 = res.ty[n - 1], t1 = res.ty[n - 2], t3 = res.ty[n - 4], t10 = res.ty[n - 11], t20 = res.ty[n - 21];
+        const m0 = res.ma20[n - 1], m1 = res.ma20[n - 2];
+        if (t0 === null || t1 === null) continue;
+        const c0 = Number(bars[n - 1].close || 0), c1 = Number(bars[n - 2].close || c0), c20 = Number(bars[Math.max(0, n - 21)].close || c0);
+        const pct = c1 > 0 ? ((c0 - c1) / c1 * 100) : 0;
+        const avgVol5 = bars.slice(-5).reduce((a, b) => a + Number(b.volume || 0), 0) / 5;
+        if (minDays >= 55 && avgVol5 < 200) continue; // 濾除極冷門殭屍股
+
+        // 4 種實戰型態判定
+        const turnUp = ((t1 <= 0 && t0 > 0) || (m0 !== null && m1 !== null && t1 <= m1 && t0 > m0)) && t0 > t1;
+        const bullDiv = (t20 !== null && t10 !== null && c0 <= c20 * 1.03 && t0 > t20 && t0 > t10 && t0 > t1);
+        const trendUp = (t0 > 0 && t3 !== null && t0 > t1 && t1 > t3 && m0 !== null && t0 >= m0);
+        const bearDiv = (t20 !== null && c0 >= c20 * 1.05 && t0 < t20 && t0 < t1);
+
+        let tag = '', tagCol = '#c084fc';
+        if (mode === 'turn_up' && turnUp) { tag = '零軸翻多'; tagCol = '#fbbf24'; }
+        else if (mode === 'bull_div' && bullDiv) { tag = '低檔底背離'; tagCol = '#f472b6'; }
+        else if (mode === 'trend_up' && trendUp) { tag = '趨勢共振'; tagCol = '#f87171'; }
+        else if (mode === 'bear_div' && bearDiv) { tag = '高檔頂背離'; tagCol = '#34d399'; }
+        else if (mode === 'all') {
+          if (turnUp) { tag = '零軸翻多'; tagCol = '#fbbf24'; }
+          else if (bullDiv) { tag = '低檔底背離'; tagCol = '#f472b6'; }
+          else if (trendUp) { tag = '趨勢共振'; tagCol = '#f87171'; }
+          else if (bearDiv) { tag = '高檔頂背離'; tagCol = '#34d399'; }
+        }
+        if (!tag) continue;
+        hits.push({ stock: s, c0, diff: c0 - c1, pct, ty: t0, wCnt, tag, tagCol, bigNet: res.curBigNet[n - 1] });
+      }
+      hits.sort((a, b) => b.ty - a.ty);
+      if (sumEl) sumEl.textContent = `已載入達標 ${scannedWithData} 檔 · 符合 ${hits.length} 檔（點擊個股開啟 K 線）`;
+      if (!hits.length) {
+        listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.8rem;">目前已載入且滿 ${minDays} 日天眼的個股中，暫無符合「${mode}」條件的標的。<br><span style="font-size:0.72rem;color:#64748b;">可調低天數門檻或先瀏覽自選股載入資料。</span></div>`;
+        return;
+      }
+      listEl.innerHTML = hits.map(h => {
+        const cls = h.pct > 0 ? 'tdx-up' : (h.pct < 0 ? 'tdx-dn' : '');
+        const dTxt = `${h.diff >= 0 ? '+' : ''}${h.diff.toFixed(2)}`;
+        const pTxt = `${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%`;
+        const bTxt = h.bigNet !== null ? ` · 大戶 ${h.bigNet >= 0 ? '+' : ''}${Math.round(h.bigNet)}張` : '';
+        return `<div class="scr-row" data-code="${h.stock.code}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #1a2330;cursor:pointer;">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="color:var(--accent);font-weight:800;font-size:0.86rem;">${h.stock.code}</span>
+              <span style="color:#f8fafc;font-weight:700;font-size:0.86rem;">${h.stock.name || ''}</span>
+              <span style="font-size:0.65rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(192,132,252,0.16);color:${h.tagCol};border:1px solid rgba(192,132,252,0.35);">${h.tag}</span>
+            </div>
+            <div style="font-size:0.7rem;color:#94a3b8;margin-top:2px;">加權天眼 <b style="color:#d8b4fe;">${h.ty.toFixed(3)}</b> · 有效 ${h.wCnt}/60日${bTxt}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;">
+            <div class="${cls}" style="font-size:0.88rem;font-weight:800;">${h.c0.toFixed(2)}</div>
+            <div class="${cls}" style="font-size:0.68rem;">${dTxt} (${pTxt})</div>
+          </div>
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('.scr-row').forEach(row => {
+        row.addEventListener('click', () => { selectStock(row.dataset.code); switchTab('panelChart'); });
+      });
     }
 
     function executeVegasScreener() {
@@ -5170,6 +5321,799 @@
             arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
             ctx.stroke();
           });
+        } else if (slotType === 'RSI') {
+          const sx = drawFsSubBadge(top, 'RSI', slotIdx);
+          drawColoredSegs(sx, top - 4, [
+            [`R${P.rsi1}:${fsBi.rsi6[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.rsi6, idx),
+            [` R${P.rsi2}:${fsBi.rsi12[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.rsi12, idx),
+            [` R${P.rsi3}:${fsBi.rsi24[idx].toFixed(1)}`, '#c084fc'], arrowSeg(fsBi.rsi24, idx)
+          ]);
+          const yR = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
+          [[fsBi.rsi6, '#facc15'], [fsBi.rsi12, '#38bdf8'], [fsBi.rsi24, '#c084fc']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yR(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+            ctx.stroke();
+          });
+        } else {
+          // 自訂通達信副圖公式直接支援分時圖
+          const f = formulaLib.sub.find(x => x.id === slotType);
+          if (!f) { renderFsSubSlot('VOL', top, h, slotIdx); return; }
+          const sx = drawFsSubBadge(top, f.name, slotIdx);
+          const res = runFormulaOnBars(s, fsBars, f.code, bigMin, smallMax);
+          if (!res.ok) { drawColoredSegs(sx, top - 4, [[res.error, '#fca5a5']]); return; }
+          const keys = Object.keys(res.lines);
+          const lStyles = res.lineStyles || {};
+          const segs = [];
+          keys.forEach((k, ki) => {
+            const st = lStyles[k] || {};
+            if (st.hideLabel) return;
+            const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+            const v = res.lines[k][idx];
+            segs.push([`${k}:${(v != null && isFinite(v)) ? Number(v).toFixed(2) : '-'} `, col], arrowSeg(res.lines[k], idx), [' ', '#94a3b8']);
+          });
+          drawColoredSegs(sx, top - 4, segs);
+          let mn = Infinity, mx = -Infinity;
+          keys.forEach(k => res.lines[k].forEach(v => { if (v != null && isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }));
+          if (!isFinite(mn)) { mn = 0; mx = 1; }
+          const sp = (mx - mn) * 0.12 || 1; mn -= sp; mx += sp;
+          const yS = v => top + (mx - v) / (mx - mn) * h;
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+          ctx.fillText(mx.toFixed(2), padL + 2, top + 9);
+          ctx.fillText(mn.toFixed(2), padL + 2, top + h - 2);
+          keys.forEach((k, ki) => {
+            const st = lStyles[k] || {};
+            const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+            const arr = res.lines[k];
+            if (st.colorStick || st.stick || st.volStick) {
+              const y0 = yS(0);
+              arr.forEach((v, i) => {
+                if (v == null || !isFinite(v)) return;
+                const yv = yS(v);
+                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
+                ctx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
+              });
+            } else {
+              ctx.save();
+              ctx.strokeStyle = col; ctx.lineWidth = st.lw || 1.2;
+              if (st.dot) ctx.setLineDash([4, 4]);
+              ctx.beginPath(); let started = false;
+              arr.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } const x = xOf(i), y = yS(v); if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); });
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+        }
+      };
+
+      renderFsSubSlot(fsSubSlots[0], volTop, volH, 0);
+      renderFsSubSlot(fsSubSlots[1], macdTop, macdH, 1);
+
+      // 底部 X 軸時間／日期標籤
+      ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
+      if (!isMulti) {
+        const fsTicks = [[0, '09:00', 'left'], [90, '10:30', 'center'], [135, '11:15', 'center'], [180, '12:00', 'center'], [270, '13:30', 'right']];
+        fsTicks.forEach(([slot, lbl, al]) => {
+          ctx.textAlign = al;
+          const tx = al === 'left' ? padL + 2 : (al === 'right' ? W - padR - 2 : padL + (slot / 270) * plotW);
+          ctx.fillText(lbl, tx, H - 3);
+        });
+      } else {
+        ctx.textAlign = 'center';
+        const maxTicks = Math.min(5, fs.dayMeta.length);
+        for (let k = 0; k < maxTicks; k++) {
+          const dmIdx = maxTicks === 1 ? 0 : Math.round(k * (fs.dayMeta.length - 1) / (maxTicks - 1));
+          const dm = fs.dayMeta[dmIdx];
+          const mx = (xOf(dm.startIdx) + xOf(dm.endIdx)) / 2;
+          const lbl = String(dm.date || '').slice(-5);
+          ctx.fillText(lbl, Math.min(W - padR - 16, Math.max(padL + 16, mx)), H - 3);
+        }
+      }
+      ctx.textAlign = 'left';
+
+      // 十字查價線
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        const cx = xOf(hoverIdx), cy = yP(curPt.price);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, macdTop + macdH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const diff = curPt.price - fs.prevClose;
+      const pct = fs.prevClose ? (diff / fs.prevClose * 100) : 0;
+      const col = diff >= 0 ? '#f23645' : '#00d2d3';
+      { const oh = document.getElementById('ohlcHud'); if (oh) oh.className = 'ohlc-hud'; }
+      document.getElementById('chartLegend').innerHTML =
+        `<span><b>${curPt.label}</b></span>` +
+        `<span style="color:${col}">價:${curPt.price.toFixed(pDec)} (${diff >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>` +
+        `<span style="color:#f5a623">均:${curPt.avg.toFixed(pDec)}</span>` +
+        `<span style="color:#cbd5e1">量:${Math.round(curPt.vol)}</span>`;
+      document.getElementById('footRange').textContent =
+        `${fs.dayDate} · 基準 ${fs.prevClose.toFixed(pDec)} · 點副圖左上角可切換指標`;
+    }
+
+    function renderFsOrderFlowPanel(stock, fs) {
+      const panel = document.getElementById('fsOrderFlowPanel');
+      if (!panel) return;
+      if (!stock || !fs || !fs.points || !fs.points.length) {
+        panel.innerHTML = '';
+        return;
+      }
+
+      let of = null, isRealTick = false;
+      if (stock.orderFlow && typeof stock.orderFlow === 'object') {
+        const targetDates = (fs.dayMeta || []).map(d => d.date).filter(Boolean);
+        const acc = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
+        let matchedDays = 0;
+        targetDates.forEach(dt => {
+          const rec = stock.orderFlow[dt];
+          if (rec && (Number(rec.outer || 0) + Number(rec.inner || 0)) > 0) {
+            matchedDays++;
+            Object.keys(acc).forEach(k => { acc[k] += Number(rec[k] || 0); });
+          }
+        });
+        if (matchedDays > 0) { of = acc; isRealTick = true; }
+      }
+
+      if (!of) {
+        const pts = fs.points;
+        const vols = pts.map(p => Math.max(0, Number(p.vol || 0)));
+        const avgV = vols.reduce((a, b) => a + b, 0) / Math.max(1, vols.length);
+        const acc = { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 };
+        pts.forEach((pt, i) => {
+          const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
+          const v = Math.max(0, Number(pt.vol || 0));
+          const isBuy = pt.price > prevP ? true : (pt.price < prevP ? false : (pt.price >= pt.avg));
+          const barAmtWan = (Number(pt.price || 0) * v) / 10.0;
+          let wXL = 0, wL = 0, wM = 0, wS = 0;
+          if (barAmtWan >= 600) { wXL = 0.45; wL = 0.30; wM = 0.15; wS = 0.10; }
+          else if (barAmtWan >= 200) { wXL = 0.18; wL = 0.38; wM = 0.26; wS = 0.18; }
+          else if (barAmtWan >= 60) { wXL = 0.05; wL = 0.20; wM = 0.40; wS = 0.35; }
+          else { wXL = 0.0; wL = 0.08; wM = 0.28; wS = 0.64; }
+          if (isBuy) {
+            acc.outer += v; acc.xlBuy += v * wXL; acc.lBuy += v * wL; acc.mBuy += v * wM; acc.sBuy += v * wS;
+          } else {
+            acc.inner += v; acc.xlSell += v * wXL; acc.lSell += v * wL; acc.mSell += v * wM; acc.sSell += v * wS;
+          }
+        });
+        const lastDaily = (stock.dailyBars && stock.dailyBars.length) ? stock.dailyBars[stock.dailyBars.length - 1] : null;
+        if (fs.daysCount === 1 && lastDaily && typeof lastDaily.l2Ratio === 'number' && isFinite(lastDaily.l2Ratio)) {
+          const tot = acc.outer + acc.inner;
+          if (tot > 0) {
+            const targetOuterPct = Math.max(0.05, Math.min(0.95, (1 + lastDaily.l2Ratio) / 2));
+            const curOuter = Math.max(1e-6, acc.outer), curInner = Math.max(1e-6, acc.inner);
+            const sB = (tot * targetOuterPct) / curOuter;
+            const sS = (tot * (1 - targetOuterPct)) / curInner;
+            acc.outer *= sB; acc.xlBuy *= sB; acc.lBuy *= sB; acc.mBuy *= sB; acc.sBuy *= sB;
+            acc.inner *= sS; acc.xlSell *= sS; acc.lSell *= sS; acc.mSell *= sS; acc.sSell *= sS;
+          }
+        }
+        of = acc;
+      }
+
+      const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
+      if (_sj && (_sj.outer + _sj.inner) > 0) {
+        of = {
+          outer: _sj.outer, inner: _sj.inner,
+          xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
+          lBuy: _sj.lBuy, lSell: _sj.lSell,
+          mBuy: _sj.mBuy, mSell: _sj.mSell,
+          sBuy: _sj.sBuy, sSell: _sj.sSell,
+          _src: 'shioaji'
+        };
+        isRealTick = true;
+      }
+      const tot = Math.max(1, of.outer + of.inner);
+      const outerPct = (of.outer / tot) * 100;
+      const innerPct = 100 - outerPct;
+      const netAll = of.outer - of.inner;
+      const fmtV = v => {
+        const a = Math.abs(v);
+        if (a >= 10000) return (v / 10000).toFixed(1) + '萬';
+        return Math.round(v).toLocaleString();
+      };
+      const fmtNet = v => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${fmtV(v)}</span>`;
+
+      const tiers = [
+        { nm: '特大單', b: of.xlBuy, s: of.xlSell },
+        { nm: '大單',   b: of.lBuy,  s: of.lSell },
+        { nm: '中單',   b: of.mBuy,  s: of.mSell },
+        { nm: '小單',   b: of.sBuy,  s: of.sSell },
+      ];
+      const mainBuy = of.xlBuy + of.lBuy;
+      const mainSell = of.xlSell + of.lSell;
+      const mainNet = mainBuy - mainSell;
+      const mainShare = ((mainBuy + mainSell) / tot) * 100;
+
+      panel.innerHTML = `
+        <div class="of-head">
+          <span>內外盤</span>
+          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${of._src === 'shioaji' ? '永豐逐筆' : (isRealTick ? 'Fugle逐筆' : '量能估算')}</span>
+        </div>
+        <div>
+          <div class="of-kv"><span class="l">外盤(買)</span><span class="v up">${fmtV(of.outer)} (${outerPct.toFixed(0)}%)</span></div>
+          <div class="of-kv"><span class="l">內盤(賣)</span><span class="v down">${fmtV(of.inner)} (${innerPct.toFixed(0)}%)</span></div>
+          <div class="of-bar-track"><div class="of-bar-buy" style="width:${outerPct.toFixed(1)}%;"></div></div>
+          <div class="of-kv"><span class="l">外−內淨</span><span class="v">${fmtNet(netAll)}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          ${tiers.map(t => {
+            const sum = Math.max(0.01, t.b + t.s);
+            const bp = (t.b / sum) * 100;
+            const net = t.b - t.s;
+            return `<div class="of-tier">
+              <div class="of-tier-top"><span class="nm">${t.nm}</span><b>${fmtNet(net)}</b></div>
+              <div class="of-bar-track" style="height:4px;"><div class="of-bar-buy" style="width:${bp.toFixed(1)}%;"></div></div>
+              <div class="of-tier-sub"><span class="up">買${fmtV(t.b)}</span><span class="down">賣${fmtV(t.s)}</span></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="of-tier" style="border-color:#2a3545;background:#101722;">
+          <div class="of-tier-top"><span class="nm" style="color:#facc15;">主力淨</span><b>${fmtNet(mainNet)}</b></div>
+          <div class="of-tier-sub"><span>特大+大單</span><span style="color:#cbd5e1;">佔${mainShare.toFixed(0)}%</span></div>
+        </div>
+        <div class="of-foot">單位：張(單筆金額)<br/>特大≥300萬 · 大≥100萬<br/>中30–100萬 · 小&lt;30萬</div>`;
+    }
+
+    // =====================================================
+    // 5. K線主圖＋三獨立副圖繪製引擎
+    // =====================================================
+    
+    /* ADAPTIVE_X_AXIS_DATES */
+    function updateKlineXAxisDates(visBars) {
+      const el = document.getElementById('klineXAxisDates');
+      if (!el || !Array.isArray(visBars) || !visBars.length) return;
+      if (typeof currentTf !== 'undefined' && currentTf === '1d_fs') {
+        el.innerHTML = '<span>09:00</span><span>10:30</span><span>11:15</span><span>12:00</span><span>13:30</span>';
+        return;
+      }
+      const n = visBars.length;
+      const fmt = (d) => {
+        const str = String(d || '');
+        if (!str) return '';
+        if (n > 140 && str.length >= 7) return str.slice(0, 7).replace('-', '/');
+        if (str.length >= 10) return str.slice(5).replace('-', '/');
+        return str.slice(0, 5);
+      };
+      const ticks = n >= 60 ? [0, Math.floor(n * 0.25), Math.floor(n * 0.5), Math.floor(n * 0.75), n - 1]
+                  : n >= 15 ? [0, Math.floor(n * 0.5), n - 1]
+                  : [0, n - 1];
+      el.innerHTML = ticks.map(i => `<span style="flex:0 0 auto;white-space:nowrap;">${fmt((visBars[i] || {}).date)}</span>`).join('');
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('klineCanvas');
+      if (!canvas) return;
+
+      const auxRow = document.querySelector('#panelChart .chart-aux-row');
+      if (auxRow) auxRow.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      const ofPanel = document.getElementById('fsOrderFlowPanel');
+      if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
+
+      const subWrap = document.getElementById('subChartsScrollWrap');
+      const subCanvas = document.getElementById('klineSubCanvas');
+      const wrap = canvas.parentElement;
+      const subCnt = Math.max(1, Math.min(5, Number(subChartCount) || 3));
+      const dpr = window.devicePixelRatio || 1;
+
+      if (currentTf === 'fs') {
+        if (subWrap) subWrap.style.display = 'none';
+        canvas.style.height = '100%';
+        const fsRect = canvas.getBoundingClientRect();
+        if (fsRect.width < 40 || fsRect.height < 40) return;
+        canvas.width = fsRect.width * dpr; canvas.height = fsRect.height * dpr;
+        const fsCtx = canvas.getContext('2d'); fsCtx.scale(dpr, dpr);
+        drawIntradayChart(canvas, fsCtx, fsRect.width, fsRect.height);
+        return;
+      }
+
+      // 雙畫布分離架構：主圖固定於上方，副圖區獨立於下方捲動（1～5 副圖皆不壓縮主圖）
+      const wrapRect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+      const W = wrapRect.width;
+      const availH = wrapRect.height;
+      if (W < 40 || availH < 80) return;
+
+      const gap = 14;
+      const dateBarEl = document.getElementById('klineXAxisDates');
+      const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
+      const usableTotalH = Math.max(200, availH - dateBarH);
+      const padL = 6, padR = 46, padT = 10, padB = 8;
+      const mainRatio = subCnt <= 1 ? 0.62 : (subCnt === 2 ? 0.50 : 0.42);
+      const mainPaneH = Math.round(Math.max(150, Math.min(240, usableTotalH * mainRatio)));
+      const subAvailH = Math.max(60, usableTotalH - mainPaneH);
+      const eachSubH = subCnt <= 3
+        ? Math.max(44, Math.floor((subAvailH - gap * subCnt - 4) / subCnt))
+        : 82;
+      const subTotalH = subCnt <= 3
+        ? subAvailH
+        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 6));
+      const mainH = mainPaneH - padT - 9;
+      const H = mainPaneH + subTotalH;
+      const usableH = H - padT - padB;
+      const mainSplitY = mainPaneH;
+      window._mainSplitY = mainSplitY;
+
+      canvas.style.height = mainSplitY + 'px';
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(mainSplitY * dpr);
+      if (subWrap) subWrap.style.display = 'block';
+      if (subCanvas) {
+        subCanvas.style.height = subTotalH + 'px';
+        subCanvas.width = Math.round(W * dpr); subCanvas.height = Math.round(subTotalH * dpr);
+      }
+
+      const offCanvas = window._klineOffscreen || (window._klineOffscreen = document.createElement('canvas'));
+      offCanvas.width = Math.round(W * dpr); offCanvas.height = Math.round(H * dpr);
+      const ctx = offCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      const s = stockDB[currentCode];
+      const allBars = getBarsForTimeframe(s, currentTf, isAdjusted);
+      const bi = computeBuiltins(allBars);
+      const { bigMin, smallMax } = getThresholds();
+      const vis = Math.min(visibleCount, allBars.length);
+      const endIdx = Math.max(vis, allBars.length - viewEndOffset);
+      const startIdx = Math.max(0, endIdx - vis);
+      const bars = allBars.slice(startIdx, endIdx);
+      if (typeof updateKlineXAxisDates === 'function') updateKlineXAxisDates(bars);
+
+      const plotW = W - padL - padR;
+      const step = plotW / bars.length, cw = Math.max(1.6, step * 0.68);
+      const xB = i => padL + (i + 0.5) * step;
+
+      const subTops = [], subHs = [];
+      let curY = mainSplitY + gap;
+      for (let i = 0; i < subCnt; i++) {
+        subTops.push(curY);
+        subHs.push(eachSubH);
+        curY += eachSubH + gap;
+      }
+
+      // 準備主圖自訂公式（若選中自訂主圖指標）
+      let customMainRes = null;
+      if (!mainIndId.startsWith('builtin_')) {
+        const f = formulaLib.main.find(x => x.id === mainIndId);
+        if (f) customMainRes = runFormulaOnBars(s, allBars, f.code, bigMin, smallMax);
+      }
+
+      // 主圖價位範圍
+      let minP = Infinity, maxP = -Infinity, hiBarIdx = 0, loBarIdx = 0;
+      bars.forEach((b, i) => { if (b.high > maxP) { maxP = b.high; hiBarIdx = i; } if (b.low < minP) { minP = b.low; loBarIdx = i; } });
+      const hiVal = maxP, loVal = minP;
+
+      const expandRange = arr => {
+        for (let i = startIdx; i < endIdx; i++) { const v = arr[i]; if (v != null && isFinite(v)) { minP = Math.min(minP, v); maxP = Math.max(maxP, v); } }
+      };
+      if (!chartCfg.indNoAffectAxis) {
+        if (mainIndId === 'builtin_vegas') EMA_CONFIG.forEach(ec => { if (ec.on) expandRange(bi.emas[ec.period]); });
+        else if (mainIndId === 'builtin_boll') { expandRange(bi.bollUp); expandRange(bi.bollLo); }
+        else if (mainIndId === 'builtin_ma') { [bi.ma5, bi.ma10, bi.ma20, bi.ma60].forEach(expandRange); }
+        else if (customMainRes?.ok) { Object.values(customMainRes.lines).forEach(expandRange); }
+      }
+
+      const pp = (maxP - minP) * 0.08 || 1;
+      minP -= pp; maxP += pp;
+      const yP = p => padT + (maxP - p) / (maxP - minP) * mainH;
+
+      // 主圖格線與右側藍色刻度
+      ctx.strokeStyle = 'rgba(139,148,158,0.14)'; ctx.fillStyle = '#58a6ff'; ctx.font = '10px monospace';
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + (mainH / 4) * g, val = maxP - (maxP - minP) * (g / 4);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(val.toFixed(val >= 100 ? 0 : 2), W - padR + 4, y + 3);
+      }
+
+      // 未回補跳空缺口標記（通達信灰色長條）
+      if (chartCfg.showGaps && allBars.length >= 2) {
+        let activeGaps = [];
+        for (let i = 1; i < endIdx; i++) {
+          const prev = allBars[i - 1], cur = allBars[i];
+          // Update existing active gaps (narrow or close when price fills them)
+          const nextGaps = [];
+          for (let g of activeGaps) {
+            if (g.up) {
+              if (cur.low <= g.lo) continue; // completely filled
+              if (cur.low < g.hi) g.hi = cur.low;
+            } else {
+              if (cur.high >= g.hi) continue; // completely filled
+              if (cur.high > g.lo) g.lo = cur.high;
+            }
+            if (g.hi > g.lo) nextGaps.push(g);
+          }
+          activeGaps = nextGaps;
+          // Detect new gap at bar i
+          if (cur.low > prev.high) activeGaps.push({ idx: i, lo: prev.high, hi: cur.low, up: true });
+          else if (cur.high < prev.low) activeGaps.push({ idx: i, lo: cur.high, hi: prev.low, up: false });
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, mainH);
+        ctx.clip();
+        activeGaps.forEach(g => {
+          const visI = g.idx - startIdx;
+          const x0 = visI <= 0 ? padL : Math.max(padL, xB(visI) - cw / 2);
+          const yTop = yP(g.hi), yBot = yP(g.lo);
+          const bandH = Math.max(1.5, yBot - yTop);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.26)';
+          ctx.fillRect(x0, yTop, (W - padR) - x0, bandH);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.50)';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(x0, yTop); ctx.lineTo(W - padR, yTop);
+          ctx.moveTo(x0, yTop + bandH); ctx.lineTo(W - padR, yTop + bandH);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // K線
+      bars.forEach((b, i) => {
+        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#00d2d3';
+        ctx.strokeStyle = col; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(x, yP(b.high)); ctx.lineTo(x, yP(b.low)); ctx.stroke();
+        const yo = yP(b.open), yc = yP(b.close);
+        ctx.fillRect(x - cw / 2, Math.min(yo, yc), cw, Math.max(1.2, Math.abs(yc - yo)));
+      });
+
+      const drawPriceLine = (arr, color, lw = 1.15) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, mainH);
+        ctx.clip();
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+        let st = false;
+        for (let i = 0; i < bars.length; i++) {
+          const v = arr[startIdx + i]; if (v == null || !isFinite(v)) { st = false; continue; }
+          const x = xB(i), y = yP(v);
+          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+      const arrArrowHtml = (arr, gi) => {
+        if (!chartCfg.indValArrow || !arr || gi <= 0) return '';
+        const c = arr[gi], p = arr[gi - 1];
+        if (c == null || p == null || !isFinite(c) || !isFinite(p)) return '';
+        if (c > p) return '<b style="color:#f23645">↑</b>';
+        if (c < p) return '<b style="color:#22c55e">↓</b>';
+        return '';
+      };
+      const arrArrowTxt = (arr, gi) => {
+        if (!chartCfg.indValArrow || !arr || gi <= 0) return '';
+        const c = arr[gi], p = arr[gi - 1];
+        if (c == null || p == null || !isFinite(c) || !isFinite(p)) return '';
+        if (c > p) return '↑';
+        if (c < p) return '↓';
+        return '';
+      };
+
+      const idx = (hoverIdx >= 0 && hoverIdx < bars.length) ? hoverIdx : bars.length - 1;
+      const gIdx = startIdx + idx, hb = bars[idx];
+      let mainLegend = '';
+
+      if (mainIndId === 'builtin_vegas') {
+        EMA_CONFIG.forEach(ec => {
+          if (!ec.on) return;
+          drawPriceLine(bi.emas[ec.period], ec.color, ec.period >= 144 ? 1.3 : 1.05);
+        });
+        mainLegend += EMA_CONFIG.filter(e => e.on).map(e => `<span style="color:${e.color}">E${e.period}:${bi.emas[e.period][gIdx].toFixed(1)}${arrArrowHtml(bi.emas[e.period], gIdx)}</span>`).join('');
+      } else if (mainIndId === 'builtin_boll') {
+        drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.bollMid, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
+        mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.bollMid[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollMid, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
+      } else if (mainIndId === 'builtin_ma') {
+        [[bi.ma5, '#ffffff', 'MA' + indParams.ma1], [bi.ma10, '#facc15', 'MA' + indParams.ma2], [bi.ma20, '#38bdf8', 'MA' + indParams.ma3], [bi.ma60, '#c084fc', 'MA' + indParams.ma4]].forEach(([a, c, lb]) => {
+          drawPriceLine(a, c, 1.15);
+          mainLegend += `<span style="color:${c}">${lb}:${a[gIdx]?.toFixed(1) ?? '-'}${arrArrowHtml(a, gIdx)}</span>`;
+        });
+      } else if (mainIndId === 'builtin_sar') {
+        ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        const rad = Math.max(1.8, Math.min(3.5, cw * 0.28));
+        for (let i = 0; i < bars.length; i++) {
+          const v = bi.sar[startIdx + i]; if (v == null || !isFinite(v)) continue;
+          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#00d2d3';
+          ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        const sv = bi.sar[gIdx];
+        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#00d2d3'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
+      } else if (customMainRes?.ok) {
+        const lStyles = customMainRes.lineStyles || {};
+        Object.entries(customMainRes.lines).forEach(([k, arr], ki) => {
+          const st = lStyles[k] || {};
+          const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
+          ctx.save();
+          if (st.dot) ctx.setLineDash([4, 4]);
+          drawPriceLine(arr, col, st.lw || 1.3);
+          ctx.restore();
+          if (!st.hideLabel) {
+            const vStr = (arr[gIdx] != null && isFinite(arr[gIdx])) ? Number(arr[gIdx]).toFixed(2) : '-';
+            mainLegend += `<span style="color:${col}">${k}:${vStr}${arrArrowHtml(arr, gIdx)}</span>`;
+          }
+        });
+        (customMainRes.graphics || []).forEach(gr => {
+          ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+          if (gr.kind === 'stick') {
+            const bw = Math.max(1.5, Math.min(cw, cw * (gr.w / 3)));
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.p1[gi] == null || gr.p2[gi] == null) continue;
+              const y1 = yP(gr.p1[gi]), y2 = yP(gr.p2[gi]);
+              ctx.fillStyle = gr.color || '#f23645'; ctx.strokeStyle = gr.color || '#f23645';
+              if (gr.empty) ctx.strokeRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+              else ctx.fillRect(xB(i) - bw / 2, Math.min(y1, y2), bw, Math.max(1, Math.abs(y2 - y1)));
+            }
+          } else if (gr.kind === 'icon') {
+            ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.price[gi] == null) continue;
+              const isSell = gr.iconType === 2 || gr.iconType === 8 || gr.iconType === 15;
+              ctx.fillStyle = gr.color || (isSell ? '#22c55e' : '#f23645');
+              ctx.fillText(isSell ? '▼' : '▲', xB(i), yP(gr.price[gi]) + (isSell ? -3 : 10));
+            }
+          } else if (gr.kind === 'text') {
+            ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (!gr.cond[gi] || gr.price[gi] == null) continue;
+              ctx.fillStyle = gr.color || '#facc15';
+              ctx.fillText(gr.text, xB(i), yP(gr.price[gi]) - 3);
+            }
+          }
+          ctx.restore();
+        });
+        ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+        customMainRes.buyIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#f23645'; ctx.fillText('▲買', xB(i), Math.min(padT + mainH - 2, yP(bars[i].low) + 11)); } });
+        customMainRes.sellIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#00d2d3'; ctx.fillText('▼賣', xB(i), Math.max(padT + 10, yP(bars[i].high) - 4)); } });
+        ctx.textAlign = 'left';
+      }
+
+      // 維加斯通道方案疊加線與買賣訊號標記（日K）
+      if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
+        const veg = computeVegasSignals(allBars, activeVegasScheme);
+        if (veg.emas) {
+          drawPriceLine(veg.emas.e12, '#ffffff', 1.15);
+          drawPriceLine(veg.emas.e36, '#facc15', 1.15);
+          drawPriceLine(veg.emas.e425, '#fb923c', 1.15);
+          drawPriceLine(veg.emas.e144, '#2dd4bf', 1.35);
+          drawPriceLine(veg.emas.e169, '#14b8a6', 1.35);
+          drawPriceLine(veg.emas.e576, '#c084fc', 1.45);
+        }
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, padT, plotW, mainH); ctx.clip();
+        ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center';
+        veg.signals.forEach(sig => {
+          const i = sig.idx - startIdx;
+          if (i < 0 || i >= bars.length) return;
+          const x = xB(i);
+          if (sig.type === 'buy') {
+            const y = Math.min(padT + mainH - 12, yP(bars[i].low) + 12);
+            ctx.fillStyle = '#f23645';
+            ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.fillText('買', x, y + 1);
+          } else {
+            const y = Math.max(padT + 14, yP(bars[i].high) - 10);
+            ctx.fillStyle = '#00d2d3';
+            ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
+            ctx.fillStyle = '#041216'; ctx.fillText('賣', x, y + 1);
+          }
+        });
+        ctx.restore();
+        ctx.textAlign = 'left';
+        const vName = VEGAS_SCHEMES[activeVegasScheme].short;
+        mainLegend += ` <span class="vs-tag">${vName} 買${veg.buyIdx.length}/賣${veg.sellIdx.length}</span>`;
+      }
+
+      // 類股指數波段領漲／領跌龍頭浮動標記（龍1/龍2/龍3）
+      if (s.isSector && showSectorWaves && currentTf === '1d' && Array.isArray(s.sectorWaves) && s.sectorWaves.length) {
+        const visWaves = s.sectorWaves.filter(w => w.endIdx >= startIdx && w.startIdx < endIdx);
+        const placedBoxes = [];
+        visWaves.forEach((w, wi) => {
+          const vS = Math.max(0, w.startIdx - startIdx);
+          const vE = Math.min(bars.length - 1, w.endIdx - startIdx);
+          const x1 = Math.max(padL, xB(vS) - cw / 2);
+          const x2 = Math.min(W - padR, xB(vE) + cw / 2);
+          const bCol = w.isUp ? '#f23645' : '#00d2d3';
+          const bgBand = w.isUp ? 'rgba(242, 54, 69, 0.10)' : 'rgba(0, 210, 211, 0.09)';
+
+          // 半透明波段區間陰影＋虛線邊界
+          ctx.save();
+          ctx.fillStyle = bgBand;
+          ctx.fillRect(x1, padT, Math.max(4, x2 - x1), mainH);
+          ctx.strokeStyle = w.isUp ? 'rgba(242, 54, 69, 0.45)' : 'rgba(0, 210, 211, 0.45)';
+          ctx.setLineDash([3, 3]); ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(x1, padT); ctx.lineTo(x1, padT + mainH);
+          ctx.moveTo(x2, padT); ctx.lineTo(x2, padT + mainH);
+          ctx.stroke();
+          ctx.restore();
+
+          // 繪製龍1/龍2/龍3 卡片
+          const cardW = Math.min(148, plotW * 0.48);
+          const rowH = 12.5;
+          const cardH = 15 + w.leaders.length * rowH + 3;
+          let cx = Math.min(W - padR - cardW - 2, Math.max(padL + 2, (x1 + x2) / 2 - cardW / 2));
+          let cy = w.isUp ? (padT + 20) : (padT + mainH - cardH - 4);
+          // 避免與已放置卡片重疊
+          for (const pb of placedBoxes) {
+            if (cx < pb.x + pb.w + 3 && cx + cardW + 3 > pb.x && cy < pb.y + pb.h + 3 && cy + cardH + 3 > pb.y) {
+              cy = (cy + cardH + 4 < padT + mainH - cardH) ? (pb.y + pb.h + 4) : Math.max(padT + 20, pb.y - cardH - 4);
+            }
+          }
+          placedBoxes.push({ x: cx, y: cy, w: cardW, h: cardH });
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(13, 17, 23, 0.88)';
+          ctx.fillRect(cx, cy, cardW, cardH);
+          ctx.strokeStyle = bCol; ctx.lineWidth = 0.9;
+          ctx.strokeRect(cx, cy, cardW, cardH);
+
+          // 標題列：日期區間 + 天數
+          const hdrTxt = `${w.dStart.slice(5)}~${w.dEnd.slice(5)}  ${w.days}日`;
+          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 9px monospace';
+          ctx.fillText(hdrTxt, cx + 4, cy + 11);
+          const retStr = `${w.ret >= 0 ? '+' : ''}${w.ret.toFixed(1)}%`;
+          ctx.fillStyle = bCol; ctx.textAlign = 'right';
+          ctx.fillText(retStr, cx + cardW - 4, cy + 11);
+          ctx.textAlign = 'left';
+
+          // 龍1 / 龍2 / 龍3 列
+          w.leaders.forEach((ld, li) => {
+            const ry = cy + 14 + (li + 1) * rowH - 2;
+            const tag = (w.isUp ? '龍' : '弱') + (li + 1);
+            ctx.fillStyle = w.isUp ? '#ea580c' : '#0284c7';
+            ctx.fillRect(cx + 3, ry - 8.5, 20, 10.5);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 8.5px sans-serif';
+            ctx.fillText(tag, cx + 5, ry);
+            ctx.fillStyle = '#e6edf3'; ctx.font = '9px sans-serif';
+            ctx.fillText(String(ld.name || ld.code).slice(0, 5), cx + 26, ry);
+            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#00d2d3';
+            ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right';
+            ctx.fillText(`${ld.pct >= 0 ? '+' : ''}${ld.pct.toFixed(1)}%`, cx + cardW - 4, ry);
+            ctx.textAlign = 'left';
+          });
+          ctx.restore();
+        });
+      }
+
+      // 最高／最低價標籤
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#f23645'; ctx.fillText(hiVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(hiBarIdx) - 14)), Math.max(padT + 9, yP(hiVal) - 3));
+      ctx.fillStyle = '#00d2d3'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
+
+      // 主圖左上角可點擊切換指標標籤
+      window._indHitboxes = [];
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
+      ctx.font = 'bold 10px sans-serif';
+      const mw = ctx.measureText(mainLbl).width + 12;
+      ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 0.8; ctx.strokeRect(padL + 2, padT + 2, mw, 16);
+      ctx.fillStyle = '#ffffff'; ctx.fillText(mainLbl, padL + 7, padT + 13);
+      window._indHitboxes.push({ x: padL, y: padT, w: mw + 10, h: 22, target: 'main' });
+
+      // 獨立繪製 3 個副圖
+      let _curSlotIdx = 0;
+      const drawSubHeader = (top, badge, text) => {
+        const lbl = badge.slice(0, 5) + '▾';
+        ctx.strokeStyle = 'rgba(139,148,158,0.24)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, top - 11); ctx.lineTo(W - padR, top - 11); ctx.stroke();
+        ctx.fillStyle = '#1c5f8c'; ctx.fillRect(padL, top - 11, 56, 13);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(lbl, padL + 3, top - 1.5);
+        window._indHitboxes.push({ x: padL, y: top - 14, w: 64, h: 18, target: 'sub' + _curSlotIdx });
+        ctx.font = '9px monospace';
+        let tx = padL + 60;
+        const parts = String(text || '').split(/([↑↓])/);
+        parts.forEach(pt => {
+          if (!pt) return;
+          ctx.fillStyle = pt === '↑' ? '#f23645' : (pt === '↓' ? '#22c55e' : '#94a3b8');
+          ctx.fillText(pt, tx, top - 1.5);
+          tx += ctx.measureText(pt).width;
+        });
+      };
+
+      const renderSubSlot = (slotType, top, h, slotIdx) => {
+        _curSlotIdx = slotIdx;
+        if (slotType === 'VOL') {
+          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); drawSubHeader(top, '成交量', `${_fNum(_vol)}張${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
+          const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
+          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
+          bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
+          [[bi.volMa5, '#facc15'], [bi.volMa10, '#38bdf8'], [bi.volMa20, '#e879f9']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+            for (let i = 0; i < bars.length; i++) { const v = arr[startIdx + i]; if (v == null) continue; const x = xB(i), y = top + h - (v / maxV) * (h - 3); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
+            ctx.stroke();
+          });
+        } else if (slotType === 'MACD') {
+          const dif = bi.DIF.slice(startIdx, endIdx), dea = bi.DEA.slice(startIdx, endIdx), osc = bi.OSC.slice(startIdx, endIdx);
+          drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
+          let mAbs = 0.01; for (let i = 0; i < bars.length; i++) mAbs = Math.max(mAbs, Math.abs(dif[i]), Math.abs(dea[i]), Math.abs(osc[i]));
+          mAbs *= 1.1; const yM = v => top + (mAbs - v) / (2 * mAbs) * h, y0 = yM(0);
+          osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
+          [[dif, '#facc15'], [dea, '#38bdf8']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); arr.forEach((v, i) => { const x = xB(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); });
+        } else if (slotType === 'KDJ') {
+          const kv = bi.K[gIdx], dv = bi.D[gIdx], jv = bi.J[gIdx];
+          const note = (kv >= 80 || jv >= 95) ? ' [超買]' : (kv <= 20 || jv <= 5) ? ' [超賣]' : '';
+          drawSubHeader(top, 'KDJ', `K:${kv.toFixed(1)}${arrArrowTxt(bi.K, gIdx)}  D:${dv.toFixed(1)}${arrArrowTxt(bi.D, gIdx)}  J:${jv.toFixed(1)}${arrArrowTxt(bi.J, gIdx)}${note}`);
+          const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h, y80 = yK(80), y20 = yK(20);
+          ctx.fillStyle = 'rgba(242,54,69,0.12)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          ctx.fillStyle = 'rgba(0,210,211,0.12)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(242,54,69,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,210,211,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
+          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          [[bi.K, '#facc15'], [bi.D, '#38bdf8'], [bi.J, '#c084fc']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); });
+        } else if (slotType === 'SKDJ') {
+          const sk = bi.skdjK[gIdx], sd = bi.skdjD[gIdx];
+          drawSubHeader(top, 'SKDJ', `(${indParams.skdjN},${indParams.skdjM}) K:${sk.toFixed(1)}${arrArrowTxt(bi.skdjK, gIdx)}  D:${sd.toFixed(1)}${arrArrowTxt(bi.skdjD, gIdx)}`);
+          const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h, y80 = yK(80), y20 = yK(20);
+          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
+          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          [[bi.skdjK, '#facc15'], [bi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
+            for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+            ctx.stroke();
+          });
+        } else if (slotType === 'TIANYAN') {
+          const tyData = computeTianyanSeries(allBars);
+          const { ty, ma20, validDays, isWeighted, curBigNet } = tyData;
+          const curTy = ty[gIdx];
+          const curM20 = ma20[gIdx];
+          const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
+          if (validDays === 0) {
+            drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+            ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
+          } else {
+            const bigTxt = curBigNet[gIdx] !== null ? `  大戶:${curBigNet[gIdx] >= 0 ? '+' : ''}${Math.round(curBigNet[gIdx])}張` : '';
+            const warnTxt = winValid < 55 ? ' [累積中]' : '';
+            drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+            const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
+            const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
+            const visAll = visTy.concat(visM);
+            const tMax = Math.max(0.02, ...visAll), tMin = Math.min(-0.02, ...visAll), tSpan = (tMax - tMin) || 0.04;
+            const yT = v => top + ((tMax - v) / tSpan) * h;
+            const yZ = yT(0);
+            ctx.strokeStyle = 'rgba(139,148,158,0.38)'; ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+            ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+            ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+            // MA20 baseline (amber dashed) to filter 60d drop-off illusions
+            ctx.strokeStyle = 'rgba(250,204,21,0.78)'; ctx.lineWidth = 1.1; ctx.setLineDash([3, 2]); ctx.beginPath();
+            let mStart = false;
+            for (let i = 0; i < bars.length; i++) {
+              const v = ma20[startIdx + i];
+              if (v === null) continue;
+              const x = xB(i), y = yT(v);
+              if (!mStart) { ctx.moveTo(x, y); mStart = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke(); ctx.setLineDash([]);
+            // Main purple curve
+            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+            let started = false, lastX = 0, lastY = 0;
+            for (let i = 0; i < bars.length; i++) {
+              const v = ty[startIdx + i];
+              if (v === null) continue;
+              const x = xB(i), y = yT(v);
+              if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+              lastX = x; lastY = y;
+            }
+            ctx.stroke();
+            if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+          }
         } else if (slotType === 'RSI') {
           const sx = drawFsSubBadge(top, 'RSI', slotIdx);
           drawColoredSegs(sx, top - 4, [
@@ -8159,6 +9103,12 @@
       });
       const execVegasBtn = document.getElementById('execVegasBtn');
       if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('維加斯掃描完成'); });
+      const execTyBtn = document.getElementById('execTyBtn');
+      if (execTyBtn) execTyBtn.addEventListener('click', () => { executeTianyanScreener(); showToast('天眼選股掃描完成'); });
+      ['tyScrMode', 'tyScrMinDays'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', executeTianyanScreener);
+      });
       ['vegasScrScheme', 'vegasScrSig', 'vegasScrDays'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', executeVegasScreener);
