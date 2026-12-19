@@ -6,8 +6,16 @@ on:
     - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30 備援補抓
   workflow_dispatch:
     inputs:
+      codes:
+        description: '指定股號（逗號分隔，留空抓預設40檔）'
+        required: false
+        default: ''
+      days:
+        description: '回補交易日數（預設 1，天眼指標滿 60 日請填 60）'
+        required: false
+        default: '1'
       date:
-        description: '指定交易日 YYYY-MM-DD（留空自動抓最近交易日）'
+        description: '指定單一交易日 YYYY-MM-DD（僅 days=1 生效）'
         required: false
         default: ''
 
@@ -24,25 +32,24 @@ jobs:
           python-version: '3.11'
       - name: Install Shioaji
         run: pip install --upgrade shioaji
-      - name: Sync real ticks & 4-tier orderflow
+      - name: Sync real ticks, l2Ratio & 4-tier orderflow
         env:
           SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
           SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
+          SHIOAJI_CODES: ${{ github.event.inputs.codes }}
+          SHIOAJI_DAYS: ${{ github.event.inputs.days || '1' }}
           SHIOAJI_DATE: ${{ github.event.inputs.date }}
           SHIOAJI_MAX_STOCKS: '40'
         run: python3 scripts/sync_shioaji_ticks.py
-      - name: Commit docs/data/orderflow.json
+      - name: Commit orderflow.json & updated stock bars
         run: |
-          if [ ! -f docs/data/orderflow.json ]; then
-            echo "orderflow.json not generated"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/orderflow.json
+          git add docs/data/orderflow.json docs/data/stocks/*.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "data: sync real Shioaji tick orderflow.json"
+            git commit -m "data: sync Shioaji real ticks & l2Ratio"
+            git pull --rebase origin main || true
             git push
           fi
