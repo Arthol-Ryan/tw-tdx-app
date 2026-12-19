@@ -70,10 +70,12 @@ def get_usage_mb(api):
         return None
 
 
-def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
+def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0, day_vol_lots: float = 0.0) -> dict | None:
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
+    buy_amt = sell_amt = 0.0
+    big_buy_amt = big_sell_amt = 0.0
     xl_b = xl_s = l_b = l_s = m_b = m_s = s_b = s_s = 0
     minute_map: dict[str, list] = {}
 
@@ -92,15 +94,21 @@ def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
 
         if tt == 1:
             outer += vol
-            if amt >= XL_THRESHOLD: xl_b += vol
-            elif amt >= L_THRESHOLD: l_b += vol
+            buy_amt += amt
+            if amt >= XL_THRESHOLD:
+                xl_b += vol; big_buy_amt += amt
+            elif amt >= L_THRESHOLD:
+                l_b += vol; big_buy_amt += amt
             elif include_candles:
                 if amt >= M_THRESHOLD: m_b += vol
                 else: s_b += vol
         elif tt == 2:
             inner += vol
-            if amt >= XL_THRESHOLD: xl_s += vol
-            elif amt >= L_THRESHOLD: l_s += vol
+            sell_amt += amt
+            if amt >= XL_THRESHOLD:
+                xl_s += vol; big_sell_amt += amt
+            elif amt >= L_THRESHOLD:
+                l_s += vol; big_sell_amt += amt
             elif include_candles:
                 if amt >= M_THRESHOLD: m_s += vol
                 else: s_s += vol
@@ -120,11 +128,22 @@ def classify_ticks(ticks, include_candles: bool = False) -> dict | None:
     if total_oi == 0:
         return None
 
+    # 100% 對齊原版天眼圖1 & 圖2：
+    # 淨流入額 = 主動買入金額 - 主動賣出金額
+    # 分母 = 收盤價 × 總成交股數 (台股 1 張 = 1000 股)
+    net_amt = buy_amt - sell_amt
+    denom_amt = (day_close * day_vol_lots * 1000.0) if (day_close > 0 and day_vol_lots > 0) else (buy_amt + sell_amt)
+    ratio_amt = (net_amt / denom_amt) if denom_amt > 0 else 0.0
     res = {
         "outer": outer,
         "inner": inner,
         "bigNet": (xl_b + l_b) - (xl_s + l_s),
-        "l2Ratio": round((outer - inner) / total_oi, 6),
+        "buyAmt": round(buy_amt),
+        "sellAmt": round(sell_amt),
+        "netAmt": round(net_amt),
+        "denomAmt": round(denom_amt),
+        "bigNetAmt": round(big_buy_amt - big_sell_amt),
+        "l2Ratio": round(ratio_amt, 6),
         "ticks": len(timestamps),
     }
     if include_candles:
@@ -264,15 +283,15 @@ def main():
                         break
                     try:
                         ticks = api.ticks(contract=contract, date=dt)
-                        res = classify_ticks(ticks, include_candles=is_latest)
+                        res = classify_ticks(ticks, include_candles=is_latest, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                         if res:
-                            b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
+                            b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]; b["l2BuyAmt"] = res["buyAmt"]; b["l2SellAmt"] = res["sellAmt"]; b["l2NetAmt"] = res["netAmt"]; b["l2DenomAmt"] = res["denomAmt"]; b["l2BigNetAmt"] = res["bigNetAmt"]
                             modified = True
                             fetched_sd += 1
                             ok += 1
                             total_ticks += res["ticks"]
                             if is_latest:
-                                stocks_of_out[code] = {k: v for k, v in res.items() if k != "l2Ratio"}
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt")}
                     except Exception as e:
                         print(f"    ! {code} {dt}: {e}")
                     time.sleep(0.22)
@@ -319,16 +338,16 @@ def main():
                     continue
                 try:
                     ticks = api.ticks(contract=contract, date=dt)
-                    res = classify_ticks(ticks, include_candles=need_candles)
+                    res = classify_ticks(ticks, include_candles=need_candles, day_close=float(last_b.get("close") or 0), day_vol_lots=float(last_b.get("volume") or 0))
                     if res:
-                        last_b["l2Ratio"] = res["l2Ratio"]; last_b["l2Outer"] = res["outer"]; last_b["l2Inner"] = res["inner"]; last_b["l2BigNet"] = res["bigNet"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
+                        last_b["l2Ratio"] = res["l2Ratio"]; last_b["l2Outer"] = res["outer"]; last_b["l2Inner"] = res["inner"]; last_b["l2BigNet"] = res["bigNet"]; last_b["l2BuyAmt"] = res["buyAmt"]; last_b["l2SellAmt"] = res["sellAmt"]; last_b["l2NetAmt"] = res["netAmt"]; last_b["l2DenomAmt"] = res["denomAmt"]; last_b["l2BigNetAmt"] = res["bigNetAmt"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
                         save_stock(sp, sdata)
                         updated_files += 1
                         fetched_sd += 1
                         s0_ok += 1
                         total_ticks += res["ticks"]
                         if need_candles:
-                            stocks_of_out[code] = {k: v for k, v in res.items() if k != "l2Ratio"}
+                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt")}
                 except Exception:
                     pass
                 time.sleep(0.21)
@@ -369,9 +388,9 @@ def main():
                         dt = b["date"]
                         try:
                             ticks = api.ticks(contract=contract, date=dt)
-                            res = classify_ticks(ticks, include_candles=False)
+                            res = classify_ticks(ticks, include_candles=False, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                             if res:
-                                b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]
+                                b["l2Ratio"] = res["l2Ratio"]; b["l2Outer"] = res["outer"]; b["l2Inner"] = res["inner"]; b["l2BigNet"] = res["bigNet"]; b["l2BuyAmt"] = res["buyAmt"]; b["l2SellAmt"] = res["sellAmt"]; b["l2NetAmt"] = res["netAmt"]; b["l2DenomAmt"] = res["denomAmt"]; b["l2BigNetAmt"] = res["bigNetAmt"]
                                 modified = True
                                 fetched_sd += 1
                                 p_ok += 1
