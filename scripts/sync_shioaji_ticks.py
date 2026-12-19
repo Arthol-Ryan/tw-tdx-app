@@ -171,7 +171,7 @@ def main():
     print(f"[Shioaji] 準備登入並抓取 {trade_date} 共 {len(codes)} 檔真實逐筆 Ticks...")
     api = sj.Shioaji(simulation=True)
     try:
-        api.login(api_key=api_key, secret_key=secret_key, fetch_contract=True)
+        api.login(api_key=api_key, secret_key=secret_key)
         print("[Shioaji] 登入成功，開始抓取...")
 
         stocks_out: dict[str, dict] = {}
