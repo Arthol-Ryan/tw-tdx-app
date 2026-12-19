@@ -4304,6 +4304,7 @@
         const json = await resp.json();
         if (json && json.stocks) {
           window._realOrderFlow = json;
+          if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
         }
       } catch (e) { /* 靜默退回原有估算 */ }
     }
@@ -7674,15 +7675,27 @@
         const cls = q.hasPct ? (q.pct > 0 ? 'tdx-up' : (q.pct < 0 ? 'tdx-dn' : '')) : '';
         const pTxt = q.close > 0 ? q.close.toFixed(2) : '-';
         const _diff = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close * q.pct / (100 + q.pct)) : null; const _diffTxt = _diff != null ? ((_diff >= 0 ? '+' : '') + _diff.toFixed(2)) : ''; const pctTxt = q.hasPct ? ((_diffTxt ? _diffTxt + ' ' : '') + '(' + (q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%)') : '-';
-        const _spBars = (s && Array.isArray(s.dailyBars) && s.dailyBars.length >= 2) ? s.dailyBars.slice(-24).map(b => Number(b.close || 0)).filter(v => v > 0) : [];
+        // 當日分時小折線圖：優先使用永豐真實 1 分 K (orderflow.json)，次之使用最新一日 bars5m
+        let _spBars = [];
+        const _sjC = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[code] && window._realOrderFlow.stocks[code].candles;
+        if (Array.isArray(_sjC) && _sjC.length >= 2) {
+          _spBars = _sjC.map(c => Number(c[1] || 0)).filter(v => v > 0);
+        } else if (s && Array.isArray(s.bars5m) && s.bars5m.length >= 2) {
+          const _lastD = String(s.bars5m[s.bars5m.length - 1].date || '').slice(0, 5);
+          if (_lastD) {
+            _spBars = s.bars5m.filter(b => String(b.date || '').startsWith(_lastD)).map(b => Number(b.close || 0)).filter(v => v > 0);
+          }
+        }
         let _spSvg = '';
         if (_spBars.length >= 2) {
-          const _mn = Math.min(..._spBars), _mx = Math.max(..._spBars), _rng = (_mx - _mn) || 1;
-          const _pts = _spBars.map((v, idx) => `${((idx / (_spBars.length - 1)) * 58).toFixed(1)},${(20 - ((v - _mn) / _rng) * 16).toFixed(1)}`).join(' ');
-          const _trendUp = _spBars[_spBars.length - 1] > _spBars[0];
-          const _trendDn = _spBars[_spBars.length - 1] < _spBars[0];
-          const _sc = _trendUp ? '#f23645' : (_trendDn ? '#00d2d3' : '#94a3b8');
-          _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;"><polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+          const _prevC = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close / (1 + q.pct / 100)) : _spBars[0];
+          const _allV = _prevC > 0 ? _spBars.concat([_prevC]) : _spBars;
+          const _mn = Math.min(..._allV), _mx = Math.max(..._allV), _rng = (_mx - _mn) || (_prevC * 0.01) || 1;
+          const _yFn = v => (20 - ((v - _mn) / _rng) * 16).toFixed(1);
+          const _pts = _spBars.map((v, idx) => `${((idx / (_spBars.length - 1)) * 58).toFixed(1)},${_yFn(v)}`).join(' ');
+          const _py = _prevC > 0 ? _yFn(_prevC) : null;
+          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : (_spBars[_spBars.length - 1] >= _spBars[0] ? '#f23645' : '#00d2d3');
+          _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;">${_py !== null ? `<line x1="0" y1="${_py}" x2="58" y2="${_py}" stroke="rgba(148,163,184,0.38)" stroke-width="0.8" stroke-dasharray="2,2"/>` : ''}<polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
         }
         return `<div class="wl-item" data-code="${code}">
           <div class="wl-left">
