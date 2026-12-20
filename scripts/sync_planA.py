@@ -1086,12 +1086,26 @@ def main() -> None:
             if qf and qf.get("issued", 0) > 0:
                 issued_lots = qf["issued"] / 1000.0
                 cur_fp = qf["foreignPct"]
-                cur_tp, cur_dp = 0.0, 0.0
-                # 由最新日往前反推近 60 日三大法人持股比例變化
-                for b in reversed(bars[-60:]):
-                    b["foreignPct"] = round(max(0.0, cur_fp), 2)
-                    b["trustPct"] = round(cur_tp, 2)
-                    b["dealerPct"] = round(cur_dp, 2)
+                if bars[-1].get("trustPct") is None and len(bars) >= 2 and bars[-2].get("trustPct") is not None:
+                    bars[-1]["trustPct"] = round(max(0.0, float(bars[-2]["trustPct"]) + (bars[-1].get("trust", 0) / issued_lots) * 100.0), 2)
+                if bars[-1].get("dealerPct") is None and len(bars) >= 2 and bars[-2].get("dealerPct") is not None:
+                    bars[-1]["dealerPct"] = round(max(0.0, float(bars[-2]["dealerPct"]) + (bars[-1].get("dealer", 0) / issued_lots) * 100.0), 2)
+                cur_tp = float(bars[-1].get("trustPct") or 0.0)
+                cur_dp = float(bars[-1].get("dealerPct") or 0.0)
+                # 由最新日往前補齊近 60 日尚未有值的三大法人持股比例（不覆蓋已回補的歷史真實基準）
+                for idx_b, b in enumerate(reversed(bars[-60:])):
+                    if idx_b == 0 or b.get("foreignPct") is None:
+                        b["foreignPct"] = round(max(0.0, cur_fp), 2)
+                    else:
+                        cur_fp = float(b["foreignPct"])
+                    if b.get("trustPct") is None:
+                        b["trustPct"] = round(max(0.0, cur_tp), 2)
+                    else:
+                        cur_tp = float(b["trustPct"])
+                    if b.get("dealerPct") is None:
+                        b["dealerPct"] = round(max(0.0, cur_dp), 2)
+                    else:
+                        cur_dp = float(b["dealerPct"])
                     if issued_lots > 0:
                         cur_fp -= (b.get("foreign", 0) / issued_lots) * 100.0
                         cur_tp -= (b.get("trust", 0) / issued_lots) * 100.0
