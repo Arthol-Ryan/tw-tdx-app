@@ -133,6 +133,7 @@ def main() -> None:
     print(f"=== 全市場集保（含大戶/散戶/總人數）斷點續傳：待補 {len(pending)} 檔（優先自選 {len(prio_pending)} 檔）| 本次上限 {args.batch_size} 檔 ===")
     if not pending:
         print("🎉 全市場集保（含人數）已 100% 完成！")
+        Path("/tmp/tdcc_all_done").write_text("done\n", encoding="utf-8")
         return
 
     batch = pending[: args.batch_size]
@@ -161,7 +162,11 @@ def main() -> None:
             if done % 25 == 0 or done == len(batch):
                 print(f"  [TDCC 批次] {done}/{len(batch)}（最新 {code}: {len(new_hist)} 週含人數）", flush=True)
 
-    print(f"\n✅ 本批次完成 {done} 檔，剩餘待補約 {max(0, len(pending) - len(batch))} 檔。")
+    rem = max(0, len(pending) - len(batch))
+    print(f"\n✅ 本批次完成 {done} 檔，剩餘待補約 {rem} 檔。")
+    if rem == 0:
+        print("🎉 最後一批集保回補完成，將自動停用 30 分鐘批次排程！")
+        Path("/tmp/tdcc_all_done").write_text("done\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
