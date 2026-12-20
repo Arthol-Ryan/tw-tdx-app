@@ -177,11 +177,16 @@ async function fetchIncrementalIntradayFlow(sym, apiKey, kv, fallbackDate) {
       lastSide: 1,
       buckets: {},
       of: { outer: 0, inner: 0, xlBuy: 0, xlSell: 0, lBuy: 0, lSell: 0, mBuy: 0, mSell: 0, sBuy: 0, sSell: 0 },
+      l2Amt: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      l2Vol: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       totalTrades: 0,
       partial: false,
       updatedAt: Date.now()
     };
   }
+
+  if (!Array.isArray(st.l2Amt) || st.l2Amt.length !== 10) st.l2Amt = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  if (!Array.isArray(st.l2Vol) || st.l2Vol.length !== 10) st.l2Vol = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
   if (newRows.length > 0) {
     // Sort chronologically ascending by serial (or reverse since Fugle returns newest-first)
@@ -198,9 +203,14 @@ async function fetchIncrementalIntradayFlow(sym, apiKey, kv, fallbackDate) {
       if (curLots <= 0 || curAmt <= 0 || curSide === 0) return;
       const amtTwd = curAmt;
       const sign = curSide >= 0 ? 1 : -1;
+      const is500 = amtTwd >= 5000000;
       const is300 = amtTwd >= 3000000;
       const is100 = amtTwd >= 1000000;
       const is30 = amtTwd >= 300000;
+      const tier = is500 ? 0 : (is300 ? 1 : (is100 ? 2 : (is30 ? 3 : 4)));
+      const baseIdx = sign > 0 ? 0 : 5;
+      st.l2Amt[baseIdx + tier] += amtTwd;
+      st.l2Vol[baseIdx + tier] += curLots;
 
       if (sign > 0) {
         st.of.outer += curLots;
@@ -273,11 +283,37 @@ async function fetchIncrementalIntradayFlow(sym, apiKey, kv, fallbackDate) {
 
   const series = buildCumulativeSeries(st);
   const hasOf = (st.of.outer + st.of.inner) > 0;
+  let todayL2 = null;
+  if (Array.isArray(st.l2Amt) && st.l2Amt.length === 10) {
+    const bAmt = st.l2Amt[0] + st.l2Amt[1] + st.l2Amt[2] + st.l2Amt[3] + st.l2Amt[4];
+    const sAmt = st.l2Amt[5] + st.l2Amt[6] + st.l2Amt[7] + st.l2Amt[8] + st.l2Amt[9];
+    if (bAmt + sAmt > 0) {
+      const bBigAmt = st.l2Amt[0] + st.l2Amt[1] + st.l2Amt[2];
+      const sBigAmt = st.l2Amt[5] + st.l2Amt[6] + st.l2Amt[7];
+      const bBigVol = st.l2Vol[0] + st.l2Vol[1] + st.l2Vol[2];
+      const sBigVol = st.l2Vol[5] + st.l2Vol[6] + st.l2Vol[7];
+      todayL2 = {
+        date: st.date || tradeDate,
+        l2Outer: Math.round(st.of.outer || 0),
+        l2Inner: Math.round(st.of.inner || 0),
+        l2BuyAmt: Math.round(bAmt),
+        l2SellAmt: Math.round(sAmt),
+        l2NetAmt: Math.round(bAmt - sAmt),
+        l2BigNetAmt: Math.round(bBigAmt - sBigAmt),
+        l2BigNet: Math.round(bBigVol - sBigVol),
+        l2Amt: st.l2Amt.map(x => Math.round(x)),
+        l2Vol: st.l2Vol.map(x => Math.round(x)),
+        partial: Boolean(st.partial || hitPageCap),
+        rateLimited: hitRateLimit
+      };
+    }
+  }
   return {
     orderFlow: hasOf ? st.of : null,
     intradayFlow: {
       date: st.date || tradeDate,
       series,
+      todayL2,
       partial: Boolean(st.partial || hitPageCap),
       rateLimited: hitRateLimit,
       tradesCount: st.totalTrades || 0,
