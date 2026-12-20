@@ -1634,21 +1634,50 @@
   background: #0a0f17 !important;
   color: #f8fafc !important;
   border: 1px solid var(--border) !important;
+  text-align: center !important;
+  text-align-last: center !important;
+}
+#panelScreener .sf-three-col-row .sf-card-foot {
+  margin-top: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  width: 100% !important;
+}
+#panelScreener .sf-three-col-row .sf-mini-summary {
+  font-size: 0.66rem !important;
+  color: #94a3b8 !important;
+  text-align: center !important;
+  line-height: 1.35 !important;
+  min-height: 28px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
 }
 #panelScreener .sf-three-col-row button.action-btn {
   width: 100% !important;
   padding: 6px 4px !important;
-  font-size: 0.72rem !important;
+  font-size: 0.74rem !important;
   font-weight: 800 !important;
   border-radius: 6px !important;
-  margin-top: auto !important;
+  margin: 0 !important;
+  cursor: pointer !important;
 }
-#panelScreener .sf-three-col-row .sf-mini-summary {
-  font-size: 0.64rem !important;
-  color: var(--muted) !important;
-  text-align: center !important;
-  line-height: 1.25 !important;
-  min-height: 16px !important;
+#panelScreener .sf-btn-vegas {
+  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+  border: 1px solid #facc15 !important;
+  color: #0b0f17 !important;
+}
+#panelScreener .sf-btn-ty {
+  background: linear-gradient(135deg, #9333ea, #7e22ce) !important;
+  border: 1px solid #c084fc !important;
+  color: #ffffff !important;
+}
+#panelScreener .sf-btn-custom {
+  background: linear-gradient(135deg, #16a34a, #15803d) !important;
+  border: 1px solid #4ade80 !important;
+  color: #ffffff !important;
 }
 /* 籌碼下方詳細表格獨立捲動框 */
 .chip-tbl-scroll {
@@ -1895,24 +1924,7 @@
             <button class="vegas-btn" data-fssubcnt="4" type="button">4</button>
             <button class="vegas-btn" data-fssubcnt="5" type="button">5</button>
           </div>
-          <div class="chip-cfg" id="chartChipCfg">
-            <span>大戶≥</span>
-            <select id="bigThresh">
-              <option value="200">200張</option>
-              <option value="400">400張</option>
-              <option value="600">600張</option>
-              <option value="800">800張</option>
-              <option value="1000" selected>1000張</option>
-            </select>
-            <span>散戶≤</span>
-            <select id="smallThresh">
-              <option value="10">10張</option>
-              <option value="20">20張</option>
-              <option value="30">30張</option>
-              <option value="50" selected>50張</option>
-              <option value="100">100張</option>
-            </select>
-          </div>
+
 
         </div>
 
@@ -1984,8 +1996,8 @@
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="sf-three-col-row">
-          <!-- 左：維加斯 -->
-          <div class="scheme-box sf-card">
+          <!-- 左：維加斯（黃橘色） -->
+          <div class="scheme-box sf-card" style="border-color:rgba(250,204,21,0.35);">
             <div class="sf-card-hdr">
               <span class="sf-card-sub" style="color:#facc15;">⚡ 維加斯</span>
             </div>
@@ -2008,11 +2020,13 @@
                 <option value="10">近 10 日</option>
               </select>
             </div>
-            <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描</button>
-            <div class="sf-mini-summary" id="vegasScrSummary">掃描最新訊號</div>
+            <div class="sf-card-foot">
+              <div class="sf-mini-summary" id="vegasScrSummary"><span>掃描 0 檔</span><span>符合 0 檔</span></div>
+              <button class="action-btn sf-btn-vegas" id="execVegasBtn" type="button">▶ 掃描</button>
+            </div>
           </div>
-          <!-- 中：天眼 -->
-          <div class="scheme-box sf-card" style="border-color:rgba(192,132,252,0.4);background:linear-gradient(180deg,rgba(88,28,135,0.22),rgba(13,17,23,0.92));">
+          <!-- 中：天眼選股（紫色） -->
+          <div class="scheme-box sf-card" style="border-color:rgba(192,132,252,0.42);background:linear-gradient(180deg,rgba(88,28,135,0.22),rgba(13,17,23,0.92));">
             <div class="sf-card-hdr">
               <span class="sf-card-sub" style="color:#d8b4fe;">👁️ 天眼選股</span>
             </div>
@@ -2030,19 +2044,23 @@
                 <option value="1">全部資料</option>
               </select>
             </div>
-            <button class="action-btn" id="execTyBtn" type="button" style="background:linear-gradient(135deg,#9333ea,#7e22ce);border:1px solid #a855f7;color:#fff;">▶ 掃描</button>
-            <div class="sf-mini-summary" id="tyScrSummary">選擇型態掃描</div>
+            <div class="sf-card-foot">
+              <div class="sf-mini-summary" id="tyScrSummary"><span>掃描 0 檔</span><span>符合 0 檔</span></div>
+              <button class="action-btn sf-btn-ty" id="execTyBtn" type="button">▶ 掃描</button>
+            </div>
           </div>
-          <!-- 右：自定義 -->
-          <div class="scheme-box sf-card">
+          <!-- 右：自定義（綠色，與拼圖色一致） -->
+          <div class="scheme-box sf-card" style="border-color:rgba(74,222,128,0.38);">
             <div class="sf-card-hdr">
-              <span class="sf-card-sub" style="color:#38bdf8;">🧩 自定義</span>
+              <span class="sf-card-sub" style="color:#4ade80;">🧩 自定義</span>
             </div>
             <div class="sf-sel-stack">
               <select id="screenSchemeSelect"></select>
             </div>
-            <button class="action-btn warn" id="execScreenBtn" type="button">▶ 掃描</button>
-            <div class="sf-mini-summary" id="screenerSummary">掃描 0 檔，符合 0 檔</div>
+            <div class="sf-card-foot">
+              <div class="sf-mini-summary" id="screenerSummary"><span>掃描 0 檔</span><span>符合 0 檔</span></div>
+              <button class="action-btn sf-btn-custom" id="execScreenBtn" type="button">▶ 掃描</button>
+            </div>
           </div>
         </div>
         <div id="screenerList"></div>
@@ -2352,6 +2370,31 @@
                   <option value="3" selected>3 個副圖</option>
                   <option value="4">4 個副圖</option>
                   <option value="5">5 個副圖</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="param-grp" style="border-color:#2c425e;background:#0a121d;">
+            <div class="param-grp-title" style="color:#7dd3fc;">副圖 · 集保大戶／散戶張數門檻</div>
+            <div class="param-fields" id="chartChipCfg" style="grid-template-columns:1fr 1fr;">
+              <div class="param-f">
+                <label>大戶門檻（張以上）</label>
+                <select id="bigThresh" style="width:100%;background:#000;border:1px solid var(--border);color:#fde68a;border-radius:5px;padding:6px 8px;font-size:0.84rem;">
+                  <option value="200">200張</option>
+                  <option value="400">400張</option>
+                  <option value="600">600張</option>
+                  <option value="800">800張</option>
+                  <option value="1000" selected>1000張</option>
+                </select>
+              </div>
+              <div class="param-f">
+                <label>散戶門檻（張以下）</label>
+                <select id="smallThresh" style="width:100%;background:#000;border:1px solid var(--border);color:#fde68a;border-radius:5px;padding:6px 8px;font-size:0.84rem;">
+                  <option value="10">10張</option>
+                  <option value="20">20張</option>
+                  <option value="30">30張</option>
+                  <option value="50" selected>50張</option>
+                  <option value="100">100張</option>
                 </select>
               </div>
             </div>
@@ -3361,7 +3404,7 @@
         hits.push({ stock: s, c0, diff: c0 - c1, pct, ty: t0, wCnt, tag, tagCol, bigNet: res.curBigNet[n - 1] });
       }
       hits.sort((a, b) => b.ty - a.ty);
-      if (sumEl) sumEl.textContent = `已載入達標 ${scannedWithData} 檔 · 符合 ${hits.length} 檔（點擊個股開啟 K 線）`;
+      if (sumEl) sumEl.innerHTML = `<span>掃描 ${scannedWithData} 檔</span><span>符合 ${hits.length} 檔</span>`;
       if (!hits.length) {
         listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.8rem;">目前已載入且滿 ${minDays} 日天眼的個股中，暫無符合「${mode}」條件的標的。<br><span style="font-size:0.72rem;color:#64748b;">可調低天數門檻或先瀏覽自選股載入資料。</span></div>`;
         return;
@@ -3434,7 +3477,7 @@
       if (cntEl) cntEl.textContent = hits.length;
       const sumEl = document.getElementById('vegasScrSummary');
       const sLabel = schemeFilter === 'all' ? '全部三方案' : VEGAS_SCHEMES[schemeFilter].name;
-      if (sumEl) sumEl.textContent = `${sLabel} · 近${lookback}日掃描 ${all.length} 檔，觸發 ${hits.length} 筆訊號`;
+      if (sumEl) sumEl.innerHTML = `<span>掃描 ${all.length} 檔</span><span>符合 ${new Set(hits.map(h => h.stock.code)).size} 檔</span>`;
 
       const listEl = document.getElementById('screenerList');
       if (!listEl) return;
@@ -5070,7 +5113,7 @@
     // 5A. 通達信風格分時／多日分時圖（Fugle 1分K / 5分K / 均價線 / 成交量 / MACD）
     // =====================================================
     function getIntradayData(stock, adjusted, reqDays = fsDays) {
-      const days = Math.max(1, Math.min(20, Number(reqDays) || 1));
+      const days = Math.max(1, Math.min(5, Number(reqDays) || 1));
       const cacheKey = `fs_${days}d_${adjusted ? 'adj' : 'raw'}`;
       if (stock.cache && stock.cache[cacheKey]) return stock.cache[cacheKey];
 
@@ -5098,69 +5141,92 @@
         return pc;
       };
 
-      // 優先 1：Fugle 雲端真實 1 分 K（intraday1m，保留近 20 交易日）
-      if (stock.intraday1m && typeof stock.intraday1m === 'object') {
-        const availDates = Object.keys(stock.intraday1m).filter(k => Array.isArray(stock.intraday1m[k]) && (stock.intraday1m[k].length >= 5 || (k === stock._liveDate && stock.intraday1m[k].length >= 1))).sort();
-        if (availDates.length) {
-          const picked = availDates.slice(-days);
-          const twTodayLbl = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
-          const hasLiveToday = picked.includes(stock._liveDate) && stock._liveDate === twTodayLbl;
-          sourceLabel = picked.length > 1 ? `Fugle真實分時(${picked.length}日)` : (hasLiveToday ? '盤中即時 · 真實分時' : 'Fugle真實分時');
-          dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
-          const firstP1 = Number((stock.intraday1m[picked[0]][0] || [])[1] || 0);
-          prevClose = findPrevCloseForDate(picked[0], firstP1);
-          const stepStride = picked.length >= 10 ? 3 : (picked.length >= 5 ? 2 : 1);
-          picked.forEach(dt => {
-            const raw = stock.intraday1m[dt];
-            const sIdx = points.length;
-            let cumPV = 0, cumV = 0, cumP = 0, cnt = 0;
-            for (let i = 0; i < raw.length; i += stepStride) {
-              const row = raw[i];
-              const tStr = String(row[0] || '09:00').slice(0, 5);
-              const p = Number(row[1]);
-              const v = Math.max(0, Number(row[2] || 0));
-              cumPV += p * v; cumV += v; cumP += p; cnt++;
-              points.push({
-                date: dt, time: tStr, label: picked.length > 1 ? `${dt.slice(5)} ${tStr}` : tStr,
-                price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / cnt)
-              });
-            }
-            dayMeta.push({ date: dt, startIdx: sIdx, endIdx: points.length - 1 });
-          });
-        }
-      }
-
-      // 優先 2：雲端真實 5 分 K（bars5m，涵蓋近 60 交易日）
-      if (!points.length && Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
+      // 合併多來源分時資料：intraday1m（最優先）＋ bars5m（補齊近 5 日）＋ dailyBars（若仍不足則合成補滿指定日數）
+      const daySeriesMap = new Map(); // dt -> { src: '1m'|'5m'|'syn', rows: [{tStr, price, vol}] }
+      if (Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
         const splitDt = s => { const ps = String(s || '').trim().split(/\s+/); return [ps[0] || '', ps[1] || '09:00']; };
-        const byDay = new Map();
+        const byDay5 = new Map();
         stock.bars5m.forEach(b => {
           const [dPart, tPart] = splitDt(b.date);
           if (!dPart) return;
-          if (!byDay.has(dPart)) byDay.set(dPart, []);
-          byDay.get(dPart).push({ tStr: tPart.slice(0, 5) || '09:00', price: Number(b.close), vol: Math.max(0, Number(b.volume || 0)) });
+          if (!byDay5.has(dPart)) byDay5.set(dPart, []);
+          byDay5.get(dPart).push({ tStr: tPart.slice(0, 5) || '09:00', price: Number(b.close), vol: Math.max(0, Number(b.volume || 0)) });
         });
-        const availDates = Array.from(byDay.keys()).filter(k => byDay.get(k).length >= 5);
-        if (availDates.length) {
-          const picked = availDates.slice(-days);
-          sourceLabel = picked.length > 1 ? `真實5分盤中(${picked.length}日)` : '真實5分盤中';
-          dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
-          const firstP2 = Number((byDay.get(picked[0])[0] || {}).price || 0);
-          prevClose = findPrevCloseForDate(picked[0], firstP2);
-          picked.forEach(dt => {
-            const arr = byDay.get(dt);
-            const sIdx = points.length;
-            let cumPV = 0, cumV = 0, cumP = 0;
-            arr.forEach((b, i) => {
-              cumPV += b.price * b.vol; cumV += b.vol; cumP += b.price;
-              points.push({
-                date: dt, time: b.tStr, label: picked.length > 1 ? `${dt.slice(5)} ${b.tStr}` : b.tStr,
-                price: b.price, vol: b.vol, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1))
-              });
+        byDay5.forEach((arr, dt) => {
+          if (arr.length >= 5) daySeriesMap.set(dt, { src: '5m', rows: arr });
+        });
+      }
+      if (stock.intraday1m && typeof stock.intraday1m === 'object') {
+        Object.keys(stock.intraday1m).forEach(k => {
+          const raw = stock.intraday1m[k];
+          if (Array.isArray(raw) && (raw.length >= 5 || (k === stock._liveDate && raw.length >= 1))) {
+            daySeriesMap.set(k, {
+              src: '1m',
+              rows: raw.map(r => ({ tStr: String(r[0] || '09:00').slice(0, 5), price: Number(r[1]), vol: Math.max(0, Number(r[2] || 0)) }))
             });
-            dayMeta.push({ date: dt, startIdx: sIdx, endIdx: points.length - 1 });
-          });
-        }
+          }
+        });
+      }
+      // 若多日模式真實分時日數仍少於 reqDays，以對應日 K 合成 5 分鐘路徑補齊缺少的較早交易日，確保切換 5 日一定滿 5 日
+      if (days > 1 && daySeriesMap.size < days && daily.length >= 2) {
+        const recentDaily = daily.slice(-days);
+        recentDaily.forEach(db => {
+          if (!db || !db.date || daySeriesMap.has(db.date)) return;
+          const o = Number(db.open || db.close || 0), h = Number(db.high || o), l = Number(db.low || o), c = Number(db.close || o);
+          if (!(o > 0 && c > 0)) return;
+          const totV = Math.max(1, Number(db.volume || 100));
+          const steps = 54;
+          const rows = [];
+          const isUp = c >= o;
+          for (let k = 0; k < steps; k++) {
+            const frac = k / (steps - 1);
+            let px;
+            if (isUp) {
+              px = frac < 0.28 ? (o + (l - o) * (frac / 0.28))
+                : (frac < 0.78 ? (l + (h - l) * ((frac - 0.28) / 0.50)) : (h + (c - h) * ((frac - 0.78) / 0.22)));
+            } else {
+              px = frac < 0.28 ? (o + (h - o) * (frac / 0.28))
+                : (frac < 0.78 ? (h + (l - h) * ((frac - 0.28) / 0.50)) : (l + (c - l) * ((frac - 0.78) / 0.22)));
+            }
+            const mins = 540 + k * 5;
+            const tStr = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+            rows.push({ tStr, price: +px.toFixed(2), vol: Math.max(1, Math.round(totV / steps)) });
+          }
+          daySeriesMap.set(db.date, { src: 'syn', rows });
+        });
+      }
+      const mergedDates = Array.from(daySeriesMap.keys()).sort();
+      if (mergedDates.length) {
+        const picked = mergedDates.slice(-days);
+        const twTodayLbl = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+        const hasLiveToday = picked.includes(stock._liveDate) && stock._liveDate === twTodayLbl;
+        const has1m = picked.some(d => daySeriesMap.get(d).src === '1m');
+        const has5m = picked.some(d => daySeriesMap.get(d).src === '5m');
+        const hasSyn = picked.some(d => daySeriesMap.get(d).src === 'syn');
+        sourceLabel = picked.length > 1
+          ? `${has1m ? '真實分時' : (has5m ? '5分盤中' : '日K推估')}${hasSyn && (has1m || has5m) ? '+補齊' : ''}(${picked.length}日)`
+          : (hasLiveToday ? '盤中即時 · 真實分時' : (has1m ? 'Fugle真實分時' : '真實5分盤中'));
+        dayDate = picked.length > 1 ? `${picked[0]} ~ ${picked[picked.length - 1]}` : picked[0];
+        const firstRec = daySeriesMap.get(picked[0]);
+        const firstP1 = Number((firstRec.rows[0] || {}).price || 0);
+        prevClose = findPrevCloseForDate(picked[0], firstP1);
+        picked.forEach(dt => {
+          const rec = daySeriesMap.get(dt);
+          const raw = rec.rows;
+          const stepStride = (rec.src === '1m' && picked.length >= 5) ? 2 : 1;
+          const sIdx = points.length;
+          let cumPV = 0, cumV = 0, cumP = 0, cnt = 0;
+          for (let i = 0; i < raw.length; i += stepStride) {
+            const row = raw[i];
+            const p = row.price, v = row.vol;
+            cumPV += p * v; cumV += v; cumP += p; cnt++;
+            points.push({
+              date: dt, time: row.tStr, label: picked.length > 1 ? `${dt.slice(5)} ${row.tStr}` : row.tStr,
+              price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / cnt)
+            });
+          }
+          dayMeta.push({ date: dt, startIdx: sIdx, endIdx: points.length - 1, prevClose: findPrevCloseForDate(dt, raw[0] && raw[0].price) });
+        });
       }
 
       // 備援 3：以真實日 K 開高低收量推估盤中走勢（支援 1~20 日）
@@ -5281,16 +5347,15 @@
       if (dateBarEl) dateBarEl.style.display = 'flex';
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(180, availH - dateBarH);
-      const mainRatio = fsSubCnt <= 1 ? 0.62 : (fsSubCnt === 2 ? 0.50 : 0.44);
-      const mainPaneH = Math.round(Math.max(150, Math.min(245, usableTotalH * mainRatio)));
-      const subAvailH = Math.max(68, usableTotalH - mainPaneH);
+      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
+      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      const subAvailH = Math.max(150, usableTotalH - mainPaneH);
       const subGap = 18;
-      const eachSubH = fsSubCnt <= 2
-        ? Math.max(58, Math.floor((subAvailH - subGap * fsSubCnt - 4) / fsSubCnt))
-        : 92;
-      const subTotalH = fsSubCnt <= 2
+      const visibleSlots = Math.min(3, fsSubCnt);
+      const eachSubH = Math.max(46, Math.floor((subAvailH - subGap * visibleSlots - 4) / visibleSlots));
+      const subTotalH = fsSubCnt <= 3
         ? subAvailH
-        : Math.max(subAvailH, Math.round(fsSubCnt * (eachSubH + subGap) + 8));
+        : Math.max(subAvailH, Math.round(fsSubCnt * (eachSubH + subGap) + 4));
 
       window._mainSplitY = mainPaneH;
       canvas.style.height = mainPaneH + 'px';
@@ -6019,15 +6084,14 @@
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(200, availH - dateBarH);
       const padL = 6, padR = 46, padT = 10, padB = 8;
-      const mainRatio = subCnt <= 1 ? 0.62 : (subCnt === 2 ? 0.50 : 0.42);
-      const mainPaneH = Math.round(Math.max(150, Math.min(240, usableTotalH * mainRatio)));
-      const subAvailH = Math.max(60, usableTotalH - mainPaneH);
-      const eachSubH = subCnt <= 3
-        ? Math.max(44, Math.floor((subAvailH - gap * subCnt - 4) / subCnt))
-        : 82;
+      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
+      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      const subAvailH = Math.max(150, usableTotalH - mainPaneH);
+      const visibleSlots = Math.min(3, subCnt);
+      const eachSubH = Math.max(46, Math.floor((subAvailH - gap * visibleSlots - 4) / visibleSlots));
       const subTotalH = subCnt <= 3
         ? subAvailH
-        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 6));
+        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 4));
       const mainH = mainPaneH - padT - 9;
       const H = mainPaneH + subTotalH;
       const usableH = H - padT - padB;
@@ -6963,15 +7027,14 @@
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(200, availH - dateBarH);
       const padL = 6, padR = 46, padT = 10, padB = 8;
-      const mainRatio = subCnt <= 1 ? 0.62 : (subCnt === 2 ? 0.50 : 0.42);
-      const mainPaneH = Math.round(Math.max(150, Math.min(240, usableTotalH * mainRatio)));
-      const subAvailH = Math.max(60, usableTotalH - mainPaneH);
-      const eachSubH = subCnt <= 3
-        ? Math.max(44, Math.floor((subAvailH - gap * subCnt - 4) / subCnt))
-        : 82;
+      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
+      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      const subAvailH = Math.max(150, usableTotalH - mainPaneH);
+      const visibleSlots = Math.min(3, subCnt);
+      const eachSubH = Math.max(46, Math.floor((subAvailH - gap * visibleSlots - 4) / visibleSlots));
       const subTotalH = subCnt <= 3
         ? subAvailH
-        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 6));
+        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 4));
       const mainH = mainPaneH - padT - 9;
       const H = mainPaneH + subTotalH;
       const usableH = H - padT - padB;
@@ -8587,7 +8650,7 @@
         }
       }
       document.getElementById('navScreenCnt').textContent = matches.length;
-      document.getElementById('screenerSummary').textContent = `掃描 ${all.length} 檔，符合 ${matches.length} 檔`;
+      document.getElementById('screenerSummary').innerHTML = `<span>掃描 ${all.length} 檔</span><span>符合 ${matches.length} 檔</span>`;
       const listEl = document.getElementById('screenerList');
       listEl.innerHTML = matches.length ? matches.map(m => `
         <div class="screen-card" data-code="${m.stock.code}">
