@@ -1774,10 +1774,16 @@
         <div class="chart-aux-row">
 <div class="vegas-bar" id="vegasSchemeBar" style="display:none !important;"></div>
           <div class="ema-strip" id="emaStrip" style="display:none !important;"></div>
-          <div class="vegas-bar" id="fsYScaleBar" style="display:none;">
+          <div class="vegas-bar" id="fsYScaleBar" style="display:none;gap:4px;flex-wrap:wrap;align-items:center;">
             <span class="vb-lbl">Y軸</span>
             <button class="vegas-btn active" data-fsym="auto" type="button">自適應</button>
             <button class="vegas-btn" data-fsym="limit10" type="button">±10%</button>
+            <span class="vb-lbl" style="margin-left:6px;">副圖</span>
+            <button class="vegas-btn" data-fssubcnt="1" type="button">1</button>
+            <button class="vegas-btn active" data-fssubcnt="2" type="button">2</button>
+            <button class="vegas-btn" data-fssubcnt="3" type="button">3</button>
+            <button class="vegas-btn" data-fssubcnt="4" type="button">4</button>
+            <button class="vegas-btn" data-fssubcnt="5" type="button">5</button>
           </div>
           <div class="chip-cfg" id="chartChipCfg">
             <span>大戶≥</span>
@@ -3950,7 +3956,25 @@
       } catch (e) {}
       return DEFAULT_SUB_SLOTS.slice();
     })();
-    let fsSubSlots = ['VOL', 'MACD'];
+    const DEFAULT_FS_SUB_SLOTS = ['VOL', 'FS_FLOW', 'MACD', 'KDJ', 'RSI'];
+    const FS_SUB_COUNT_KEY = 'tw_tdx_fs_sub_count_v1';
+    const FS_SUB_SLOTS_KEY = 'tw_tdx_fs_sub_slots_v1';
+    let fsSubChartCount = (() => {
+      try {
+        const v = Number(localStorage.getItem(FS_SUB_COUNT_KEY));
+        if (v >= 1 && v <= 5) return Math.round(v);
+      } catch (e) {}
+      return 2;
+    })();
+    let fsSubSlots = (() => {
+      try {
+        const arr = JSON.parse(localStorage.getItem(FS_SUB_SLOTS_KEY) || 'null');
+        if (Array.isArray(arr) && arr.length >= 1) {
+          return DEFAULT_FS_SUB_SLOTS.map((d, i) => arr[i] || d);
+        }
+      } catch (e) {}
+      return DEFAULT_FS_SUB_SLOTS.slice();
+    })();
     let visibleCount = 95;
     let viewEndOffset = 0;
     let hoverIdx = -1;
@@ -4007,6 +4031,13 @@
     function openIndicatorModal(target, hb) {
       const dd = document.getElementById('indDropdown');
       const box = document.getElementById('klineCanvasBox');
+      if (target === 'fs_ymode') {
+        window.fsYMode = (window.fsYMode || 'auto') === 'limit10' ? 'auto' : 'limit10';
+        try { localStorage.setItem('tw_tdx_fs_ymode_v1', window.fsYMode); } catch (e) {}
+        document.querySelectorAll('#fsYScaleBar [data-fsym]').forEach(b => b.classList.toggle('active', b.dataset.fsym === window.fsYMode));
+        drawChart();
+        return;
+      }
       if (!dd || !box) return;
       const isMain = target === 'main';
       const isFsSub = target.startsWith('fs');
@@ -4021,6 +4052,7 @@
         : (isFsSub
           ? [
               { id: 'VOL', name: 'VOL 成交量' },
+              { id: 'FS_FLOW', name: '分時資金流 (紫全+藍大戶)' },
               { id: 'MACD', name: 'MACD' },
               { id: 'KDJ', name: 'KDJ' },
               { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
@@ -4046,7 +4078,10 @@
         btn.addEventListener('click', e => {
           e.stopPropagation();
           if (isMain) mainIndId = btn.dataset.ind;
-          else if (isFsSub) fsSubSlots[Number(target.replace('fs', ''))] = btn.dataset.ind;
+          else if (isFsSub) {
+            fsSubSlots[Number(target.replace('fs', ''))] = btn.dataset.ind;
+            try { localStorage.setItem(FS_SUB_SLOTS_KEY, JSON.stringify(fsSubSlots)); } catch (err) {}
+          }
           else subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
           dd.classList.remove('open');
           renderEmaStrip();
@@ -5107,16 +5142,61 @@
       const n = pts.length;
       const P = indParams;
       const isMulti = fs.daysCount > 1;
+      const dpr = window.devicePixelRatio || 1;
 
-      const padL = 4, padR = 4, padT = 22, padB = 16;
-      const plotW = W - padL - padR;
-      const usableH = H - padT - padB;
-      const gap = 18;
-      const mainH = Math.max(90, usableH * 0.54);
-      const volTop = padT + mainH + gap;
-      const volH = Math.max(46, usableH * 0.20);
-      const macdTop = volTop + volH + gap;
-      const macdH = Math.max(48, (padT + usableH) - macdTop);
+      // 顯示 Y軸 ±10%/自適應 與 副圖 1~5 切換列（單日與多日皆適用）
+      const _fsYBar = document.getElementById('fsYScaleBar');
+      if (_fsYBar) _fsYBar.style.display = 'flex';
+      const _chipCfg = document.getElementById('chartChipCfg');
+      if (_chipCfg) _chipCfg.style.display = 'none';
+
+      // 雙畫布分離：主圖固定於上方，X 軸固定於中間，1~5 個副圖獨立於下方垂直捲動
+      const wrap = canvas.parentElement;
+      const subWrap = document.getElementById('subChartsScrollWrap');
+      const subCanvas = document.getElementById('klineSubCanvas');
+      const dateBarEl = document.getElementById('klineXAxisDates');
+      const wrapRect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+      const totalW = Math.max(40, wrapRect.width || W);
+      const availH = Math.max(160, wrapRect.height || H);
+      const fsSubCnt = Math.max(1, Math.min(5, Number(fsSubChartCount) || 2));
+
+      if (dateBarEl) dateBarEl.style.display = 'flex';
+      const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
+      const usableTotalH = Math.max(180, availH - dateBarH);
+      const mainRatio = fsSubCnt <= 1 ? 0.62 : (fsSubCnt === 2 ? 0.50 : 0.44);
+      const mainPaneH = Math.round(Math.max(150, Math.min(245, usableTotalH * mainRatio)));
+      const subAvailH = Math.max(68, usableTotalH - mainPaneH);
+      const subGap = 18;
+      const eachSubH = fsSubCnt <= 2
+        ? Math.max(58, Math.floor((subAvailH - subGap * fsSubCnt - 4) / fsSubCnt))
+        : 92;
+      const subTotalH = fsSubCnt <= 2
+        ? subAvailH
+        : Math.max(subAvailH, Math.round(fsSubCnt * (eachSubH + subGap) + 8));
+
+      window._mainSplitY = mainPaneH;
+      canvas.style.height = mainPaneH + 'px';
+      canvas.width = Math.round(totalW * dpr);
+      canvas.height = Math.round(mainPaneH * dpr);
+      const mCtx = canvas.getContext('2d');
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      let sCtx = mCtx;
+      const useSubCanvas = !!(subWrap && subCanvas);
+      if (useSubCanvas) {
+        subWrap.style.display = 'block';
+        subCanvas.style.height = subTotalH + 'px';
+        subCanvas.width = Math.round(totalW * dpr);
+        subCanvas.height = Math.round(subTotalH * dpr);
+        sCtx = subCanvas.getContext('2d');
+        sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sCtx.fillStyle = '#000000';
+        sCtx.fillRect(0, 0, totalW, subTotalH);
+      }
+
+      const padL = 4, padR = 4, padT = 22, padB = 6;
+      const plotW = totalW - padL - padR;
+      const mainH = Math.max(90, mainPaneH - padT - padB);
 
       const fsSlotOf = tStr => {
         const ps = String(tStr || '09:00').split(':');
@@ -5130,21 +5210,18 @@
       const idx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : n - 1;
       const curPt = pts[idx];
 
-      // 主圖價位範圍：單日對稱昨收；多日涵蓋全部高低點並以首日昨收作基準線
+      // 主圖價位範圍：單日與多日皆支援 ±10% 固定範圍 / 自適應切換
       let yMax, yMin;
-      const _fsYBar = document.getElementById('fsYScaleBar');
-      if (_fsYBar) _fsYBar.style.display = !isMulti ? 'flex' : 'none';
-      if (!isMulti) {
-        if ((window.fsYMode || 'auto') === 'limit10' && fs.prevClose > 0) {
-          yMax = fs.prevClose * 1.10;
-          yMin = fs.prevClose * 0.90;
-        } else {
-          let maxDev = 0;
-          pts.forEach(pt => { maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose)); });
-          maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
-          yMax = fs.prevClose + maxDev;
-          yMin = fs.prevClose - maxDev;
-        }
+      const yMode = window.fsYMode || 'auto';
+      if (yMode === 'limit10' && fs.prevClose > 0) {
+        yMax = fs.prevClose * 1.10;
+        yMin = fs.prevClose * 0.90;
+      } else if (!isMulti) {
+        let maxDev = 0;
+        pts.forEach(pt => { maxDev = Math.max(maxDev, Math.abs(pt.price - fs.prevClose), Math.abs(pt.avg - fs.prevClose)); });
+        maxDev = Math.max(maxDev * 1.06, fs.prevClose * 0.005, 0.05);
+        yMax = fs.prevClose + maxDev;
+        yMin = fs.prevClose - maxDev;
       } else {
         let hi = -Infinity, lo = Infinity;
         pts.forEach(pt => { hi = Math.max(hi, pt.price, pt.avg); lo = Math.min(lo, pt.price, pt.avg); });
@@ -5156,109 +5233,128 @@
       const yP = v => padT + ((yMax - v) / (yMax - yMin || 1)) * mainH;
       const yMid = yP(fs.prevClose);
 
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, W, H);
+      mCtx.fillStyle = '#000000';
+      mCtx.fillRect(0, 0, totalW, mainPaneH);
 
-      // 主圖格線
-      ctx.strokeStyle = 'rgba(139,148,158,0.14)';
-      ctx.lineWidth = 1;
+      // 主圖水平格線
+      mCtx.strokeStyle = 'rgba(139,148,158,0.14)';
+      mCtx.lineWidth = 1;
       for (let g = 0; g <= 4; g++) {
         if (!isMulti && g === 2) continue;
         const y = padT + (mainH / 4) * g;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        mCtx.beginPath(); mCtx.moveTo(padL, y); mCtx.lineTo(totalW - padR, y); mCtx.stroke();
       }
 
+      // 垂直格線／換日虛線（主圖與副圖同步）
       if (!isMulti) {
         for (let g = 0; g <= 4; g++) {
           const x = padL + (plotW / 4) * g;
-          ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + mainH); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(x, volTop); ctx.lineTo(x, volTop + volH); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(x, macdTop); ctx.lineTo(x, macdTop + macdH); ctx.stroke();
+          mCtx.beginPath(); mCtx.moveTo(x, padT); mCtx.lineTo(x, padT + mainH); mCtx.stroke();
+          if (useSubCanvas) {
+            sCtx.strokeStyle = 'rgba(139,148,158,0.14)';
+            sCtx.lineWidth = 1;
+            sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, subTotalH); sCtx.stroke();
+          }
         }
       } else {
-        // 多日分時：繪製每日換日虛線分隔
-        ctx.save();
-        ctx.strokeStyle = 'rgba(148,163,184,0.28)';
-        ctx.setLineDash([2, 3]);
+        mCtx.save();
+        mCtx.strokeStyle = 'rgba(148,163,184,0.28)';
+        mCtx.setLineDash([2, 3]);
         for (let d = 1; d < fs.dayMeta.length; d++) {
           const dx = xOf(fs.dayMeta[d].startIdx);
-          ctx.beginPath(); ctx.moveTo(dx, padT); ctx.lineTo(dx, padT + mainH); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(dx, volTop); ctx.lineTo(dx, volTop + volH); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(dx, macdTop); ctx.lineTo(dx, macdTop + macdH); ctx.stroke();
+          mCtx.beginPath(); mCtx.moveTo(dx, padT); mCtx.lineTo(dx, padT + mainH); mCtx.stroke();
         }
-        ctx.restore();
+        mCtx.restore();
+        if (useSubCanvas) {
+          sCtx.save();
+          sCtx.strokeStyle = 'rgba(148,163,184,0.25)';
+          sCtx.setLineDash([2, 3]);
+          for (let d = 1; d < fs.dayMeta.length; d++) {
+            const dx = xOf(fs.dayMeta[d].startIdx);
+            sCtx.beginPath(); sCtx.moveTo(dx, 0); sCtx.lineTo(dx, subTotalH); sCtx.stroke();
+          }
+          sCtx.restore();
+        }
       }
 
       // 基準價虛線
       if (yMid >= padT && yMid <= padT + mainH) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(148,163,184,0.55)';
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.moveTo(padL, yMid); ctx.lineTo(W - padR, yMid); ctx.stroke();
-        ctx.restore();
+        mCtx.save();
+        mCtx.strokeStyle = 'rgba(148,163,184,0.55)';
+        mCtx.setLineDash([4, 3]);
+        mCtx.beginPath(); mCtx.moveTo(padL, yMid); mCtx.lineTo(totalW - padR, yMid); mCtx.stroke();
+        mCtx.restore();
       }
 
-      // 左上標籤
+      // 左上標籤 + 右上 Y 軸快捷切換鈕
       const tagTxt = isMulti ? `${fs.daysCount}日分時` : '分時圖';
-      ctx.font = 'bold 10px sans-serif';
-      const tagW = Math.max(46, ctx.measureText(tagTxt).width + 12);
-      ctx.fillStyle = '#1b222c'; ctx.fillRect(padL, 3, tagW, 15);
-      ctx.fillStyle = '#e6edf3'; ctx.fillText(tagTxt, padL + 6, 14);
-      ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
-      ctx.fillText(fs.sourceLabel, padL + tagW + 6, 14);
+      mCtx.font = 'bold 10px sans-serif';
+      const tagW = Math.max(46, mCtx.measureText(tagTxt).width + 12);
+      mCtx.fillStyle = '#1b222c'; mCtx.fillRect(padL, 3, tagW, 15);
+      mCtx.fillStyle = '#e6edf3'; mCtx.fillText(tagTxt, padL + 6, 14);
+      mCtx.fillStyle = '#8b949e'; mCtx.font = '9px monospace';
+      mCtx.fillText(fs.sourceLabel, padL + tagW + 6, 14);
 
-      // 均價線（黃橘色，多日模式每日獨立重置避免跨日跳線）
-      ctx.strokeStyle = '#f5a623';
-      ctx.lineWidth = 1.2;
+      const ymTxt = yMode === 'limit10' ? 'Y:±10% ⇄' : 'Y:自適應 ⇄';
+      mCtx.font = 'bold 9.5px sans-serif';
+      const ymW = Math.max(58, mCtx.measureText(ymTxt).width + 10);
+      const ymX = totalW - padR - ymW;
+      mCtx.fillStyle = yMode === 'limit10' ? '#1c5f8c' : '#1b222c';
+      mCtx.fillRect(ymX, 3, ymW, 15);
+      mCtx.fillStyle = yMode === 'limit10' ? '#ffffff' : '#93c5fd';
+      mCtx.fillText(ymTxt, ymX + 5, 14);
+      window._indHitboxes.push({ x: ymX, y: 1, w: ymW + 4, h: 19, target: 'fs_ymode' });
+
+      // 均價線（黃橘色，多日模式每日獨立重置）
+      mCtx.strokeStyle = '#f5a623';
+      mCtx.lineWidth = 1.2;
       fs.dayMeta.forEach(dm => {
-        ctx.beginPath();
+        mCtx.beginPath();
         for (let i = dm.startIdx; i <= dm.endIdx; i++) {
           const x = xOf(i), y = yP(pts[i].avg);
-          if (i === dm.startIdx) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          if (i === dm.startIdx) mCtx.moveTo(x, y); else mCtx.lineTo(x, y);
         }
-        ctx.stroke();
+        mCtx.stroke();
       });
 
       // 分時價格折線（純白色）
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
+      mCtx.strokeStyle = '#ffffff';
+      mCtx.lineWidth = 1.4;
+      mCtx.beginPath();
       pts.forEach((pt, i) => {
         const x = xOf(i), y = yP(pt.price);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        if (i === 0) mCtx.moveTo(x, y); else mCtx.lineTo(x, y);
       });
-      ctx.stroke();
+      mCtx.stroke();
 
       // 主圖四個角落與基準刻度
       const pDec = fs.prevClose >= 1000 ? 1 : 2;
-      ctx.font = '10px monospace';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
+      mCtx.font = '10px monospace';
+      mCtx.textAlign = 'left';
+      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
       if (yMid >= padT + 14 && yMid <= padT + mainH - 12) {
-        ctx.fillStyle = '#cbd5e1'; ctx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
+        mCtx.fillStyle = '#cbd5e1'; mCtx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
       }
-      ctx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(`${topPct >= 0 ? '+' : ''}${topPct.toFixed(2)}%`, W - padR - 2, padT + 10);
-      ctx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; ctx.fillText(`${botPct >= 0 ? '+' : ''}${botPct.toFixed(2)}%`, W - padR - 2, padT + mainH - 3);
-      ctx.textAlign = 'left';
+      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
+      mCtx.textAlign = 'right';
+      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(`${topPct >= 0 ? '+' : ''}${topPct.toFixed(2)}%`, totalW - padR - 2, padT + 10);
+      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(`${botPct >= 0 ? '+' : ''}${botPct.toFixed(2)}%`, totalW - padR - 2, padT + mainH - 3);
+      mCtx.textAlign = 'left';
 
-      const drawColoredSegs = (startX, y, segs) => {
-        let tx = startX;
-        ctx.font = '9.5px monospace';
-        segs.forEach(([txt, col]) => {
-          if (!txt) return;
-          ctx.fillStyle = col;
-          ctx.fillText(txt, tx, y);
-          tx += ctx.measureText(txt).width;
-        });
-      };
-      const arrowSeg = (arr, i) => {
-        if (!arr || i <= 0 || arr[i] == null || arr[i - 1] == null) return ['', '#94a3b8'];
-        if (arr[i] > arr[i - 1]) return ['↑', '#f23645'];
-        if (arr[i] < arr[i - 1]) return ['↓', '#22c55e'];
-        return ['', '#94a3b8'];
-      };
+      // 中間固定 X 軸時間／日期標籤列（永遠鎖在主圖與可捲動副圖之間）
+      if (dateBarEl) {
+        if (!isMulti) {
+          dateBarEl.innerHTML = ['09:00', '10:30', '11:15', '12:00', '13:30'].map(t => `<span>${t}</span>`).join('');
+        } else {
+          const maxTicks = Math.min(5, fs.dayMeta.length);
+          const lbls = [];
+          for (let k = 0; k < maxTicks; k++) {
+            const dmIdx = maxTicks === 1 ? 0 : Math.round(k * (fs.dayMeta.length - 1) / (maxTicks - 1));
+            lbls.push(String((fs.dayMeta[dmIdx] && fs.dayMeta[dmIdx].date) || '').slice(-5));
+          }
+          dateBarEl.innerHTML = lbls.map(l => `<span>${l}</span>`).join('');
+        }
+      }
 
       // 建構分時虛擬 OHLCV 陣列供 KDJ / SKDJ / RSI / 自訂通達信公式共用
       const fsBars = pts.map((pt, i) => {
@@ -5275,49 +5371,172 @@
       const bw = Math.max(1.0, (plotW / n) * 0.68);
       const vols = pts.map(p => p.vol);
 
+      const drawColoredSegs = (targetCtx, startX, y, segs) => {
+        let tx = startX;
+        targetCtx.font = '9.5px monospace';
+        segs.forEach(([txt, col]) => {
+          if (!txt) return;
+          targetCtx.fillStyle = col;
+          targetCtx.fillText(txt, tx, y);
+          tx += targetCtx.measureText(txt).width;
+        });
+      };
+      const arrowSeg = (arr, i) => {
+        if (!arr || i <= 0 || arr[i] == null || arr[i - 1] == null) return ['', '#94a3b8'];
+        if (arr[i] > arr[i - 1]) return ['↑', '#f23645'];
+        if (arr[i] < arr[i - 1]) return ['↓', '#22c55e'];
+        return ['', '#94a3b8'];
+      };
+
       const drawFsSubBadge = (top, label, slotIdx) => {
-        const txt = label.slice(0, 5) + '▾';
-        ctx.strokeStyle = 'rgba(139,148,158,0.28)';
-        ctx.beginPath(); ctx.moveTo(padL, top - 15); ctx.lineTo(W - padR, top - 15); ctx.stroke();
-        ctx.font = 'bold 9.5px sans-serif';
-        const bwTag = Math.max(42, ctx.measureText(txt).width + 10);
-        ctx.fillStyle = '#1c5f8c'; ctx.fillRect(padL, top - 14, bwTag, 13);
-        ctx.fillStyle = '#ffffff'; ctx.fillText(txt, padL + 4, top - 4);
-        window._indHitboxes.push({ x: padL, y: top - 16, w: bwTag + 6, h: 18, target: 'fs' + slotIdx });
+        const txt = label.slice(0, 6) + '▾';
+        sCtx.strokeStyle = 'rgba(139,148,158,0.28)';
+        sCtx.beginPath(); sCtx.moveTo(padL, top - 15); sCtx.lineTo(totalW - padR, top - 15); sCtx.stroke();
+        sCtx.font = 'bold 9.5px sans-serif';
+        const bwTag = Math.max(44, sCtx.measureText(txt).width + 10);
+        sCtx.fillStyle = '#1c5f8c'; sCtx.fillRect(padL, top - 14, bwTag, 13);
+        sCtx.fillStyle = '#ffffff'; sCtx.fillText(txt, padL + 4, top - 4);
+        window._indHitboxes.push({ x: padL, y: mainPaneH + top - 16, w: bwTag + 6, h: 18, target: 'fs' + slotIdx });
         return padL + bwTag + 5;
       };
 
+      const fmtAmtTwd = v => {
+        if (v == null || !isFinite(v)) return '-';
+        const sign = v > 0 ? '+' : (v < 0 ? '-' : '');
+        const av = Math.abs(v);
+        if (av >= 1e8) return `${sign}${(av / 1e8).toFixed(2)}億`;
+        return `${sign}${Math.round(av / 1e4)}萬`;
+      };
+
+      // 建構當日／多日分時累計資金流（紫線=全市場累計淨額，天藍線=大戶累計淨額）
+      const computeFsFlowArrays = () => {
+        const dBars = (s && Array.isArray(s.dailyBars)) ? s.dailyBars : [];
+        let turnSum = 0, turnCnt = 0;
+        for (let k = Math.max(0, dBars.length - 20); k < dBars.length; k++) {
+          const rb = dBars[k] || {};
+          const ta = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0) ? rb.l2DenomAmt : (Number(rb.close || 0) * Number(rb.volume || 0) * 1000);
+          if (ta > 0) { turnSum += ta; turnCnt++; }
+        }
+        const latestC = dBars.length ? Number(dBars[dBars.length - 1].close || 0) : Number(fs.prevClose || 0);
+        const avgTurn20 = turnCnt > 0 ? (turnSum / turnCnt) : 0;
+        const isHeavy = (latestC >= 500 || avgTurn20 >= 2e9);
+        const bigLbl = isHeavy ? '300萬' : '100萬';
+        const bigTh = isHeavy ? 3e6 : 1e6;
+
+        const allCum = new Array(n).fill(null);
+        const bigCum = new Array(n).fill(null);
+        let realDays = 0, anyRateLimited = false, anyPartial = false;
+
+        fs.dayMeta.forEach(dm => {
+          const flowRec = s && s.intradayFlow && dm.date ? s.intradayFlow[dm.date] : null;
+          if (flowRec && Array.isArray(flowRec.series) && flowRec.series.length) {
+            realDays++;
+            if (flowRec.rateLimited) anyRateLimited = true;
+            if (flowRec.partial) anyPartial = true;
+            const ser = flowRec.series;
+            let sIdx = 0;
+            for (let i = dm.startIdx; i <= dm.endIdx; i++) {
+              const pSlot = Math.min(53, Math.floor(fsSlotOf(pts[i] && pts[i].time) / 5));
+              while (sIdx + 1 < ser.length && Math.floor(fsSlotOf(ser[sIdx + 1][0]) / 5) <= pSlot) {
+                sIdx++;
+              }
+              const row = ser[sIdx];
+              allCum[i] = Number(row[1] || 0);
+              bigCum[i] = isHeavy ? Number(row[2] || 0) : Number(row[3] || 0);
+            }
+          } else {
+            let accA = 0, accB = 0;
+            for (let i = dm.startIdx; i <= dm.endIdx; i++) {
+              const pt = pts[i];
+              const prevP = i > dm.startIdx ? pts[i - 1].price : (dm.prevClose || fs.prevClose || pt.price);
+              const dir = pt.price > prevP ? 1 : (pt.price < prevP ? -1 : 0);
+              const amt = Number(pt.price || 0) * Number(pt.vol || 0) * 1000;
+              accA += dir * amt;
+              if (amt >= bigTh) accB += dir * amt;
+              allCum[i] = accA;
+              bigCum[i] = accB;
+            }
+          }
+        });
+
+        const srcTag = realDays > 0
+          ? (anyRateLimited ? '429快取' : (anyPartial ? 'Fugle部分' : (isMulti && realDays < fs.dayMeta.length ? '即時+估算' : 'Fugle即時')))
+          : '估算';
+        return { allCum, bigCum, bigLbl, srcTag, realDays };
+      };
+
       const renderFsSubSlot = (slotType, top, h, slotIdx) => {
-        if (slotType === 'VOL') {
+        if (slotType === 'FS_FLOW') {
+          const sx = drawFsSubBadge(top, '分時資金', slotIdx);
+          const fl = computeFsFlowArrays();
+          const curA = fl.allCum[idx], curB = fl.bigCum[idx];
+          drawColoredSegs(sCtx, sx, top - 4, [
+            [`紫:${fmtAmtTwd(curA)}`, '#c084fc'], arrowSeg(fl.allCum, idx),
+            [`  藍大戶(${fl.bigLbl}):${fmtAmtTwd(curB)}`, '#38bdf8'], arrowSeg(fl.bigCum, idx),
+            [`  [${fl.srcTag}]`, fl.srcTag === '429快取' ? '#fbbf24' : '#94a3b8']
+          ]);
+          let fAbs = 5e5;
+          for (let i = 0; i < n; i++) {
+            if (fl.allCum[i] != null) fAbs = Math.max(fAbs, Math.abs(fl.allCum[i]));
+            if (fl.bigCum[i] != null) fAbs = Math.max(fAbs, Math.abs(fl.bigCum[i]));
+          }
+          fAbs *= 1.12;
+          const yF = v => top + ((fAbs - v) / (2 * fAbs)) * h;
+          const yF0 = yF(0);
+          sCtx.save();
+          sCtx.strokeStyle = 'rgba(148,163,184,0.32)';
+          sCtx.setLineDash([3, 3]);
+          sCtx.beginPath(); sCtx.moveTo(padL, yF0); sCtx.lineTo(totalW - padR, yF0); sCtx.stroke();
+          sCtx.restore();
+          sCtx.fillStyle = '#94a3b8'; sCtx.font = '9px monospace';
+          sCtx.fillText(fmtAmtTwd(fAbs), padL + 2, top + 9);
+          sCtx.fillText(fmtAmtTwd(-fAbs), padL + 2, top + h - 2);
+
+          [[fl.allCum, '#c084fc', 1.55], [fl.bigCum, '#38bdf8', 1.3]].forEach(([arr, col, lw]) => {
+            sCtx.strokeStyle = col;
+            sCtx.lineWidth = lw;
+            fs.dayMeta.forEach(dm => {
+              sCtx.beginPath();
+              let started = false;
+              for (let i = dm.startIdx; i <= dm.endIdx; i++) {
+                const v = arr[i];
+                if (v == null || !isFinite(v)) { started = false; continue; }
+                const x = xOf(i), y = yF(v);
+                if (!started) { sCtx.moveTo(x, y); started = true; } else sCtx.lineTo(x, y);
+              }
+              sCtx.stroke();
+            });
+          });
+        } else if (slotType === 'VOL') {
           const sx = drawFsSubBadge(top, 'VOL', slotIdx);
           const vMa1v = fs.volMa1[idx], vMa2v = fs.volMa2[idx];
-          drawColoredSegs(sx, top - 4, [
+          drawColoredSegs(sCtx, sx, top - 4, [
             [`VOLUME:${Math.round(curPt.vol)}`, '#ffffff'], arrowSeg(vols, idx),
             [`  MA${P.volMa1}:${vMa1v != null ? vMa1v.toFixed(0) : '-'}`, '#facc15'], arrowSeg(fs.volMa1, idx),
             [`  ${P.volMa2}:${vMa2v != null ? vMa2v.toFixed(0) : '-'}`, '#e879f9'], arrowSeg(fs.volMa2, idx)
           ]);
           const maxV = Math.max(1, ...vols);
-          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
-          ctx.fillText(maxV.toFixed(0), padL + 2, top + 9);
+          sCtx.fillStyle = '#94a3b8'; sCtx.font = '9px monospace';
+          sCtx.fillText(maxV.toFixed(0), padL + 2, top + 9);
           pts.forEach((pt, i) => {
             const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
-            ctx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
+            sCtx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
             const bh = (pt.vol / maxV) * (h - 3);
-            ctx.fillRect(xOf(i) - bw / 2, top + h - bh, bw, Math.max(1, bh));
+            sCtx.fillRect(xOf(i) - bw / 2, top + h - bh, bw, Math.max(1, bh));
           });
           [[fs.volMa1, '#facc15'], [fs.volMa2, '#e879f9']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+            sCtx.strokeStyle = col; sCtx.lineWidth = 1; sCtx.beginPath();
             let st = false;
             for (let i = 0; i < n; i++) {
               const v = arr[i]; if (v == null) continue;
               const x = xOf(i), y = top + h - (v / maxV) * (h - 3);
-              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+              if (!st) { sCtx.moveTo(x, y); st = true; } else sCtx.lineTo(x, y);
             }
-            ctx.stroke();
+            sCtx.stroke();
           });
         } else if (slotType === 'MACD') {
           const sx = drawFsSubBadge(top, 'MACD', slotIdx);
-          drawColoredSegs(sx, top - 4, [
+          drawColoredSegs(sCtx, sx, top - 4, [
             [`(${P.macdFast},${P.macdSlow},${P.macdSig}) `, '#94a3b8'],
             [`DIF:${fs.dif[idx].toFixed(2)}`, '#ffffff'], arrowSeg(fs.dif, idx),
             [` DEA:${fs.dea[idx].toFixed(2)}`, '#facc15'], arrowSeg(fs.dea, idx),
@@ -5328,24 +5547,24 @@
           mAbs *= 1.12;
           const yM = v => top + ((mAbs - v) / (2 * mAbs)) * h;
           const yM0 = yM(0);
-          ctx.strokeStyle = 'rgba(139,148,158,0.22)';
-          ctx.beginPath(); ctx.moveTo(padL, yM0); ctx.lineTo(W - padR, yM0); ctx.stroke();
-          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
-          ctx.fillText(mAbs.toFixed(2), padL + 2, top + 9);
-          ctx.fillText((-mAbs).toFixed(2), padL + 2, top + h - 2);
+          sCtx.strokeStyle = 'rgba(139,148,158,0.22)';
+          sCtx.beginPath(); sCtx.moveTo(padL, yM0); sCtx.lineTo(totalW - padR, yM0); sCtx.stroke();
+          sCtx.fillStyle = '#94a3b8'; sCtx.font = '9px monospace';
+          sCtx.fillText(mAbs.toFixed(2), padL + 2, top + 9);
+          sCtx.fillText((-mAbs).toFixed(2), padL + 2, top + h - 2);
           fs.macd.forEach((v, i) => {
-            ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
+            sCtx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
             const yv = yM(v);
-            ctx.fillRect(xOf(i) - bw / 2, Math.min(yM0, yv), bw, Math.max(1, Math.abs(yv - yM0)));
+            sCtx.fillRect(xOf(i) - bw / 2, Math.min(yM0, yv), bw, Math.max(1, Math.abs(yv - yM0)));
           });
           [[fs.dif, '#ffffff'], [fs.dea, '#facc15']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
-            arr.forEach((v, i) => { const x = xOf(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.stroke();
+            sCtx.strokeStyle = col; sCtx.lineWidth = 1.1; sCtx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yM(v); if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y); });
+            sCtx.stroke();
           });
         } else if (slotType === 'KDJ') {
           const sx = drawFsSubBadge(top, 'KDJ', slotIdx);
-          drawColoredSegs(sx, top - 4, [
+          drawColoredSegs(sCtx, sx, top - 4, [
             [`(${P.kdjN},${P.kdjM1},${P.kdjM2}) `, '#94a3b8'],
             [`K:${fsBi.K[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.K, idx),
             [` D:${fsBi.D[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.D, idx),
@@ -5353,57 +5572,56 @@
           ]);
           const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h;
           const y80 = yK(80), y20 = yK(20);
-          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
-          ctx.save(); ctx.setLineDash([3, 3]);
-          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
-          ctx.restore();
+          sCtx.fillStyle = 'rgba(242,54,69,0.10)'; sCtx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          sCtx.fillStyle = 'rgba(0,210,211,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          sCtx.save(); sCtx.setLineDash([3, 3]);
+          sCtx.strokeStyle = 'rgba(242,54,69,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y80); sCtx.lineTo(totalW - padR, y80); sCtx.stroke();
+          sCtx.strokeStyle = 'rgba(0,210,211,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
+          sCtx.restore();
           [[fsBi.K, '#facc15'], [fsBi.D, '#38bdf8'], [fsBi.J, '#c084fc']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
-            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.stroke();
+            sCtx.strokeStyle = col; sCtx.lineWidth = 1.1; sCtx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y); });
+            sCtx.stroke();
           });
         } else if (slotType === 'SKDJ') {
           const sx = drawFsSubBadge(top, 'SKDJ', slotIdx);
-          drawColoredSegs(sx, top - 4, [
+          drawColoredSegs(sCtx, sx, top - 4, [
             [`(${P.skdjN},${P.skdjM}) `, '#94a3b8'],
             [`K:${fsBi.skdjK[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.skdjK, idx),
             [` D:${fsBi.skdjD[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.skdjD, idx)
           ]);
           const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
           const y80 = yK(80), y20 = yK(20);
-          ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
-          ctx.save(); ctx.setLineDash([3, 3]);
-          ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
-          ctx.restore();
+          sCtx.fillStyle = 'rgba(242,54,69,0.10)'; sCtx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
+          sCtx.fillStyle = 'rgba(0,210,211,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          sCtx.save(); sCtx.setLineDash([3, 3]);
+          sCtx.strokeStyle = 'rgba(242,54,69,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y80); sCtx.lineTo(totalW - padR, y80); sCtx.stroke();
+          sCtx.strokeStyle = 'rgba(0,210,211,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
+          sCtx.restore();
           [[fsBi.skdjK, '#facc15'], [fsBi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1.15; ctx.beginPath();
-            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.stroke();
+            sCtx.strokeStyle = col; sCtx.lineWidth = 1.15; sCtx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yK(v); if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y); });
+            sCtx.stroke();
           });
         } else if (slotType === 'RSI') {
           const sx = drawFsSubBadge(top, 'RSI', slotIdx);
-          drawColoredSegs(sx, top - 4, [
+          drawColoredSegs(sCtx, sx, top - 4, [
             [`R${P.rsi1}:${fsBi.rsi6[idx].toFixed(1)}`, '#facc15'], arrowSeg(fsBi.rsi6, idx),
             [` R${P.rsi2}:${fsBi.rsi12[idx].toFixed(1)}`, '#38bdf8'], arrowSeg(fsBi.rsi12, idx),
             [` R${P.rsi3}:${fsBi.rsi24[idx].toFixed(1)}`, '#c084fc'], arrowSeg(fsBi.rsi24, idx)
           ]);
           const yR = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
           [[fsBi.rsi6, '#facc15'], [fsBi.rsi12, '#38bdf8'], [fsBi.rsi24, '#c084fc']].forEach(([arr, col]) => {
-            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath();
-            arr.forEach((v, i) => { const x = xOf(i), y = yR(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-            ctx.stroke();
+            sCtx.strokeStyle = col; sCtx.lineWidth = 1.1; sCtx.beginPath();
+            arr.forEach((v, i) => { const x = xOf(i), y = yR(v); if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y); });
+            sCtx.stroke();
           });
         } else {
-          // 自訂通達信副圖公式直接支援分時圖
           const f = formulaLib.sub.find(x => x.id === slotType);
           if (!f) { renderFsSubSlot('VOL', top, h, slotIdx); return; }
           const sx = drawFsSubBadge(top, f.name, slotIdx);
           const res = runFormulaOnBars(s, fsBars, f.code, bigMin, smallMax);
-          if (!res.ok) { drawColoredSegs(sx, top - 4, [[res.error, '#fca5a5']]); return; }
+          if (!res.ok) { drawColoredSegs(sCtx, sx, top - 4, [[res.error, '#fca5a5']]); return; }
           const keys = Object.keys(res.lines);
           const lStyles = res.lineStyles || {};
           const segs = [];
@@ -5414,15 +5632,15 @@
             const v = res.lines[k][idx];
             segs.push([`${k}:${(v != null && isFinite(v)) ? Number(v).toFixed(2) : '-'} `, col], arrowSeg(res.lines[k], idx), [' ', '#94a3b8']);
           });
-          drawColoredSegs(sx, top - 4, segs);
+          drawColoredSegs(sCtx, sx, top - 4, segs);
           let mn = Infinity, mx = -Infinity;
           keys.forEach(k => res.lines[k].forEach(v => { if (v != null && isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }));
           if (!isFinite(mn)) { mn = 0; mx = 1; }
           const sp = (mx - mn) * 0.12 || 1; mn -= sp; mx += sp;
           const yS = v => top + (mx - v) / (mx - mn) * h;
-          ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
-          ctx.fillText(mx.toFixed(2), padL + 2, top + 9);
-          ctx.fillText(mn.toFixed(2), padL + 2, top + h - 2);
+          sCtx.fillStyle = '#94a3b8'; sCtx.font = '9px monospace';
+          sCtx.fillText(mx.toFixed(2), padL + 2, top + 9);
+          sCtx.fillText(mn.toFixed(2), padL + 2, top + h - 2);
           keys.forEach((k, ki) => {
             const st = lStyles[k] || {};
             const col = st.color || LINE_COLORS[ki % LINE_COLORS.length];
@@ -5432,58 +5650,45 @@
               arr.forEach((v, i) => {
                 if (v == null || !isFinite(v)) return;
                 const yv = yS(v);
-                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
-                ctx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
+                sCtx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
+                sCtx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
               });
             } else {
-              ctx.save();
-              ctx.strokeStyle = col; ctx.lineWidth = st.lw || 1.2;
-              if (st.dot) ctx.setLineDash([4, 4]);
-              ctx.beginPath(); let started = false;
-              arr.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } const x = xOf(i), y = yS(v); if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y); });
-              ctx.stroke();
-              ctx.restore();
+              sCtx.save();
+              sCtx.strokeStyle = col; sCtx.lineWidth = st.lw || 1.2;
+              if (st.dot) sCtx.setLineDash([4, 4]);
+              sCtx.beginPath(); let started = false;
+              arr.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } const x = xOf(i), y = yS(v); if (!started) { sCtx.moveTo(x, y); started = true; } else sCtx.lineTo(x, y); });
+              sCtx.stroke();
+              sCtx.restore();
             }
           });
         }
       };
 
-      renderFsSubSlot(fsSubSlots[0], volTop, volH, 0);
-      renderFsSubSlot(fsSubSlots[1], macdTop, macdH, 1);
-
-      // 底部 X 軸時間／日期標籤
-      ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
-      if (!isMulti) {
-        const fsTicks = [[0, '09:00', 'left'], [90, '10:30', 'center'], [135, '11:15', 'center'], [180, '12:00', 'center'], [270, '13:30', 'right']];
-        fsTicks.forEach(([slot, lbl, al]) => {
-          ctx.textAlign = al;
-          const tx = al === 'left' ? padL + 2 : (al === 'right' ? W - padR - 2 : padL + (slot / 270) * plotW);
-          ctx.fillText(lbl, tx, H - 3);
-        });
-      } else {
-        ctx.textAlign = 'center';
-        const maxTicks = Math.min(5, fs.dayMeta.length);
-        for (let k = 0; k < maxTicks; k++) {
-          const dmIdx = maxTicks === 1 ? 0 : Math.round(k * (fs.dayMeta.length - 1) / (maxTicks - 1));
-          const dm = fs.dayMeta[dmIdx];
-          const mx = (xOf(dm.startIdx) + xOf(dm.endIdx)) / 2;
-          const lbl = String(dm.date || '').slice(-5);
-          ctx.fillText(lbl, Math.min(W - padR - 16, Math.max(padL + 16, mx)), H - 3);
-        }
+      for (let si = 0; si < fsSubCnt; si++) {
+        const sTop = 18 + si * (eachSubH + subGap);
+        renderFsSubSlot(fsSubSlots[si] || DEFAULT_FS_SUB_SLOTS[si] || 'VOL', sTop, eachSubH, si);
       }
-      ctx.textAlign = 'left';
 
-      // 十字查價線
+      // 十字查價線（主圖與下方可捲動副圖同步貫穿）
       if (hoverIdx >= 0 && hoverIdx < n) {
         const cx = xOf(hoverIdx), cy = yP(curPt.price);
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, macdTop + macdH); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy); ctx.stroke();
-        ctx.restore();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+        mCtx.save();
+        mCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+        mCtx.setLineDash([3, 3]);
+        mCtx.beginPath(); mCtx.moveTo(cx, padT); mCtx.lineTo(cx, mainPaneH); mCtx.stroke();
+        mCtx.beginPath(); mCtx.moveTo(padL, cy); mCtx.lineTo(totalW - padR, cy); mCtx.stroke();
+        mCtx.restore();
+        mCtx.fillStyle = '#ffffff';
+        mCtx.beginPath(); mCtx.arc(cx, cy, 3, 0, Math.PI * 2); mCtx.fill();
+        if (useSubCanvas) {
+          sCtx.save();
+          sCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+          sCtx.setLineDash([3, 3]);
+          sCtx.beginPath(); sCtx.moveTo(cx, 0); sCtx.lineTo(cx, subTotalH); sCtx.stroke();
+          sCtx.restore();
+        }
       }
 
       const diff = curPt.price - fs.prevClose;
@@ -5653,7 +5858,11 @@
       if (!canvas) return;
 
       const auxRow = document.querySelector('#panelChart .chart-aux-row');
-      if (auxRow) auxRow.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      if (auxRow) auxRow.style.display = 'flex';
+      const chipCfg = document.getElementById('chartChipCfg');
+      if (chipCfg) chipCfg.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      const fsYBarEl = document.getElementById('fsYScaleBar');
+      if (fsYBarEl) fsYBarEl.style.display = currentTf === 'fs' ? 'flex' : 'none';
       const ofPanel = document.getElementById('fsOrderFlowPanel');
       if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
 
@@ -5664,13 +5873,9 @@
       const dpr = window.devicePixelRatio || 1;
 
       if (currentTf === 'fs') {
-        if (subWrap) subWrap.style.display = 'none';
-        canvas.style.height = '100%';
-        const fsRect = canvas.getBoundingClientRect();
-        if (fsRect.width < 40 || fsRect.height < 40) return;
-        canvas.width = fsRect.width * dpr; canvas.height = fsRect.height * dpr;
-        const fsCtx = canvas.getContext('2d'); fsCtx.scale(dpr, dpr);
-        drawIntradayChart(canvas, fsCtx, fsRect.width, fsRect.height);
+        const wRect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+        if (wRect.width < 40 || wRect.height < 40) return;
+        drawIntradayChart(canvas, canvas.getContext('2d'), wRect.width, wRect.height);
         return;
       }
 
@@ -6517,7 +6722,11 @@
       if (!canvas) return;
 
       const auxRow = document.querySelector('#panelChart .chart-aux-row');
-      if (auxRow) auxRow.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      if (auxRow) auxRow.style.display = 'flex';
+      const chipCfg = document.getElementById('chartChipCfg');
+      if (chipCfg) chipCfg.style.display = currentTf === 'fs' ? 'none' : 'flex';
+      const fsYBarEl = document.getElementById('fsYScaleBar');
+      if (fsYBarEl) fsYBarEl.style.display = currentTf === 'fs' ? 'flex' : 'none';
       const ofPanel = document.getElementById('fsOrderFlowPanel');
       if (ofPanel) ofPanel.classList.toggle('show', currentTf === 'fs');
 
@@ -6528,13 +6737,9 @@
       const dpr = window.devicePixelRatio || 1;
 
       if (currentTf === 'fs') {
-        if (subWrap) subWrap.style.display = 'none';
-        canvas.style.height = '100%';
-        const fsRect = canvas.getBoundingClientRect();
-        if (fsRect.width < 40 || fsRect.height < 40) return;
-        canvas.width = fsRect.width * dpr; canvas.height = fsRect.height * dpr;
-        const fsCtx = canvas.getContext('2d'); fsCtx.scale(dpr, dpr);
-        drawIntradayChart(canvas, fsCtx, fsRect.width, fsRect.height);
+        const wRect = wrap ? wrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+        if (wRect.width < 40 || wRect.height < 40) return;
+        drawIntradayChart(canvas, canvas.getContext('2d'), wRect.width, wRect.height);
         return;
       }
 
@@ -9456,7 +9661,7 @@
           if (e.touches.length !== 1) return;
           const dx = e.touches[0].clientX - sgX, dy = e.touches[0].clientY - sgY;
           if (!sgMode && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-            sgMode = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'pan' : 'scroll';
+            sgMode = (currentTf !== 'fs' && Math.abs(dx) > Math.abs(dy) * 1.15) ? 'pan' : 'scroll';
           }
           if (sgMode === 'pan') {
             e.preventDefault();
@@ -11060,6 +11265,10 @@
               s.orderFlow = s.orderFlow || {};
               s.orderFlow[iData.date] = iData.orderFlow;
             }
+            if (iData.intradayFlow && iData.intradayFlow.date) {
+              s.intradayFlow = s.intradayFlow || {};
+              s.intradayFlow[iData.intradayFlow.date] = iData.intradayFlow;
+            }
             needRedraw = true;
           }
           const srcName = (qData && qData.source) || iData.source || 'fugle';
@@ -11403,6 +11612,16 @@
         try { localStorage.setItem(FS_YMODE_KEY, window.fsYMode); } catch (e) {}
         document.querySelectorAll('#fsYScaleBar [data-fsym]').forEach(b => b.classList.toggle('active', b === btn));
         drawChart();
+      });
+    });
+    document.querySelectorAll('#fsYScaleBar [data-fssubcnt]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.fssubcnt) === fsSubChartCount);
+      btn.addEventListener('click', () => {
+        const nv = Math.max(1, Math.min(5, Number(btn.dataset.fssubcnt) || 2));
+        fsSubChartCount = nv;
+        try { localStorage.setItem(FS_SUB_COUNT_KEY, String(nv)); } catch (e) {}
+        document.querySelectorAll('#fsYScaleBar [data-fssubcnt]').forEach(b => b.classList.toggle('active', Number(b.dataset.fssubcnt) === nv));
+        if (currentTf === 'fs') drawChart();
       });
     });
 
