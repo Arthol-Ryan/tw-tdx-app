@@ -2613,26 +2613,34 @@
 
     <!-- 集保年趨勢（週刻度）獨立視窗 -->
   <div class="tdcc-modal-backdrop" id="tdccModal" onclick="if(event.target===this)this.classList.remove('open')">
-    <div class="tdcc-modal-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <div style="font-size:0.92rem;font-weight:800;color:#e6edf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="tdccModalTitle">📊 集保年趨勢</div>
-        <button type="button" id="closeTdccModalBtn" aria-label="關閉" onclick="document.getElementById('tdccModal').classList.remove('open')" style="background:#21262d;color:#cbd5e1;border:1px solid #30363d;border-radius:6px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:0.88rem;line-height:1;cursor:pointer;flex-shrink:0;">✕</button>
+    <div class="tdcc-modal-card" style="background:linear-gradient(180deg,#0f172a 0%,#090e1a 100%);border:1px solid rgba(148,163,184,0.22);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.72);padding:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <div style="font-size:0.96rem;font-weight:800;color:#f8fafc;letter-spacing:0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="tdccModalTitle">📊 集保年趨勢</div>
+          <span id="tdccModalMeta" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border:1px solid rgba(56,189,248,0.25);border-radius:999px;padding:1px 7px;font-size:0.66rem;font-weight:600;white-space:nowrap;"></span>
+        </div>
+        <button type="button" id="closeTdccModalBtn" aria-label="關閉" onclick="document.getElementById('tdccModal').classList.remove('open')" style="background:rgba(30,41,59,0.9);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:8px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:0.86rem;line-height:1;cursor:pointer;flex-shrink:0;">✕</button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:0.74rem;color:var(--muted);">
-        <span>大戶門檻</span>
-        <select id="tdccModalBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
-          <option value="200">200張以上</option><option value="400">400張以上</option><option value="600">600張以上</option><option value="800">800張以上</option><option value="1000">1000張以上</option>
-        </select>
-        <span>散戶門檻</span>
-        <select id="tdccModalSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
-          <option value="10">10張以下</option><option value="20">20張以下</option><option value="30">30張以下</option><option value="50">50張以下</option><option value="100">100張以下</option>
-        </select>
-        <span id="tdccModalMeta" style="margin-left:auto;color:#94a3b8;font-size:0.7rem;"></span>
+      <div id="tdccKpiRow" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:0.72rem;color:#94a3b8;">
+        <label style="display:inline-flex;align-items:center;gap:5px;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#fb7185;display:inline-block;"></span>大戶
+          <select id="tdccModalBigSel" style="background:#0b1220;color:#fda4af;border:1px solid rgba(251,113,133,0.35);border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
+            <option value="200">≥200張</option><option value="400">≥400張</option><option value="600">≥600張</option><option value="800">≥800張</option><option value="1000">≥1000張</option>
+          </select>
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;"></span>散戶
+          <select id="tdccModalSmallSel" style="background:#0b1220;color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
+            <option value="10">≤10張</option><option value="20">≤20張</option><option value="30">≤30張</option><option value="50">≤50張</option><option value="100">≤100張</option>
+          </select>
+        </label>
+        <span style="margin-left:auto;font-size:0.66rem;color:#64748b;">滑動圖表看各週明細</span>
       </div>
-      <div style="width:100%;height:260px;background:#080c12;border:1px solid #1e293b;border-radius:8px;overflow:hidden;">
-        <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;"></canvas>
+      <div style="position:relative;width:100%;height:265px;background:radial-gradient(circle at 50% 0%,rgba(30,41,59,0.55),#060a12 75%);border:1px solid rgba(148,163,184,0.16);border-radius:10px;overflow:hidden;">
+        <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;touch-action:none;"></canvas>
       </div>
-      <div id="tdccModalSummary" style="margin-top:8px;font-size:0.74rem;color:#cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+      <div id="tdccModalSummary" style="margin-top:9px;font-size:0.71rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"></div>
     </div>
   </div>
 <script>
@@ -2908,7 +2916,27 @@
     // =====================================================
     // 2. 週期聚合 + 指標計算 + 類通達信公式編譯引擎
     // =====================================================
+    function syncTdccToDailyBars(stock) {
+      if (!stock || !Array.isArray(stock.dailyBars) || !Array.isArray(stock.tdccHistory) || !stock.tdccHistory.length) return;
+      const hist = stock.tdccHistory
+        .filter(h => h && h.date && Array.isArray(h.bins) && h.bins.length === 15)
+        .slice()
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      if (!hist.length) return;
+      let hi = 0;
+      for (let i = 0; i < stock.dailyBars.length; i++) {
+        const b = stock.dailyBars[i];
+        const d = String(b.date || '').slice(0, 10);
+        if (!d) continue;
+        while (hi + 1 < hist.length && String(hist[hi + 1].date).slice(0, 10) <= d) hi++;
+        if (String(hist[hi].date).slice(0, 10) <= d) {
+          b.tdcc = hist[hi].bins;
+        }
+      }
+    }
+
     function getBarsForTimeframe(stock, tf, adjusted) {
+      syncTdccToDailyBars(stock);
       const key = `${tf}_${adjusted ? 'adj' : 'raw'}`;
       if (stock.cache[key]) return stock.cache[key];
       const base = stock.dailyBars.map(b => ({
@@ -2918,7 +2946,12 @@
         low: adjusted ? b.low : (b.rawLow ?? b.low),
         close: adjusted ? b.close : (b.rawClose ?? b.close),
         volume: b.volume, foreign: b.foreign || 0, trust: b.trust || 0, dealer: b.dealer || 0,
-        inst: b.inst || 0, mainNet: b.mainNet || 0, tdcc: b.tdcc, l2Ratio: (typeof b.l2Ratio === 'number' ? b.l2Ratio : null) || null
+        inst: b.inst || 0, mainNet: b.mainNet || 0, tdcc: b.tdcc,
+        l2Ratio: (typeof b.l2Ratio === 'number' ? b.l2Ratio : null) || null,
+        l2DenomAmt: (typeof b.l2DenomAmt === 'number' ? b.l2DenomAmt : null),
+        dayTradeVol: (typeof b.dayTradeVol === 'number' ? b.dayTradeVol : null),
+        dayTradeAmt: (typeof b.dayTradeAmt === 'number' ? b.dayTradeAmt : null),
+        dayTradeRatio: (typeof b.dayTradeRatio === 'number' ? b.dayTradeRatio : null)
       }));
       let out = base;
       if (tf === '1w' || tf === '1M') {
@@ -2929,7 +2962,11 @@
           else {
             acc.date = b.date; acc.high = Math.max(acc.high, b.high); acc.low = Math.min(acc.low, b.low);
             acc.close = b.close; acc.volume += b.volume; acc.foreign += b.foreign; acc.trust += b.trust;
-            acc.dealer += b.dealer; acc.inst += b.inst; acc.mainNet += b.mainNet; acc.tdcc = b.tdcc;
+            acc.dealer += b.dealer; acc.inst += b.inst; acc.mainNet += b.mainNet; acc.tdcc = b.tdcc || acc.tdcc;
+            if (typeof b.dayTradeVol === 'number') acc.dayTradeVol = (acc.dayTradeVol || 0) + b.dayTradeVol;
+            if (typeof b.dayTradeAmt === 'number') acc.dayTradeAmt = (acc.dayTradeAmt || 0) + b.dayTradeAmt;
+            if (typeof b.l2DenomAmt === 'number') acc.l2DenomAmt = (acc.l2DenomAmt || 0) + b.l2DenomAmt;
+            if (acc.volume > 0 && typeof acc.dayTradeVol === 'number') acc.dayTradeRatio = +(Math.min(100, acc.dayTradeVol / acc.volume * 100)).toFixed(2);
           }
         }
         if (acc) grouped.push(acc);
@@ -4263,8 +4300,8 @@
             ]
           : [
               { id: 'VOL', name: 'VOL 成交量' },
-              { id: 'VOL_STACK', name: '雙色疊加量 (淨額+當沖)' },
-              { id: 'NET_VOL', name: '淨成交額 (扣當沖)' },
+              { id: 'VOL_STACK', name: '成交量（淨量+當沖）' },
+              { id: 'NET_VOL', name: '成交額（淨額+當沖）' },
               { id: 'MACD', name: 'MACD' },
               { id: 'KDJ', name: 'KDJ' },
               { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
@@ -6536,83 +6573,76 @@
             ctx.stroke();
           });
         } else if (slotType === 'VOL_STACK' || slotType === 'NET_VOL') {
+          const isAmtMode = (slotType === 'NET_VOL');
           const _fmtTurn = v => {
             const a = Math.abs(Number(v) || 0);
             if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
             if (a >= 1e4) return Math.round(v / 1e4) + '萬';
             return String(Math.round(v));
           };
+          const _fmtLots = v => {
+            const a = Math.abs(Number(v) || 0);
+            if (a >= 1e4) return (v / 1e4).toFixed(1) + '萬張';
+            return Math.round(v).toLocaleString('en-US') + '張';
+          };
           const _parts = allBars.map(b => {
-            const tot = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0)
-              ? b.l2DenomAmt
-              : (Number(b.close || 0) * Number(b.volume || 0) * 1000);
-            let dt = 0;
-            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dt = Math.min(tot, b.dayTradeAmt);
-            else if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0 && Number(b.close || 0) > 0) dt = Math.min(tot, b.dayTradeVol * Number(b.close) * 1000);
-            const net = Math.max(0, tot - dt);
-            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio))
+            const closeP = Number(b.close || 0);
+            const totVol = Math.max(0, Number(b.volume || 0));
+            let dtVol = 0;
+            if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0) dtVol = Math.min(totVol, b.dayTradeVol);
+            else if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0 && closeP > 0) dtVol = Math.min(totVol, b.dayTradeAmt / (closeP * 1000));
+            const netVol = Math.max(0, totVol - dtVol);
+
+            const totAmt = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? b.l2DenomAmt : (closeP * totVol * 1000);
+            let dtAmt = 0;
+            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dtAmt = Math.min(totAmt, b.dayTradeAmt);
+            else if (dtVol > 0 && closeP > 0) dtAmt = Math.min(totAmt, dtVol * closeP * 1000);
+            const netAmt = Math.max(0, totAmt - dtAmt);
+
+            const tot = isAmtMode ? totAmt : totVol;
+            const dt = isAmtMode ? dtAmt : dtVol;
+            const net = isAmtMode ? netAmt : netVol;
+            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio) && b.dayTradeRatio > 0)
               ? b.dayTradeRatio
               : (tot > 0 ? +(dt / tot * 100).toFixed(1) : 0);
             return { tot, net, dt, pct };
           });
           const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
           const _visP = _parts.slice(startIdx, endIdx);
-          if (slotType === 'VOL_STACK') {
-            drawSubHeader(top, '疊加量', `總:${_fmtTurn(_cur.tot)}  淨:${_fmtTurn(_cur.net)}  當沖:${_fmtTurn(_cur.dt)}(${_cur.pct.toFixed(1)}%)`);
-            const maxA = Math.max(1, ..._visP.map(x => x.tot));
-            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxA), W - padR + 4, top + 9);
-            bars.forEach((b, i) => {
-              const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
-              const isUp = b.close >= b.open;
-              const totH = (pt.tot / maxA) * (h - 3);
-              const netH = (pt.net / maxA) * (h - 3);
-              const dtH = Math.max(0, totH - netH);
-              const x0 = xB(i) - cw / 2;
-              ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
-              ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
-              if (dtH > 0.3) {
-                ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
-                ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
-              }
-            });
-            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
-              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
-              for (let i = 0; i < bars.length; i++) {
-                const gi = startIdx + i;
-                if (gi < win - 1) continue;
-                let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
-                const y = top + h - ((sm / win) / maxA) * (h - 3);
-                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
-              }
-              ctx.stroke();
-            });
-          } else {
-            const _maN = (win, idx0) => {
-              if (idx0 < win - 1) return null;
-              let sm = 0; for (let k = idx0 - win + 1; k <= idx0; k++) sm += _parts[k].net;
-              return sm / win;
-            };
-            const m5v = _maN(5, gIdx), m20v = _maN(20, gIdx);
-            drawSubHeader(top, '淨成交', `淨額:${_fmtTurn(_cur.net)}  M5:${m5v != null ? _fmtTurn(m5v) : '-'}  M20:${m20v != null ? _fmtTurn(m20v) : '-'}  當沖:${_cur.pct.toFixed(1)}%`);
-            const maxN = Math.max(1, ..._visP.map(x => x.net));
-            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxN), W - padR + 4, top + 9);
-            bars.forEach((b, i) => {
-              const pt = _visP[i] || { net: 0 };
-              ctx.fillStyle = b.close >= b.open ? '#dc2626' : '#16a34a';
-              const hb2 = (pt.net / maxN) * (h - 3);
-              ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2));
-            });
-            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
-              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
-              for (let i = 0; i < bars.length; i++) {
-                const mv = _maN(win, startIdx + i);
-                if (mv == null) continue;
-                const y = top + h - (mv / maxN) * (h - 3);
-                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
-              }
-              ctx.stroke();
-            });
-          }
+          const _fmtV = isAmtMode ? _fmtTurn : _fmtLots;
+          drawSubHeader(
+            top,
+            isAmtMode ? '成交額' : '成交量',
+            `總:${_fmtV(_cur.tot)}  淨:${_fmtV(_cur.net)}  當沖:${_fmtV(_cur.dt)}(${_cur.pct.toFixed(1)}%)`
+          );
+          const maxA = Math.max(1, ..._visP.map(x => x.tot));
+          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace';
+          ctx.fillText(isAmtMode ? _fmtTurn(maxA) : Math.round(maxA).toLocaleString('en-US'), W - padR + 4, top + 9);
+          bars.forEach((b, i) => {
+            const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
+            const isUp = b.close >= b.open;
+            const totH = (pt.tot / maxA) * (h - 3);
+            const netH = (pt.net / maxA) * (h - 3);
+            const dtH = Math.max(0, totH - netH);
+            const x0 = xB(i) - cw / 2;
+            ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
+            ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
+            if (dtH > 0.3) {
+              ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
+              ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
+            }
+          });
+          [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (gi < win - 1) continue;
+              let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
+              const y = top + h - ((sm / win) / maxA) * (h - 3);
+              if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+            }
+            ctx.stroke();
+          });
         } else if (slotType === 'MACD') {
           const dif = bi.DIF.slice(startIdx, endIdx), dea = bi.DEA.slice(startIdx, endIdx), osc = bi.OSC.slice(startIdx, endIdx);
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
@@ -7479,83 +7509,76 @@
             ctx.stroke();
           });
         } else if (slotType === 'VOL_STACK' || slotType === 'NET_VOL') {
+          const isAmtMode = (slotType === 'NET_VOL');
           const _fmtTurn = v => {
             const a = Math.abs(Number(v) || 0);
             if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
             if (a >= 1e4) return Math.round(v / 1e4) + '萬';
             return String(Math.round(v));
           };
+          const _fmtLots = v => {
+            const a = Math.abs(Number(v) || 0);
+            if (a >= 1e4) return (v / 1e4).toFixed(1) + '萬張';
+            return Math.round(v).toLocaleString('en-US') + '張';
+          };
           const _parts = allBars.map(b => {
-            const tot = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0)
-              ? b.l2DenomAmt
-              : (Number(b.close || 0) * Number(b.volume || 0) * 1000);
-            let dt = 0;
-            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dt = Math.min(tot, b.dayTradeAmt);
-            else if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0 && Number(b.close || 0) > 0) dt = Math.min(tot, b.dayTradeVol * Number(b.close) * 1000);
-            const net = Math.max(0, tot - dt);
-            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio))
+            const closeP = Number(b.close || 0);
+            const totVol = Math.max(0, Number(b.volume || 0));
+            let dtVol = 0;
+            if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0) dtVol = Math.min(totVol, b.dayTradeVol);
+            else if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0 && closeP > 0) dtVol = Math.min(totVol, b.dayTradeAmt / (closeP * 1000));
+            const netVol = Math.max(0, totVol - dtVol);
+
+            const totAmt = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? b.l2DenomAmt : (closeP * totVol * 1000);
+            let dtAmt = 0;
+            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dtAmt = Math.min(totAmt, b.dayTradeAmt);
+            else if (dtVol > 0 && closeP > 0) dtAmt = Math.min(totAmt, dtVol * closeP * 1000);
+            const netAmt = Math.max(0, totAmt - dtAmt);
+
+            const tot = isAmtMode ? totAmt : totVol;
+            const dt = isAmtMode ? dtAmt : dtVol;
+            const net = isAmtMode ? netAmt : netVol;
+            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio) && b.dayTradeRatio > 0)
               ? b.dayTradeRatio
               : (tot > 0 ? +(dt / tot * 100).toFixed(1) : 0);
             return { tot, net, dt, pct };
           });
           const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
           const _visP = _parts.slice(startIdx, endIdx);
-          if (slotType === 'VOL_STACK') {
-            drawSubHeader(top, '疊加量', `總:${_fmtTurn(_cur.tot)}  淨:${_fmtTurn(_cur.net)}  當沖:${_fmtTurn(_cur.dt)}(${_cur.pct.toFixed(1)}%)`);
-            const maxA = Math.max(1, ..._visP.map(x => x.tot));
-            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxA), W - padR + 4, top + 9);
-            bars.forEach((b, i) => {
-              const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
-              const isUp = b.close >= b.open;
-              const totH = (pt.tot / maxA) * (h - 3);
-              const netH = (pt.net / maxA) * (h - 3);
-              const dtH = Math.max(0, totH - netH);
-              const x0 = xB(i) - cw / 2;
-              ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
-              ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
-              if (dtH > 0.3) {
-                ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
-                ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
-              }
-            });
-            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
-              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
-              for (let i = 0; i < bars.length; i++) {
-                const gi = startIdx + i;
-                if (gi < win - 1) continue;
-                let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
-                const y = top + h - ((sm / win) / maxA) * (h - 3);
-                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
-              }
-              ctx.stroke();
-            });
-          } else {
-            const _maN = (win, idx0) => {
-              if (idx0 < win - 1) return null;
-              let sm = 0; for (let k = idx0 - win + 1; k <= idx0; k++) sm += _parts[k].net;
-              return sm / win;
-            };
-            const m5v = _maN(5, gIdx), m20v = _maN(20, gIdx);
-            drawSubHeader(top, '淨成交', `淨額:${_fmtTurn(_cur.net)}  M5:${m5v != null ? _fmtTurn(m5v) : '-'}  M20:${m20v != null ? _fmtTurn(m20v) : '-'}  當沖:${_cur.pct.toFixed(1)}%`);
-            const maxN = Math.max(1, ..._visP.map(x => x.net));
-            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxN), W - padR + 4, top + 9);
-            bars.forEach((b, i) => {
-              const pt = _visP[i] || { net: 0 };
-              ctx.fillStyle = b.close >= b.open ? '#dc2626' : '#16a34a';
-              const hb2 = (pt.net / maxN) * (h - 3);
-              ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2));
-            });
-            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
-              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
-              for (let i = 0; i < bars.length; i++) {
-                const mv = _maN(win, startIdx + i);
-                if (mv == null) continue;
-                const y = top + h - (mv / maxN) * (h - 3);
-                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
-              }
-              ctx.stroke();
-            });
-          }
+          const _fmtV = isAmtMode ? _fmtTurn : _fmtLots;
+          drawSubHeader(
+            top,
+            isAmtMode ? '成交額' : '成交量',
+            `總:${_fmtV(_cur.tot)}  淨:${_fmtV(_cur.net)}  當沖:${_fmtV(_cur.dt)}(${_cur.pct.toFixed(1)}%)`
+          );
+          const maxA = Math.max(1, ..._visP.map(x => x.tot));
+          ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace';
+          ctx.fillText(isAmtMode ? _fmtTurn(maxA) : Math.round(maxA).toLocaleString('en-US'), W - padR + 4, top + 9);
+          bars.forEach((b, i) => {
+            const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
+            const isUp = b.close >= b.open;
+            const totH = (pt.tot / maxA) * (h - 3);
+            const netH = (pt.net / maxA) * (h - 3);
+            const dtH = Math.max(0, totH - netH);
+            const x0 = xB(i) - cw / 2;
+            ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
+            ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
+            if (dtH > 0.3) {
+              ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
+              ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
+            }
+          });
+          [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+            ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+            for (let i = 0; i < bars.length; i++) {
+              const gi = startIdx + i;
+              if (gi < win - 1) continue;
+              let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
+              const y = top + h - ((sm / win) / maxA) * (h - 3);
+              if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+            }
+            ctx.stroke();
+          });
         } else if (slotType === 'MACD') {
           const dif = bi.DIF.slice(startIdx, endIdx), dea = bi.DEA.slice(startIdx, endIdx), osc = bi.OSC.slice(startIdx, endIdx);
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
@@ -8012,6 +8035,7 @@
       const fmt = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '<span style="color:var(--muted)">-</span>' : `<span class="${Number(v) >= 0 ? 'up' : 'down'}">${Number(v) >= 0 ? '+' : ''}${Math.round(Number(v)).toLocaleString()}</span>`;
 
       if (infoTab === 'chips') {
+        syncTdccToDailyBars(s);
         const recent = s.dailyBars.slice(-60);
         const rev = [...recent].reverse();
         const barTabs = [
@@ -8523,7 +8547,7 @@
         .map(([date, bins]) => ({ date, bins }));
     }
 
-    function drawTdccWeeklyChart(s) {
+    function drawTdccWeeklyChart(s, hoverIdx = -1) {
       const canvas = document.getElementById('tdccWeeklyCanvas');
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
@@ -8538,77 +8562,177 @@
       const smallMax = Number((document.getElementById('tdccModalSmallSel') || {}).value || 50);
       const weeks = getWeeklyTdccSeries(s);
       const metaEl = document.getElementById('tdccModalMeta');
+      const kpiEl = document.getElementById('tdccKpiRow');
       const sumEl = document.getElementById('tdccModalSummary');
 
       if (!weeks.length) {
         ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
-        ctx.fillText('尚無集保週資料（盤後排程每週自動累積）', 18, H / 2);
+        ctx.fillText('尚無集保週資料', 18, H / 2);
         if (metaEl) metaEl.textContent = '0 週';
+        if (kpiEl) kpiEl.innerHTML = '';
         if (sumEl) sumEl.innerHTML = '';
         return;
       }
 
       const bigArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).big || 0));
       const smlArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).small || 0));
-      if (metaEl) metaEl.textContent = `共 ${weeks.length} 週（X軸：週）`;
+      const n = weeks.length;
+      const focusIdx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : (n - 1);
+      if (metaEl) metaEl.textContent = `${n} 週`;
 
-      const padL = 42, padR = 42, padT = 26, padB = 26;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      const bMin = Math.min(...bigArr), bMax = Math.max(...bigArr);
-      const sMin = Math.min(...smlArr), sMax = Math.max(...smlArr);
-      const bPad = Math.max(1.5, (bMax - bMin) * 0.25);
-      const sPad = Math.max(1.5, (sMax - sMin) * 0.25);
-      const yBig = v => padT + ((bMax + bPad) - v) / ((bMax - bMin) + 2 * bPad || 1) * plotH;
-      const ySml = v => padT + ((sMax + sPad) - v) / ((sMax - sMin) + 2 * sPad || 1) * plotH;
-      const xOf = i => weeks.length === 1 ? (padL + plotW / 2) : (padL + (i / (weeks.length - 1)) * plotW);
-
-      ctx.strokeStyle = 'rgba(148,163,184,0.16)'; ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) {
-        const yy = padT + (g / 4) * plotH;
-        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+      const bCur = bigArr[focusIdx], sCur = smlArr[focusIdx];
+      const bDiff = focusIdx >= 1 ? (bCur - bigArr[focusIdx - 1]) : null;
+      const sDiff = focusIdx >= 1 ? (sCur - smlArr[focusIdx - 1]) : null;
+      const bYrHi = Math.max(...bigArr), bYrLo = Math.min(...bigArr);
+      const sYrHi = Math.max(...smlArr), sYrLo = Math.min(...smlArr);
+      const fmtDeltaBadge = v => {
+        if (v === null) return '<span style="font-size:0.65rem;color:#64748b;">首週</span>';
+        const up = v >= 0;
+        const bg = up ? 'rgba(244,63,94,0.16)' : 'rgba(16,185,129,0.16)';
+        const fg = up ? '#fda4af' : '#6ee7b7';
+        return `<span style="background:${bg};color:${fg};border-radius:999px;padding:1px 6px;font-size:0.66rem;font-weight:700;">${up ? '+' : ''}${v.toFixed(2)}%</span>`;
+      };
+      if (kpiEl) {
+        kpiEl.innerHTML = `
+          <div style="background:linear-gradient(135deg,rgba(251,113,133,0.12),rgba(15,23,42,0.7));border:1px solid rgba(251,113,133,0.28);border-radius:10px;padding:8px 10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+              <span style="font-size:0.68rem;color:#fda4af;font-weight:700;">大戶 ≥${bigMin}張</span>
+              ${fmtDeltaBadge(bDiff)}
+            </div>
+            <div style="font-size:1.18rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px;">${bCur.toFixed(2)}<span style="font-size:0.72rem;color:#fda4af;margin-left:1px;">%</span></div>
+            <div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">年區間 ${bYrLo.toFixed(1)}% ～ ${bYrHi.toFixed(1)}%</div>
+          </div>
+          <div style="background:linear-gradient(135deg,rgba(56,189,248,0.12),rgba(15,23,42,0.7));border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:8px 10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+              <span style="font-size:0.68rem;color:#7dd3fc;font-weight:700;">散戶 ≤${smallMax}張</span>
+              ${fmtDeltaBadge(sDiff)}
+            </div>
+            <div style="font-size:1.18rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px;">${sCur.toFixed(2)}<span style="font-size:0.72rem;color:#7dd3fc;margin-left:1px;">%</span></div>
+            <div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">年區間 ${sYrLo.toFixed(1)}% ～ ${sYrHi.toFixed(1)}%</div>
+          </div>`;
       }
 
-      ctx.font = '9px monospace';
-      ctx.fillStyle = '#f87171';
-      ctx.fillText((bMax + bPad).toFixed(1) + '%', 4, padT + 7);
-      ctx.fillText(Math.max(0, bMin - bPad).toFixed(1) + '%', 4, padT + plotH);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText((sMax + sPad).toFixed(1) + '%', W - padR + 3, padT + 7);
-      ctx.fillText(Math.max(0, sMin - sPad).toFixed(1) + '%', W - padR + 3, padT + plotH);
+      const padL = 44, padR = 44, padT = 16, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const bPad = Math.max(1.2, (bYrHi - bYrLo) * 0.18);
+      const sPad = Math.max(1.2, (sYrHi - sYrLo) * 0.18);
+      const bLoA = Math.max(0, bYrLo - bPad), bHiA = bYrHi + bPad;
+      const sLoA = Math.max(0, sYrLo - sPad), sHiA = sYrHi + sPad;
+      const yBig = v => padT + (bHiA - v) / (bHiA - bLoA || 1) * plotH;
+      const ySml = v => padT + (sHiA - v) / (sHiA - sLoA || 1) * plotH;
+      const xOf = i => n === 1 ? (padL + plotW / 2) : (padL + (i / (n - 1)) * plotW);
 
-      const drawLine = (arr, yFn, col) => {
-        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
-        arr.forEach((v, i) => { const x = xOf(i), y = yFn(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-        ctx.stroke();
-        ctx.fillStyle = col;
+      // Dashed horizontal grid + 4 dual Y-axis ticks
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+      ctx.lineWidth = 1;
+      ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      for (let g = 0; g <= 3; g++) {
+        const frac = g / 3;
+        const yy = padT + frac * plotH;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+        const bv = bHiA - frac * (bHiA - bLoA);
+        const sv = sHiA - frac * (sHiA - sLoA);
+        ctx.fillStyle = 'rgba(253,164,175,0.82)';
+        ctx.textAlign = 'right';
+        ctx.fillText(bv.toFixed(1) + '%', padL - 5, yy + 3);
+        ctx.fillStyle = 'rgba(125,211,252,0.82)';
+        ctx.textAlign = 'left';
+        ctx.fillText(sv.toFixed(1) + '%', W - padR + 5, yy + 3);
+      }
+      ctx.restore();
+
+      const drawAreaLine = (arr, yFn, strokeCol, gradTop, gradBot) => {
+        if (n >= 2) {
+          const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+          grad.addColorStop(0, gradTop);
+          grad.addColorStop(1, gradBot);
+          ctx.beginPath();
+          arr.forEach((v, i) => {
+            const x = xOf(i), y = yFn(v);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.lineTo(xOf(n - 1), padT + plotH);
+          ctx.lineTo(xOf(0), padT + plotH);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+        ctx.save();
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = strokeCol;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
         arr.forEach((v, i) => {
-          if (weeks.length <= 20 || i === 0 || i === arr.length - 1) {
-            ctx.beginPath(); ctx.arc(xOf(i), yFn(v), 3, 0, Math.PI * 2); ctx.fill();
-          }
+          const x = xOf(i), y = yFn(v);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
+        ctx.stroke();
+        ctx.restore();
       };
-      drawLine(bigArr, yBig, '#f87171');
-      drawLine(smlArr, ySml, '#38bdf8');
 
-      const xStep = Math.max(1, Math.round(weeks.length / 6));
-      ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+      drawAreaLine(smlArr, ySml, '#38bdf8', 'rgba(56,189,248,0.22)', 'rgba(56,189,248,0.0)');
+      drawAreaLine(bigArr, yBig, '#fb7185', 'rgba(251,113,133,0.28)', 'rgba(251,113,133,0.0)');
+
+      // Crosshair / active point highlight
+      const fx = xOf(focusIdx);
+      if (hoverIdx >= 0 && hoverIdx < n) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(fx, padT); ctx.lineTo(fx, padT + plotH); ctx.stroke();
+        ctx.restore();
+      }
+      const drawDot = (x, y, col) => {
+        ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fillStyle = col.replace('1)', '0.28)'); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
+      };
+      drawDot(fx, ySml(sCur), 'rgba(56,189,248,1)');
+      drawDot(fx, yBig(bCur), 'rgba(251,113,133,1)');
+
+      // X-axis weekly labels
+      const xStep = Math.max(1, Math.round(n / 5));
+      ctx.fillStyle = '#64748b';
+      ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
       weeks.forEach((w, i) => {
-        if (i % xStep === 0 || i === weeks.length - 1) {
-          const x = xOf(i);
-          ctx.fillText(w.date.slice(5).replace('-', '/'), Math.max(4, Math.min(W - 34, x - 14)), H - 6);
+        if (i === 0 || i === n - 1 || (i % xStep === 0 && n - 1 - i > xStep * 0.45)) {
+          const x = Math.max(padL + 12, Math.min(W - padR - 12, xOf(i)));
+          ctx.fillText(w.date.slice(2, 7).replace('-', '/'), x, H - 7);
         }
       });
 
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillStyle = '#f87171'; ctx.fillText(`● 大戶(≥${bigMin}張): ${bigArr[bigArr.length - 1].toFixed(2)}%`, padL, 14);
-      ctx.fillStyle = '#38bdf8'; ctx.fillText(`● 散戶(≤${smallMax}張): ${smlArr[smlArr.length - 1].toFixed(2)}%`, Math.max(padL + 150, W - 185), 14);
-
       if (sumEl) {
-        const lastW = weeks[weeks.length - 1].date;
-        const bDiff = weeks.length >= 2 ? (bigArr[bigArr.length - 1] - bigArr[bigArr.length - 2]) : null;
-        const sDiff = weeks.length >= 2 ? (smlArr[smlArr.length - 1] - smlArr[smlArr.length - 2]) : null;
-        const fD = v => v === null ? '(首週累積)' : `<b class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
-        sumEl.innerHTML = `<span>最新集保週：<b>${lastW}</b></span><span>大戶週變動：${fD(bDiff)} ｜ 散戶週變動：${fD(sDiff)}</span>`;
+        const wDate = weeks[focusIdx].date;
+        const spanTxt = `${weeks[0].date} ～ ${weeks[n - 1].date}`;
+        sumEl.innerHTML = `<span>${hoverIdx >= 0 ? '檢視週次' : '最新週次'}：<b style="color:#e2e8f0;">${wDate}</b></span><span style="color:#64748b;">區間 ${spanTxt}</span>`;
+      }
+
+      if (!canvas._tdccTouchBound) {
+        canvas._tdccTouchBound = true;
+        const onMove = ev => {
+          const st = window._tdccModalStock;
+          if (!st) return;
+          const ws = getWeeklyTdccSeries(st);
+          if (!ws.length) return;
+          const r2 = canvas.getBoundingClientRect();
+          const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r2.left;
+          const frac = Math.max(0, Math.min(1, (cx - 44) / Math.max(1, r2.width - 88)));
+          const idx = Math.round(frac * (ws.length - 1));
+          drawTdccWeeklyChart(st, idx);
+        };
+        const onLeave = () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock, -1); };
+        canvas.addEventListener('mousemove', onMove);
+        canvas.addEventListener('touchstart', onMove, { passive: true });
+        canvas.addEventListener('touchmove', onMove, { passive: true });
+        canvas.addEventListener('mouseleave', onLeave);
+        canvas.addEventListener('touchend', onLeave);
       }
     }
 
