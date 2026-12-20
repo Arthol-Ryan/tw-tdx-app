@@ -8573,9 +8573,10 @@
       }
     }
 
-    function drawChipComboChart(bars) {
+    function drawChipComboChart(bars, hoverIdx = -1) {
       const canvas = document.getElementById('chipChartCanvas');
       if (!canvas || !bars.length) return;
+      canvas.style.touchAction = 'none';
       const rect = canvas.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
 
@@ -8584,9 +8585,11 @@
       const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
 
       const W = rect.width, H = rect.height;
-      const padL = 44, padR = 42, padT = 22, padB = 22;
+      const padL = 44, padR = 44, padT = 24, padB = 22;
       const plotW = W - padL - padR, plotH = H - padT - padB;
-      const step = plotW / bars.length, bw = Math.max(2, step * 0.62);
+      const n = bars.length;
+      const focusIdx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : (n - 1);
+      const step = plotW / n, bw = Math.max(2, step * 0.62);
       const { bigMin, smallMax } = getThresholds();
       const isCumLine = (activeChipLineKey === 'mainCum' || activeChipLineKey === 'instCum');
 
@@ -8605,7 +8608,7 @@
         });
       }
       const validLineVals = rawLineVals.filter(v => v !== null);
-      const lineVals = validLineVals.length ? rawLineVals.map(v => v !== null ? v : validLineVals[validLineVals.length - 1]) : [0];
+      const lineVals = validLineVals.length ? rawLineVals.map(v => v !== null ? v : validLineVals[validLineVals.length - 1]) : bars.map(() => 0);
 
       const mAbs = Math.max(10, ...barVals.map(Math.abs)) * 1.15;
       const yBar = v => padT + (mAbs - v) / (2 * mAbs) * plotH;
@@ -8631,41 +8634,102 @@
       ctx.fillText(fmtR(lMax), W - padR + 2, padT + 7);
       ctx.fillText(fmtR(lMin), W - padR + 2, padT + plotH);
 
-      const xStepLbl = Math.max(1, Math.round(bars.length / 6));
+      const xStepLbl = Math.max(1, Math.round(n / 6));
       barVals.forEach((v, i) => {
         const x = padL + (i + 0.5) * step;
-        ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
         const yv = yBar(v);
+        ctx.save();
+        ctx.globalAlpha = (hoverIdx >= 0 && i !== focusIdx) ? 0.36 : 0.88;
+        ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
         ctx.fillRect(x - bw / 2, Math.min(y0, yv), bw, Math.max(1.5, Math.abs(yv - y0)));
-        if (i % xStepLbl === 0 || i === bars.length - 1) {
+        if (hoverIdx >= 0 && i === focusIdx) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x - bw / 2, Math.min(y0, yv), bw, Math.max(1.5, Math.abs(yv - y0)));
+        }
+        ctx.restore();
+        if (i % xStepLbl === 0 || i === n - 1) {
           ctx.fillStyle = '#8b949e';
-          ctx.fillText(String(bars[i].date || '').slice(5).replace('-', '/'), Math.max(4, x - 14), H - 4);
+          ctx.fillText(String(bars[i].date || '').slice(5).replace('-', '/'), Math.max(4, Math.min(W - 34, x - 14)), H - 4);
         }
       });
 
-      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8; ctx.beginPath();
+      // Vertical dashed crosshair when hovering/sliding
+      const fx = padL + (focusIdx + 0.5) * step;
+      if (hoverIdx >= 0) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(fx, padT); ctx.lineTo(fx, padT + plotH); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Line with subtle glow + glowing active/latest endpoint
+      ctx.save();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.9;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(250,204,21,0.45)';
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
       lineVals.forEach((v, i) => {
         const x = padL + (i + 0.5) * step, y = yLine(v);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
-      if (bars.length <= 35) {
+      ctx.restore();
+
+      const fy = yLine(lineVals[focusIdx]);
+      ctx.beginPath(); ctx.arc(fx, fy, 5.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(250,204,21,0.30)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, 3.0, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = '#facc15'; ctx.stroke();
+
+      // Dynamic top readout
+      const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人' };
+      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計' })[activeChipLineKey] || '持股';
+      const curBarVal = Number(barVals[focusIdx] || 0);
+      const curLineVal = Number(lineVals[focusIdx] || 0);
+      const lineTxt = isCumLine ? `${curLineVal >= 0 ? '+' : ''}${Math.round(curLineVal).toLocaleString()}張` : `${curLineVal.toFixed(2)}%`;
+
+      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+      if (hoverIdx >= 0) {
+        const dTxt = String(bars[focusIdx].date || '');
+        const bTxt = `${curBarVal >= 0 ? '+' : ''}${Math.round(curBarVal).toLocaleString()}張`;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(`${dTxt}  ${barNames[activeChipBarKey]}:${bTxt}`, 6, 14);
         ctx.fillStyle = '#facc15';
-        lineVals.forEach((v, i) => {
-          const x = padL + (i + 0.5) * step, y = yLine(v);
-          ctx.beginPath(); ctx.arc(x, y, 2.0, 0, Math.PI * 2); ctx.fill();
-        });
+        ctx.textAlign = 'right';
+        ctx.fillText(`${lName}:${lineTxt}`, W - 6, 14);
+        ctx.textAlign = 'left';
+      } else {
+        ctx.fillStyle = '#e6edf3';
+        ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(${n}日)`, padL, 14);
+        ctx.fillStyle = '#facc15';
+        ctx.textAlign = 'right';
+        ctx.fillText(`折線：${lName} ${lineTxt}`, W - 6, 14);
+        ctx.textAlign = 'left';
       }
 
-      const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人' };
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillStyle = '#e6edf3';
-      ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(60日)`, padL, 13);
-      ctx.fillStyle = '#facc15';
-      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計' })[activeChipLineKey] || '持股';
-      const lastVal = lineVals[lineVals.length - 1];
-      const lastTxt = isCumLine ? `${lastVal >= 0 ? '+' : ''}${Math.round(lastVal).toLocaleString()}張` : `${lastVal.toFixed(2)}%`;
-      ctx.fillText(`折線：${lName} ${lastTxt}`, Math.max(padL + 150, W - 175), 13);
+      canvas._chipBars = bars;
+      if (!canvas._chipTouchBound) {
+        canvas._chipTouchBound = true;
+        const onMove = ev => {
+          const bs = canvas._chipBars;
+          if (!bs || !bs.length) return;
+          const r2 = canvas.getBoundingClientRect();
+          const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r2.left;
+          const frac = Math.max(0, Math.min(0.9999, (cx - 44) / Math.max(1, r2.width - 88)));
+          const idx = Math.floor(frac * bs.length);
+          drawChipComboChart(bs, idx);
+        };
+        const onLeave = () => { if (canvas._chipBars) drawChipComboChart(canvas._chipBars, -1); };
+        canvas.addEventListener('mousemove', onMove);
+        canvas.addEventListener('touchstart', onMove, { passive: true });
+        canvas.addEventListener('touchmove', onMove, { passive: true });
+        canvas.addEventListener('mouseleave', onLeave);
+        canvas.addEventListener('touchend', onLeave);
+      }
     }
 
     function getWeeklyTdccSeries(s) {
