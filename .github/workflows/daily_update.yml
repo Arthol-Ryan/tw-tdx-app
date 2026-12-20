@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tw-tdx-sync-data
+  group: stocks-data-writer
   cancel-in-progress: false
 
 jobs:
