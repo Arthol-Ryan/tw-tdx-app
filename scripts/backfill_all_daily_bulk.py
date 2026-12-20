@@ -100,7 +100,7 @@ def fetch_twse_t86(session: requests.Session, ymd: str) -> dict[str, dict[str, i
         f_v = int(round((to_num(r[4]) + to_num(r[7])) / 1000.0))
         t_v = int(round(to_num(r[10]) / 1000.0))
         d_v = int(round(to_num(r[11]) / 1000.0))
-        out[code] = {"foreign": f_v, "trust": t_v, "dealer": d_v, "inst": f_v + t_v + d_v}
+        out[code] = {"foreign": f_v, "trust": t_v, "dealer": d_v, "inst": f_v + t_v + d_v, "mainNet": f_v + t_v + d_v}
     return out
 
 
@@ -119,7 +119,7 @@ def fetch_tpex_inst(session: requests.Session, roc_d: str) -> dict[str, dict[str
         f_v = int(round(to_num(r[10]) / 1000.0))
         t_v = int(round(to_num(r[13]) / 1000.0))
         d_v = int(round(to_num(r[22]) / 1000.0))
-        out[code] = {"foreign": f_v, "trust": t_v, "dealer": d_v, "inst": f_v + t_v + d_v}
+        out[code] = {"foreign": f_v, "trust": t_v, "dealer": d_v, "inst": f_v + t_v + d_v, "mainNet": f_v + t_v + d_v}
     return out
 
 
