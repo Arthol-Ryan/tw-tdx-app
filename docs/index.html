@@ -1585,7 +1585,118 @@
       color: #94a3b8 !important;
     }
 
-  </style>
+  
+/* 選股頁三欄並排（左：維加斯 / 中：天眼 / 右：自定義） */
+#panelScreener .sf-three-col-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin-bottom: 8px !important;
+  align-items: stretch !important;
+}
+#panelScreener .sf-three-col-row > .scheme-box {
+  margin: 0 !important;
+  padding: 7px 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  border-radius: 9px !important;
+}
+#panelScreener .sf-three-col-row .sf-card-hdr {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  margin-bottom: 2px !important;
+}
+#panelScreener .sf-three-col-row .sf-card-sub {
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+}
+#panelScreener .sf-three-col-row .vs-filter-row,
+#panelScreener .sf-three-col-row .sf-sel-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+#panelScreener .sf-three-col-row select {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  font-size: 0.72rem !important;
+  padding: 5px 4px !important;
+  border-radius: 6px !important;
+  background: #0a0f17 !important;
+  color: #f8fafc !important;
+  border: 1px solid var(--border) !important;
+}
+#panelScreener .sf-three-col-row button.action-btn {
+  width: 100% !important;
+  padding: 6px 4px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  border-radius: 6px !important;
+  margin-top: auto !important;
+}
+#panelScreener .sf-three-col-row .sf-mini-summary {
+  font-size: 0.64rem !important;
+  color: var(--muted) !important;
+  text-align: center !important;
+  line-height: 1.25 !important;
+  min-height: 16px !important;
+}
+/* 籌碼下方詳細表格獨立捲動框 */
+.chip-tbl-scroll {
+  max-height: 310px;
+  overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.chip-tbl-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #161b22;
+}
+.tdcc-btn {
+  background: linear-gradient(135deg, #1d4ed8, #1e40af);
+  color: #fff;
+  border: 1px solid #3b82f6;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tdcc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.74);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.tdcc-modal-backdrop.open { display: flex; }
+.tdcc-modal-card {
+  width: 100%;
+  max-width: 560px;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 18px 48px rgba(0,0,0,0.65);
+}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -1618,10 +1729,9 @@
         <button class="tf-btn" id="fsDaysTrigger" type="button">多日▾</button>
         <div class="tf-dd-menu" id="fsDaysMenu">
           <button class="tf-dd-item active" data-fsdays="1" type="button">當日 (1日)</button>
+          <button class="tf-dd-item" data-fsdays="2" type="button">近 2 日</button>
           <button class="tf-dd-item" data-fsdays="3" type="button">近 3 日</button>
           <button class="tf-dd-item" data-fsdays="5" type="button">近 5 日</button>
-          <button class="tf-dd-item" data-fsdays="10" type="button">近 10 日</button>
-          <button class="tf-dd-item" data-fsdays="20" type="button">近 20 日</button>
         </div>
       </div>
       <span class="tb-sep"></span>
@@ -1873,64 +1983,66 @@
           <button class="sf-sub-btn active" data-sf="panelScreener" type="button">策略選股</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
-        <div class="sf-two-col-row">
-        <div class="scheme-box sf-card">
-          <div class="sf-card-hdr">
-            <span class="sf-card-sub" style="color:#facc15;font-weight:800;display:block;width:100%;text-align:center;">⚡ 維加斯通道</span>
-            
+        <div class="sf-three-col-row">
+          <!-- 左：維加斯 -->
+          <div class="scheme-box sf-card">
+            <div class="sf-card-hdr">
+              <span class="sf-card-sub" style="color:#facc15;">⚡ 維加斯</span>
+            </div>
+            <div class="vs-filter-row">
+              <select id="vegasScrScheme">
+                <option value="all">全部三方案</option>
+                <option value="v21">V2.1 回踩</option>
+                <option value="v4l">V4 左側</option>
+                <option value="v4r">V4 右側</option>
+              </select>
+              <select id="vegasScrSig">
+                <option value="both">買＋賣點</option>
+                <option value="buy">僅買點</option>
+                <option value="sell">僅賣點</option>
+              </select>
+              <select id="vegasScrDays">
+                <option value="1">近 1 日</option>
+                <option value="3" selected>近 3 日</option>
+                <option value="5">近 5 日</option>
+                <option value="10">近 10 日</option>
+              </select>
+            </div>
+            <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描</button>
+            <div class="sf-mini-summary" id="vegasScrSummary">掃描最新訊號</div>
           </div>
-          <div class="vs-filter-row">
-            <select id="vegasScrScheme">
-              <option value="all">全部三方案</option>
-              <option value="v21">V2.1 經典回踩</option>
-              <option value="v4l">V4 偏左側（低接）</option>
-              <option value="v4r">V4 偏右側（起爆）</option>
-            </select>
-            <select id="vegasScrSig">
-              <option value="both">買點＋賣點</option>
-              <option value="buy">僅買進訊號</option>
-              <option value="sell">僅賣出／警示</option>
-            </select>
-            <select id="vegasScrDays">
-              <option value="1">近 1 日</option>
-              <option value="3" selected>近 3 日</option>
-              <option value="5">近 5 日</option>
-              <option value="10">近 10 日</option>
-            </select>
+          <!-- 中：天眼 -->
+          <div class="scheme-box sf-card" style="border-color:rgba(192,132,252,0.4);background:linear-gradient(180deg,rgba(88,28,135,0.22),rgba(13,17,23,0.92));">
+            <div class="sf-card-hdr">
+              <span class="sf-card-sub" style="color:#d8b4fe;">👁️ 天眼選股</span>
+            </div>
+            <div class="sf-sel-stack">
+              <select id="tyScrMode">
+                <option value="all" selected>全部型態</option>
+                <option value="turn_up">零軸翻多</option>
+                <option value="bull_div">低檔底背離</option>
+                <option value="trend_up">趨勢共振</option>
+                <option value="bear_div">高檔頂背離</option>
+              </select>
+              <select id="tyScrMinDays">
+                <option value="55" selected>滿 55 日</option>
+                <option value="30">滿 30 日</option>
+                <option value="1">全部資料</option>
+              </select>
+            </div>
+            <button class="action-btn" id="execTyBtn" type="button" style="background:linear-gradient(135deg,#9333ea,#7e22ce);border:1px solid #a855f7;color:#fff;">▶ 掃描</button>
+            <div class="sf-mini-summary" id="tyScrSummary">選擇型態掃描</div>
           </div>
-          <button class="action-btn warn sf-scan-btn" id="execVegasBtn" type="button">▶ 掃描維加斯</button>
-          <div style="font-size:0.74rem;color:var(--muted);" id="vegasScrSummary">掃描最新買賣訊號</div>
-        </div>
-        <div class="scheme-box">
-          <div class="sf-card-hdr" style="justify-content:center;"><span class="sf-card-sub" style="color:#e2e8f0;font-weight:800;display:block;width:100%;text-align:center;"><span style="color:#38bdf8;font-weight:800;">🧩 自定義選股</span></span></div>
-          <div class="form-row" style="margin-bottom:4px;">
-            <select id="screenSchemeSelect"></select>
-            
-          </div>
-          <div style="font-size:0.76rem;color:var(--muted);" id="screenerSummary">選擇方案後按「執行選股」掃描全市場股池</div>
-        
-          <button class="action-btn warn" id="execScreenBtn" style="flex:0 0 auto;padding:7px 14px;">▶ 執行選股</button>
-        </div>
-        </div>
-        <div class="scheme-box" style="margin:6px 0 8px;padding:8px 10px;border-color:rgba(192,132,252,0.35);background:linear-gradient(180deg,rgba(88,28,135,0.2),rgba(13,17,23,0.92));">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-            <span style="color:#d8b4fe;font-weight:800;font-size:0.82rem;">👁️ 天眼選股（金額加權＋抑制漲跌停＋20日均）</span>
-            <span id="tyScrSummary" style="font-size:0.68rem;color:#94a3b8;">選擇型態後掃描</span>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <select id="tyScrMode" style="flex:1 1 130px;background:#0a0f17;border:1px solid #3b2d54;color:#f8fafc;border-radius:6px;padding:6px 8px;font-size:0.76rem;">
-              <option value="all" selected>全部天眼型態</option>
-              <option value="turn_up">零軸翻多（突破均20）</option>
-              <option value="bull_div">低檔底背離（吃貨）</option>
-              <option value="trend_up">趨勢共振（強勢續抱）</option>
-              <option value="bear_div">高檔頂背離（警戒）</option>
-            </select>
-            <select id="tyScrMinDays" style="flex:0 0 112px;background:#0a0f17;border:1px solid #3b2d54;color:#f8fafc;border-radius:6px;padding:6px 8px;font-size:0.76rem;">
-              <option value="55" selected>滿 55 日 (推薦)</option>
-              <option value="30">滿 30 日</option>
-              <option value="1">全部有資料</option>
-            </select>
-            <button class="action-btn" id="execTyBtn" type="button" style="flex:0 0 auto;background:linear-gradient(135deg,#9333ea,#7e22ce);border:1px solid #a855f7;color:#fff;padding:6px 12px;font-size:0.76rem;border-radius:6px;font-weight:700;cursor:pointer;">▶ 掃描天眼</button>
+          <!-- 右：自定義 -->
+          <div class="scheme-box sf-card">
+            <div class="sf-card-hdr">
+              <span class="sf-card-sub" style="color:#38bdf8;">🧩 自定義</span>
+            </div>
+            <div class="sf-sel-stack">
+              <select id="screenSchemeSelect"></select>
+            </div>
+            <button class="action-btn warn" id="execScreenBtn" type="button">▶ 掃描</button>
+            <div class="sf-mini-summary" id="screenerSummary">掃描 0 檔，符合 0 檔</div>
           </div>
         </div>
         <div id="screenerList"></div>
@@ -4061,6 +4173,8 @@
             ]
           : [
               { id: 'VOL', name: 'VOL 成交量' },
+              { id: 'VOL_STACK', name: '雙色疊加量 (淨額+當沖)' },
+              { id: 'NET_VOL', name: '淨成交額 (扣當沖)' },
               { id: 'MACD', name: 'MACD' },
               { id: 'KDJ', name: 'KDJ' },
               { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
@@ -4498,6 +4612,7 @@
               if (full.dailyBars && full.dailyBars.length) st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
               if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
+              if (Array.isArray(full.tdccHistory)) st.tdccHistory = full.tdccHistory;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
               if (full.dy !== undefined) st.dy = full.dy;
@@ -4778,6 +4893,7 @@
               st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
               if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
+              if (Array.isArray(full.tdccHistory)) st.tdccHistory = full.tdccHistory;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
               if (full.dy !== undefined) st.dy = full.dy;
@@ -6308,6 +6424,84 @@
             for (let i = 0; i < bars.length; i++) { const v = arr[startIdx + i]; if (v == null) continue; const x = xB(i), y = top + h - (v / maxV) * (h - 3); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
             ctx.stroke();
           });
+        } else if (slotType === 'VOL_STACK' || slotType === 'NET_VOL') {
+          const _fmtTurn = v => {
+            const a = Math.abs(Number(v) || 0);
+            if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
+            if (a >= 1e4) return Math.round(v / 1e4) + '萬';
+            return String(Math.round(v));
+          };
+          const _parts = allBars.map(b => {
+            const tot = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0)
+              ? b.l2DenomAmt
+              : (Number(b.close || 0) * Number(b.volume || 0) * 1000);
+            let dt = 0;
+            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dt = Math.min(tot, b.dayTradeAmt);
+            else if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0 && Number(b.close || 0) > 0) dt = Math.min(tot, b.dayTradeVol * Number(b.close) * 1000);
+            const net = Math.max(0, tot - dt);
+            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio))
+              ? b.dayTradeRatio
+              : (tot > 0 ? +(dt / tot * 100).toFixed(1) : 0);
+            return { tot, net, dt, pct };
+          });
+          const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
+          const _visP = _parts.slice(startIdx, endIdx);
+          if (slotType === 'VOL_STACK') {
+            drawSubHeader(top, '疊加量', `總:${_fmtTurn(_cur.tot)}  淨:${_fmtTurn(_cur.net)}  當沖:${_fmtTurn(_cur.dt)}(${_cur.pct.toFixed(1)}%)`);
+            const maxA = Math.max(1, ..._visP.map(x => x.tot));
+            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxA), W - padR + 4, top + 9);
+            bars.forEach((b, i) => {
+              const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
+              const isUp = b.close >= b.open;
+              const totH = (pt.tot / maxA) * (h - 3);
+              const netH = (pt.net / maxA) * (h - 3);
+              const dtH = Math.max(0, totH - netH);
+              const x0 = xB(i) - cw / 2;
+              ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
+              ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
+              if (dtH > 0.3) {
+                ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
+                ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
+              }
+            });
+            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+              for (let i = 0; i < bars.length; i++) {
+                const gi = startIdx + i;
+                if (gi < win - 1) continue;
+                let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
+                const y = top + h - ((sm / win) / maxA) * (h - 3);
+                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+              }
+              ctx.stroke();
+            });
+          } else {
+            const _maN = (win, idx0) => {
+              if (idx0 < win - 1) return null;
+              let sm = 0; for (let k = idx0 - win + 1; k <= idx0; k++) sm += _parts[k].net;
+              return sm / win;
+            };
+            const m5v = _maN(5, gIdx), m20v = _maN(20, gIdx);
+            drawSubHeader(top, '淨成交', `淨額:${_fmtTurn(_cur.net)}  M5:${m5v != null ? _fmtTurn(m5v) : '-'}  M20:${m20v != null ? _fmtTurn(m20v) : '-'}  當沖:${_cur.pct.toFixed(1)}%`);
+            const maxN = Math.max(1, ..._visP.map(x => x.net));
+            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxN), W - padR + 4, top + 9);
+            bars.forEach((b, i) => {
+              const pt = _visP[i] || { net: 0 };
+              ctx.fillStyle = b.close >= b.open ? '#dc2626' : '#16a34a';
+              const hb2 = (pt.net / maxN) * (h - 3);
+              ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2));
+            });
+            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+              for (let i = 0; i < bars.length; i++) {
+                const mv = _maN(win, startIdx + i);
+                if (mv == null) continue;
+                const y = top + h - (mv / maxN) * (h - 3);
+                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+              }
+              ctx.stroke();
+            });
+          }
         } else if (slotType === 'MACD') {
           const dif = bi.DIF.slice(startIdx, endIdx), dea = bi.DEA.slice(startIdx, endIdx), osc = bi.OSC.slice(startIdx, endIdx);
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
@@ -7174,6 +7368,84 @@
             for (let i = 0; i < bars.length; i++) { const v = arr[startIdx + i]; if (v == null) continue; const x = xB(i), y = top + h - (v / maxV) * (h - 3); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
             ctx.stroke();
           });
+        } else if (slotType === 'VOL_STACK' || slotType === 'NET_VOL') {
+          const _fmtTurn = v => {
+            const a = Math.abs(Number(v) || 0);
+            if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
+            if (a >= 1e4) return Math.round(v / 1e4) + '萬';
+            return String(Math.round(v));
+          };
+          const _parts = allBars.map(b => {
+            const tot = (typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0)
+              ? b.l2DenomAmt
+              : (Number(b.close || 0) * Number(b.volume || 0) * 1000);
+            let dt = 0;
+            if (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) dt = Math.min(tot, b.dayTradeAmt);
+            else if (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0 && Number(b.close || 0) > 0) dt = Math.min(tot, b.dayTradeVol * Number(b.close) * 1000);
+            const net = Math.max(0, tot - dt);
+            const pct = (typeof b.dayTradeRatio === 'number' && isFinite(b.dayTradeRatio))
+              ? b.dayTradeRatio
+              : (tot > 0 ? +(dt / tot * 100).toFixed(1) : 0);
+            return { tot, net, dt, pct };
+          });
+          const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
+          const _visP = _parts.slice(startIdx, endIdx);
+          if (slotType === 'VOL_STACK') {
+            drawSubHeader(top, '疊加量', `總:${_fmtTurn(_cur.tot)}  淨:${_fmtTurn(_cur.net)}  當沖:${_fmtTurn(_cur.dt)}(${_cur.pct.toFixed(1)}%)`);
+            const maxA = Math.max(1, ..._visP.map(x => x.tot));
+            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxA), W - padR + 4, top + 9);
+            bars.forEach((b, i) => {
+              const pt = _visP[i] || { tot: 0, net: 0, dt: 0 };
+              const isUp = b.close >= b.open;
+              const totH = (pt.tot / maxA) * (h - 3);
+              const netH = (pt.net / maxA) * (h - 3);
+              const dtH = Math.max(0, totH - netH);
+              const x0 = xB(i) - cw / 2;
+              ctx.fillStyle = isUp ? '#b91c1c' : '#15803d';
+              ctx.fillRect(x0, top + h - netH, cw, Math.max(pt.net > 0 ? 1 : 0, netH));
+              if (dtH > 0.3) {
+                ctx.fillStyle = isUp ? '#f87171' : '#4ade80';
+                ctx.fillRect(x0, top + h - netH - dtH, cw, Math.max(1, dtH));
+              }
+            });
+            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+              for (let i = 0; i < bars.length; i++) {
+                const gi = startIdx + i;
+                if (gi < win - 1) continue;
+                let sm = 0; for (let k = gi - win + 1; k <= gi; k++) sm += _parts[k].tot;
+                const y = top + h - ((sm / win) / maxA) * (h - 3);
+                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+              }
+              ctx.stroke();
+            });
+          } else {
+            const _maN = (win, idx0) => {
+              if (idx0 < win - 1) return null;
+              let sm = 0; for (let k = idx0 - win + 1; k <= idx0; k++) sm += _parts[k].net;
+              return sm / win;
+            };
+            const m5v = _maN(5, gIdx), m20v = _maN(20, gIdx);
+            drawSubHeader(top, '淨成交', `淨額:${_fmtTurn(_cur.net)}  M5:${m5v != null ? _fmtTurn(m5v) : '-'}  M20:${m20v != null ? _fmtTurn(m20v) : '-'}  當沖:${_cur.pct.toFixed(1)}%`);
+            const maxN = Math.max(1, ..._visP.map(x => x.net));
+            ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(_fmtTurn(maxN), W - padR + 4, top + 9);
+            bars.forEach((b, i) => {
+              const pt = _visP[i] || { net: 0 };
+              ctx.fillStyle = b.close >= b.open ? '#dc2626' : '#16a34a';
+              const hb2 = (pt.net / maxN) * (h - 3);
+              ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2));
+            });
+            [[5, '#facc15'], [20, '#e879f9']].forEach(([win, col]) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
+              for (let i = 0; i < bars.length; i++) {
+                const mv = _maN(win, startIdx + i);
+                if (mv == null) continue;
+                const y = top + h - (mv / maxN) * (h - 3);
+                if (!st) { ctx.moveTo(xB(i), y); st = true; } else ctx.lineTo(xB(i), y);
+              }
+              ctx.stroke();
+            });
+          }
         } else if (slotType === 'MACD') {
           const dif = bi.DIF.slice(startIdx, endIdx), dea = bi.DEA.slice(startIdx, endIdx), osc = bi.OSC.slice(startIdx, endIdx);
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
@@ -7630,7 +7902,7 @@
       const fmt = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? '<span style="color:var(--muted)">-</span>' : `<span class="${Number(v) >= 0 ? 'up' : 'down'}">${Number(v) >= 0 ? '+' : ''}${Math.round(Number(v)).toLocaleString()}</span>`;
 
       if (infoTab === 'chips') {
-        const recent = s.dailyBars.slice(-20);
+        const recent = s.dailyBars.slice(-60);
         const rev = [...recent].reverse();
         const barTabs = [
           { k: 'inst', label: '三大法人' },
@@ -7642,42 +7914,50 @@
         box.innerHTML = `
           <div class="chip-bar-ctrl">
             ${barTabs.map(t => `<button class="bar-pill ${activeChipBarKey === t.k ? 'active' : ''}" data-barkey="${t.k}">${t.label}</button>`).join('')}
-            <select class="line-sel" id="chipLineSel">
-              <option value="big" ${activeChipLineKey === 'big' ? 'selected' : ''}>折線：大戶≥${bigMin}張%</option>
-              <option value="small" ${activeChipLineKey === 'small' ? 'selected' : ''}>折線：散戶≤${smallMax}張%</option>
+            <button type="button" class="tdcc-btn" id="openTdccModalBtn">📊 集保</button>
+          </div>
+          <div class="chip-bar-ctrl" style="margin-top:-2px;">
+            <select class="line-sel" id="chipLineSel" style="flex:1 1 130px;">
               <option value="foreignPct" ${activeChipLineKey === 'foreignPct' ? 'selected' : ''}>折線：外資持股%</option>
               <option value="trustPct" ${activeChipLineKey === 'trustPct' ? 'selected' : ''}>折線：投信持股%</option>
               <option value="dealerPct" ${activeChipLineKey === 'dealerPct' ? 'selected' : ''}>折線：自營持股%</option>
+              <option value="mainCum" ${activeChipLineKey === 'mainCum' ? 'selected' : ''}>折線：主力60日累計(張)</option>
+              <option value="instCum" ${activeChipLineKey === 'instCum' ? 'selected' : ''}>折線：三大60日累計(張)</option>
+              <option value="big" ${activeChipLineKey === 'big' ? 'selected' : ''}>折線：大戶≥${bigMin}張%</option>
+              <option value="small" ${activeChipLineKey === 'small' ? 'selected' : ''}>折線：散戶≤${smallMax}張%</option>
             </select>
-          </div>
-          <div class="chip-bar-ctrl" style="margin-top:-2px;">
-            <span style="font-size:0.72rem;color:var(--muted);">大戶門檻</span>
-            <select id="infoBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.72rem;">
-              ${[200,400,600,800,1000].map(v => `<option value="${v}" ${v === bigMin ? 'selected' : ''}>${v}張以上</option>`).join('')}
+            <select id="infoBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 5px;font-size:0.7rem;" title="大戶門檻">
+              ${[200,400,600,800,1000].map(v => `<option value="${v}" ${v === bigMin ? 'selected' : ''}>大戶≥${v}張</option>`).join('')}
             </select>
-            <span style="font-size:0.72rem;color:var(--muted);">散戶門檻</span>
-            <select id="infoSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.72rem;">
-              ${[10,20,30,50,100].map(v => `<option value="${v}" ${v === smallMax ? 'selected' : ''}>${v}張以下</option>`).join('')}
+            <select id="infoSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 5px;font-size:0.7rem;" title="散戶門檻">
+              ${[10,20,30,50,100].map(v => `<option value="${v}" ${v === smallMax ? 'selected' : ''}>散戶≤${v}張</option>`).join('')}
             </select>
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
-          <div class="tbl-wrap"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th></tr></thead>
+          <div class="tbl-wrap chip-tbl-scroll"><table>
+            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th></tr></thead>
             <tbody>${rev.map(b => {
               const td = calcTdccPct(b.tdcc, bigMin, smallMax);
               const fmtPct = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(2) + '%' : '-';
               const bigTxt = td.big !== null ? td.big + '%' : '-';
               const smlTxt = td.small !== null ? td.small + '%' : '-';
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td></tr>`;
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(b.mainNet)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td></tr>`;
             }).join('')}</tbody>
           </table></div>`;
 
+        const pillToLine = { foreign: 'foreignPct', trust: 'trustPct', dealer: 'dealerPct', mainNet: 'mainCum', inst: 'instCum' };
         box.querySelectorAll('.bar-pill').forEach(btn => {
-          btn.addEventListener('click', () => { activeChipBarKey = btn.dataset.barkey; renderInfoPage(); });
+          btn.addEventListener('click', () => {
+            activeChipBarKey = btn.dataset.barkey;
+            if (pillToLine[activeChipBarKey]) activeChipLineKey = pillToLine[activeChipBarKey];
+            renderInfoPage();
+          });
         });
         document.getElementById('chipLineSel').addEventListener('change', e => { activeChipLineKey = e.target.value; drawChipComboChart(recent); });
         document.getElementById('infoBigSel').addEventListener('change', e => { document.getElementById('bigThresh').value = e.target.value; renderInfoPage(); drawChart(); });
         document.getElementById('infoSmallSel').addEventListener('change', e => { document.getElementById('smallThresh').value = e.target.value; renderInfoPage(); drawChart(); });
+        const tdccBtn = document.getElementById('openTdccModalBtn');
+        if (tdccBtn) tdccBtn.addEventListener('click', () => openTdccWeeklyModal(s));
         setTimeout(() => drawChipComboChart(recent), 20);
 
       } else if (infoTab === 'fund') {
@@ -7785,7 +8065,7 @@
         const qRows = qList.map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm ?? '-'}</td><td>${q.om ?? '-'}</td><td>${q.roe ?? '-'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
         const rRows = rList.map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${(r.mom || 0) >= 0 ? 'up' : 'down'}">${r.mom !== undefined ? ((r.mom >= 0 ? '+' : '') + r.mom + '%') : '-'}</td><td class="${(r.yoy || 0) >= 0 ? 'up' : 'down'}">${r.yoy !== undefined ? ((r.yoy >= 0 ? '+' : '') + r.yoy + '%') : '-'}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
         box.innerHTML = `
-          <div class="kpi-grid" style="margin-bottom:8px;">
+          <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
             <div class="kpi"><div class="lbl">資料期間</div><div class="val">${qList.length} 季 / ${rList.length} 月</div></div>
           </div>
@@ -8016,16 +8296,24 @@
       const W = rect.width, H = rect.height;
       const padL = 44, padR = 42, padT = 22, padB = 22;
       const plotW = W - padL - padR, plotH = H - padT - padB;
-      const step = plotW / bars.length, bw = Math.max(4, step * 0.58);
+      const step = plotW / bars.length, bw = Math.max(2, step * 0.62);
       const { bigMin, smallMax } = getThresholds();
+      const isCumLine = (activeChipLineKey === 'mainCum' || activeChipLineKey === 'instCum');
 
       const barVals = bars.map(b => b[activeChipBarKey] || 0);
-      const rawLineVals = bars.map(b => {
-        if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
-        if (activeChipLineKey === 'small') return calcTdccPct(b.tdcc, bigMin, smallMax).small;
-        const v = b[activeChipLineKey];
-        return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : null;
-      });
+      let rawLineVals;
+      if (isCumLine) {
+        const srcK = activeChipLineKey === 'mainCum' ? 'mainNet' : 'inst';
+        let acc = 0;
+        rawLineVals = bars.map(b => { acc += Number(b[srcK] || 0); return acc; });
+      } else {
+        rawLineVals = bars.map(b => {
+          if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
+          if (activeChipLineKey === 'small') return calcTdccPct(b.tdcc, bigMin, smallMax).small;
+          const v = b[activeChipLineKey];
+          return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : null;
+        });
+      }
       const validLineVals = rawLineVals.filter(v => v !== null);
       const lineVals = validLineVals.length ? rawLineVals.map(v => v !== null ? v : validLineVals[validLineVals.length - 1]) : [0];
 
@@ -8034,15 +8322,14 @@
       const y0 = yBar(0);
 
       let lMin = Math.min(...lineVals), lMax = Math.max(...lineVals);
-      const lPad = Math.max(1, (lMax - lMin) * 0.25);
-      lMin = Math.max(0, lMin - lPad); lMax += lPad;
+      const lPad = isCumLine ? Math.max(10, (lMax - lMin) * 0.18) : Math.max(1, (lMax - lMin) * 0.25);
+      lMin = isCumLine ? (lMin - lPad) : Math.max(0, lMin - lPad);
+      lMax += lPad;
       const yLine = v => padT + (lMax - v) / (lMax - lMin || 1) * plotH;
 
-      // 零軸與格線
       ctx.strokeStyle = 'rgba(139,148,158,0.22)';
       ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
 
-      // 左軸（張數）與右軸（持股比例%）
       ctx.font = '9px monospace';
       ctx.fillStyle = '#94a3b8';
       ctx.fillText('+' + Math.round(mAbs), 4, padT + 7);
@@ -8050,42 +8337,197 @@
       ctx.fillText('-' + Math.round(mAbs), 4, padT + plotH);
 
       ctx.fillStyle = '#facc15';
-      ctx.fillText(lMax.toFixed(1) + '%', W - padR + 3, padT + 7);
-      ctx.fillText(lMin.toFixed(1) + '%', W - padR + 3, padT + plotH);
+      const fmtR = v => isCumLine ? ((v >= 0 ? '+' : '') + Math.round(v)) : (v.toFixed(1) + '%');
+      ctx.fillText(fmtR(lMax), W - padR + 2, padT + 7);
+      ctx.fillText(fmtR(lMin), W - padR + 2, padT + plotH);
 
-      // 柱狀圖（買超紅／賣超青綠）
+      const xStepLbl = Math.max(1, Math.round(bars.length / 6));
       barVals.forEach((v, i) => {
         const x = padL + (i + 0.5) * step;
         ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
         const yv = yBar(v);
         ctx.fillRect(x - bw / 2, Math.min(y0, yv), bw, Math.max(1.5, Math.abs(yv - y0)));
-        if (i % 4 === 0 || i === bars.length - 1) {
+        if (i % xStepLbl === 0 || i === bars.length - 1) {
           ctx.fillStyle = '#8b949e';
-          ctx.fillText((bars.length > 120 && String(bars[bars.length - 1].date || '').slice(0, 7) !== String(bars[0].date || '').slice(0, 7)) ? String(bars[i].date || '').slice(0, 7).replace('-', '/') : String(bars[i].date || '').slice(5).replace('-', '/'), Math.max(4, x - 16), H - 4);
+          ctx.fillText(String(bars[i].date || '').slice(5).replace('-', '/'), Math.max(4, x - 14), H - 4);
         }
       });
 
-      // 疊加持股比例折線（黃色折線＋圓點）
-      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8; ctx.beginPath();
       lineVals.forEach((v, i) => {
         const x = padL + (i + 0.5) * step, y = yLine(v);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
-      ctx.fillStyle = '#facc15';
-      lineVals.forEach((v, i) => {
-        const x = padL + (i + 0.5) * step, y = yLine(v);
-        ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
-      });
+      if (bars.length <= 35) {
+        ctx.fillStyle = '#facc15';
+        lineVals.forEach((v, i) => {
+          const x = padL + (i + 0.5) * step, y = yLine(v);
+          ctx.beginPath(); ctx.arc(x, y, 2.0, 0, Math.PI * 2); ctx.fill();
+        });
+      }
 
       const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人' };
       ctx.font = 'bold 10px sans-serif';
       ctx.fillStyle = '#e6edf3';
-      ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(張)`, padL, 13);
+      ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(60日)`, padL, 13);
       ctx.fillStyle = '#facc15';
-      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股' })[activeChipLineKey] || '持股';
-      ctx.fillText(`折線：${lName} ${lineVals[lineVals.length - 1].toFixed(2)}%`, W - 165, 13);
+      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計' })[activeChipLineKey] || '持股';
+      const lastVal = lineVals[lineVals.length - 1];
+      const lastTxt = isCumLine ? `${lastVal >= 0 ? '+' : ''}${Math.round(lastVal).toLocaleString()}張` : `${lastVal.toFixed(2)}%`;
+      ctx.fillText(`折線：${lName} ${lastTxt}`, Math.max(padL + 150, W - 175), 13);
     }
+
+    function getWeeklyTdccSeries(s) {
+      if (!s) return [];
+      const byWeek = new Map();
+      if (Array.isArray(s.tdccHistory)) {
+        s.tdccHistory.forEach(item => {
+          if (item && item.date && Array.isArray(item.bins) && item.bins.length === 15) {
+            byWeek.set(String(item.date).slice(0, 10), item.bins);
+          }
+        });
+      }
+      const isoWeekKey = dStr => {
+        const dt = new Date(dStr + 'T00:00:00Z');
+        if (isNaN(dt.getTime())) return dStr;
+        const day = dt.getUTCDay() || 7;
+        dt.setUTCDate(dt.getUTCDate() + 4 - day);
+        const yStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+        const wk = Math.ceil((((dt - yStart) / 86400000) + 1) / 7);
+        return `${dt.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
+      };
+      const wkSeen = new Set();
+      Array.from(byWeek.keys()).forEach(d => wkSeen.add(isoWeekKey(d)));
+      (s.dailyBars || []).forEach(b => {
+        if (b && b.date && Array.isArray(b.tdcc) && b.tdcc.length === 15) {
+          const wk = isoWeekKey(b.date);
+          if (!wkSeen.has(wk)) {
+            wkSeen.add(wk);
+            byWeek.set(String(b.date).slice(0, 10), b.tdcc);
+          }
+        }
+      });
+      return Array.from(byWeek.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .slice(-52)
+        .map(([date, bins]) => ({ date, bins }));
+    }
+
+    function drawTdccWeeklyChart(s) {
+      const canvas = document.getElementById('tdccWeeklyCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const bigMin = Number((document.getElementById('tdccModalBigSel') || {}).value || 400);
+      const smallMax = Number((document.getElementById('tdccModalSmallSel') || {}).value || 50);
+      const weeks = getWeeklyTdccSeries(s);
+      const metaEl = document.getElementById('tdccModalMeta');
+      const sumEl = document.getElementById('tdccModalSummary');
+
+      if (!weeks.length) {
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+        ctx.fillText('尚無集保週資料（盤後排程每週自動累積）', 18, H / 2);
+        if (metaEl) metaEl.textContent = '0 週';
+        if (sumEl) sumEl.innerHTML = '';
+        return;
+      }
+
+      const bigArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).big || 0));
+      const smlArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).small || 0));
+      if (metaEl) metaEl.textContent = `共 ${weeks.length} 週（X軸：週）`;
+
+      const padL = 42, padR = 42, padT = 26, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const bMin = Math.min(...bigArr), bMax = Math.max(...bigArr);
+      const sMin = Math.min(...smlArr), sMax = Math.max(...smlArr);
+      const bPad = Math.max(1.5, (bMax - bMin) * 0.25);
+      const sPad = Math.max(1.5, (sMax - sMin) * 0.25);
+      const yBig = v => padT + ((bMax + bPad) - v) / ((bMax - bMin) + 2 * bPad || 1) * plotH;
+      const ySml = v => padT + ((sMax + sPad) - v) / ((sMax - sMin) + 2 * sPad || 1) * plotH;
+      const xOf = i => weeks.length === 1 ? (padL + plotW / 2) : (padL + (i / (weeks.length - 1)) * plotW);
+
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const yy = padT + (g / 4) * plotH;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+      }
+
+      ctx.font = '9px monospace';
+      ctx.fillStyle = '#f87171';
+      ctx.fillText((bMax + bPad).toFixed(1) + '%', 4, padT + 7);
+      ctx.fillText(Math.max(0, bMin - bPad).toFixed(1) + '%', 4, padT + plotH);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText((sMax + sPad).toFixed(1) + '%', W - padR + 3, padT + 7);
+      ctx.fillText(Math.max(0, sMin - sPad).toFixed(1) + '%', W - padR + 3, padT + plotH);
+
+      const drawLine = (arr, yFn, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+        arr.forEach((v, i) => { const x = xOf(i), y = yFn(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke();
+        ctx.fillStyle = col;
+        arr.forEach((v, i) => {
+          if (weeks.length <= 20 || i === 0 || i === arr.length - 1) {
+            ctx.beginPath(); ctx.arc(xOf(i), yFn(v), 3, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+      };
+      drawLine(bigArr, yBig, '#f87171');
+      drawLine(smlArr, ySml, '#38bdf8');
+
+      const xStep = Math.max(1, Math.round(weeks.length / 6));
+      ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+      weeks.forEach((w, i) => {
+        if (i % xStep === 0 || i === weeks.length - 1) {
+          const x = xOf(i);
+          ctx.fillText(w.date.slice(5).replace('-', '/'), Math.max(4, Math.min(W - 34, x - 14)), H - 6);
+        }
+      });
+
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillStyle = '#f87171'; ctx.fillText(`● 大戶(≥${bigMin}張): ${bigArr[bigArr.length - 1].toFixed(2)}%`, padL, 14);
+      ctx.fillStyle = '#38bdf8'; ctx.fillText(`● 散戶(≤${smallMax}張): ${smlArr[smlArr.length - 1].toFixed(2)}%`, Math.max(padL + 150, W - 185), 14);
+
+      if (sumEl) {
+        const lastW = weeks[weeks.length - 1].date;
+        const bDiff = weeks.length >= 2 ? (bigArr[bigArr.length - 1] - bigArr[bigArr.length - 2]) : null;
+        const sDiff = weeks.length >= 2 ? (smlArr[smlArr.length - 1] - smlArr[smlArr.length - 2]) : null;
+        const fD = v => v === null ? '(首週累積)' : `<b class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
+        sumEl.innerHTML = `<span>最新集保週：<b>${lastW}</b></span><span>大戶週變動：${fD(bDiff)} ｜ 散戶週變動：${fD(sDiff)}</span>`;
+      }
+    }
+
+    function openTdccWeeklyModal(s) {
+      const modal = document.getElementById('tdccModal');
+      if (!modal || !s) return;
+      const { bigMin, smallMax } = getThresholds();
+      const bSel = document.getElementById('tdccModalBigSel');
+      const sSel = document.getElementById('tdccModalSmallSel');
+      const titleEl = document.getElementById('tdccModalTitle');
+      if (bSel) bSel.value = String(bigMin);
+      if (sSel) sSel.value = String(smallMax);
+      if (titleEl) titleEl.textContent = `📊 ${s.code} ${s.name} 集保大戶／散戶趨勢（近一年・週）`;
+      modal.classList.add('open');
+      window._tdccModalStock = s;
+      setTimeout(() => drawTdccWeeklyChart(s), 20);
+    }
+
+    (function bindTdccModalEvents() {
+      const modal = document.getElementById('tdccModal');
+      const closeBtn = document.getElementById('closeTdccModalBtn');
+      const bSel = document.getElementById('tdccModalBigSel');
+      const sSel = document.getElementById('tdccModalSmallSel');
+      if (closeBtn && modal) closeBtn.addEventListener('click', () => modal.classList.remove('open'));
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+      if (bSel) bSel.addEventListener('change', () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock); });
+      if (sSel) sSel.addEventListener('change', () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock); });
+    })();
 
     // =====================================================
     // 7. 三類公式編譯器 + 選股方案執行
@@ -8145,7 +8587,7 @@
         }
       }
       document.getElementById('navScreenCnt').textContent = matches.length;
-      document.getElementById('screenerSummary').textContent = `方案「${scheme.name}」掃描 ${all.length} 檔，符合 ${matches.length} 檔`;
+      document.getElementById('screenerSummary').textContent = `掃描 ${all.length} 檔，符合 ${matches.length} 檔`;
       const listEl = document.getElementById('screenerList');
       listEl.innerHTML = matches.length ? matches.map(m => `
         <div class="screen-card" data-code="${m.stock.code}">
@@ -11888,6 +12330,7 @@
                   if (full.intraday1m && typeof full.intraday1m === 'object') stockDB[code].intraday1m = full.intraday1m;
                   if (full.orderFlow && typeof full.orderFlow === 'object') stockDB[code].orderFlow = full.orderFlow;
                   if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') stockDB[code].shioajiIntradayFlow = full.shioajiIntradayFlow;
+                  if (Array.isArray(full.tdccHistory)) stockDB[code].tdccHistory = full.tdccHistory;
                   if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
@@ -12124,5 +12567,30 @@
       });
     })();
   </script>
+
+  <!-- 集保近一年（週刻度）大戶／散戶持股比例折線圖視窗 -->
+  <div class="tdcc-modal-backdrop" id="tdccModal">
+    <div class="tdcc-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="font-size:0.9rem;font-weight:800;color:#e6edf3;" id="tdccModalTitle">📊 集保大戶／散戶持股比例（近一年・週）</div>
+        <button type="button" id="closeTdccModalBtn" style="background:#21262d;color:#cbd5e1;border:1px solid #30363d;border-radius:6px;padding:3px 9px;font-size:0.76rem;cursor:pointer;">✕ 關閉</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:0.74rem;color:var(--muted);">
+        <span>大戶門檻</span>
+        <select id="tdccModalBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
+          <option value="200">200張以上</option><option value="400">400張以上</option><option value="600">600張以上</option><option value="800">800張以上</option><option value="1000">1000張以上</option>
+        </select>
+        <span>散戶門檻</span>
+        <select id="tdccModalSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
+          <option value="10">10張以下</option><option value="20">20張以下</option><option value="30">30張以下</option><option value="50">50張以下</option><option value="100">100張以下</option>
+        </select>
+        <span id="tdccModalMeta" style="margin-left:auto;color:#94a3b8;font-size:0.7rem;"></span>
+      </div>
+      <div style="width:100%;height:260px;background:#080c12;border:1px solid #1e293b;border-radius:8px;overflow:hidden;">
+        <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      <div id="tdccModalSummary" style="margin-top:8px;font-size:0.74rem;color:#cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
 </body>
 </html>
