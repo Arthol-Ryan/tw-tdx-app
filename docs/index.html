@@ -1679,6 +1679,18 @@
   border: 1px solid #4ade80 !important;
   color: #ffffff !important;
 }
+/* 財報 EPS 與資料期間 50%:50% 滿版對稱長方形 */
+#infoContent .fin-kpi-two {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-bottom: 8px !important;
+}
+#infoContent .fin-kpi-two .kpi {
+  width: 100% !important;
+  min-width: 0 !important;
+}
 /* 籌碼下方詳細表格獨立捲動框 */
 .chip-tbl-scroll {
   max-height: 310px;
@@ -2588,7 +2600,31 @@
 
   <div class="toast" id="toast"></div>
 
-  <script>
+    <!-- 集保年趨勢（週刻度）獨立視窗 -->
+  <div class="tdcc-modal-backdrop" id="tdccModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="tdcc-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <div style="font-size:0.92rem;font-weight:800;color:#e6edf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="tdccModalTitle">📊 集保年趨勢</div>
+        <button type="button" id="closeTdccModalBtn" onclick="document.getElementById('tdccModal').classList.remove('open')" style="background:#21262d;color:#cbd5e1;border:1px solid #30363d;border-radius:6px;padding:4px 10px;font-size:0.76rem;cursor:pointer;white-space:nowrap;flex-shrink:0;">✕ 關閉</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:0.74rem;color:var(--muted);">
+        <span>大戶門檻</span>
+        <select id="tdccModalBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
+          <option value="200">200張以上</option><option value="400">400張以上</option><option value="600">600張以上</option><option value="800">800張以上</option><option value="1000">1000張以上</option>
+        </select>
+        <span>散戶門檻</span>
+        <select id="tdccModalSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
+          <option value="10">10張以下</option><option value="20">20張以下</option><option value="30">30張以下</option><option value="50">50張以下</option><option value="100">100張以下</option>
+        </select>
+        <span id="tdccModalMeta" style="margin-left:auto;color:#94a3b8;font-size:0.7rem;"></span>
+      </div>
+      <div style="width:100%;height:260px;background:#080c12;border:1px solid #1e293b;border-radius:8px;overflow:hidden;">
+        <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      <div id="tdccModalSummary" style="margin-top:8px;font-size:0.74rem;color:#cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+  </div>
+<script>
     // =====================================================
     // 1. 基礎常數與 16 檔上市／上櫃範例資料庫（含籌碼、基本面、新聞）
     // =====================================================
@@ -8128,7 +8164,7 @@
         const qRows = qList.map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm ?? '-'}</td><td>${q.om ?? '-'}</td><td>${q.roe ?? '-'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
         const rRows = rList.map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${(r.mom || 0) >= 0 ? 'up' : 'down'}">${r.mom !== undefined ? ((r.mom >= 0 ? '+' : '') + r.mom + '%') : '-'}</td><td class="${(r.yoy || 0) >= 0 ? 'up' : 'down'}">${r.yoy !== undefined ? ((r.yoy >= 0 ? '+' : '') + r.yoy + '%') : '-'}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
         box.innerHTML = `
-          <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+          <div class="kpi-grid fin-kpi-two">
             <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
             <div class="kpi"><div class="lbl">資料期間</div><div class="val">${qList.length} 季 / ${rList.length} 月</div></div>
           </div>
@@ -8575,7 +8611,14 @@
       const titleEl = document.getElementById('tdccModalTitle');
       if (bSel) bSel.value = String(bigMin);
       if (sSel) sSel.value = String(smallMax);
-      if (titleEl) titleEl.textContent = `📊 ${s.code} ${s.name} 集保大戶／散戶趨勢（近一年・週）`;
+      if (titleEl) titleEl.textContent = `📊 ${s.name} 集保年趨勢`;
+      if (!modal._tdccBound) {
+        modal._tdccBound = true;
+        const cBtn = document.getElementById('closeTdccModalBtn');
+        if (cBtn) cBtn.addEventListener('click', () => modal.classList.remove('open'));
+        if (bSel) bSel.addEventListener('change', () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock); });
+        if (sSel) sSel.addEventListener('change', () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock); });
+      }
       modal.classList.add('open');
       window._tdccModalStock = s;
       setTimeout(() => drawTdccWeeklyChart(s), 20);
@@ -12631,29 +12674,6 @@
     })();
   </script>
 
-  <!-- 集保近一年（週刻度）大戶／散戶持股比例折線圖視窗 -->
-  <div class="tdcc-modal-backdrop" id="tdccModal">
-    <div class="tdcc-modal-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <div style="font-size:0.9rem;font-weight:800;color:#e6edf3;" id="tdccModalTitle">📊 集保大戶／散戶持股比例（近一年・週）</div>
-        <button type="button" id="closeTdccModalBtn" style="background:#21262d;color:#cbd5e1;border:1px solid #30363d;border-radius:6px;padding:3px 9px;font-size:0.76rem;cursor:pointer;">✕ 關閉</button>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:0.74rem;color:var(--muted);">
-        <span>大戶門檻</span>
-        <select id="tdccModalBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
-          <option value="200">200張以上</option><option value="400">400張以上</option><option value="600">600張以上</option><option value="800">800張以上</option><option value="1000">1000張以上</option>
-        </select>
-        <span>散戶門檻</span>
-        <select id="tdccModalSmallSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:0.74rem;">
-          <option value="10">10張以下</option><option value="20">20張以下</option><option value="30">30張以下</option><option value="50">50張以下</option><option value="100">100張以下</option>
-        </select>
-        <span id="tdccModalMeta" style="margin-left:auto;color:#94a3b8;font-size:0.7rem;"></span>
-      </div>
-      <div style="width:100%;height:260px;background:#080c12;border:1px solid #1e293b;border-radius:8px;overflow:hidden;">
-        <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;"></canvas>
-      </div>
-      <div id="tdccModalSummary" style="margin-top:8px;font-size:0.74rem;color:#cbd5e1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
-    </div>
-  </div>
+
 </body>
 </html>
