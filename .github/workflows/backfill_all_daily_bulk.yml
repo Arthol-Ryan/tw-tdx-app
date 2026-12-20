@@ -1,0 +1,37 @@
+name: Backfill ALL Stocks Daily Chips (Bulk)
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Number of recent trading days to backfill"
+        required: false
+        default: "62"
+
+permissions:
+  contents: write
+
+jobs:
+  backfill-all-daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --no-cache-dir requests urllib3
+      - name: Run all-market 60d bulk chips + MoneyDJ trust/dealer backfill
+        run: python3 scripts/backfill_all_daily_bulk.py --days "${{ github.event.inputs.days || '62' }}"
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/stocks/*.json
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit -m "data: backfill all-market 60d chips, margin, daytrade & trust/dealer pct"
+          git pull --rebase origin main || true
+          git push
