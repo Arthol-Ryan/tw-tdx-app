@@ -1679,6 +1679,17 @@
   border: 1px solid #4ade80 !important;
   color: #ffffff !important;
 }
+/* 基本頁 3 卡片（本益比／淨值比／現金殖利率）均分左右寬度 */
+#infoContent .fund-kpi-three {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+#infoContent .fund-kpi-three .kpi {
+  width: 100% !important;
+  min-width: 0 !important;
+}
 /* 財報 EPS 與資料期間 50%:50% 滿版對稱長方形 */
 #infoContent .fin-kpi-two {
   display: grid !important;
@@ -8144,11 +8155,10 @@
               <a href="https://news.google.com/search?q=${encodeURIComponent((s.name || '') + ' ' + s.code)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">Google 即時新聞 ↗</a>
             </div>
           </div>
-          <div class="kpi-grid">
+          <div class="kpi-grid fund-kpi-three">
             <div class="kpi"><div class="lbl">本益比</div><div class="val">${s.pe || '-'}</div></div>
             <div class="kpi"><div class="lbl">淨值比</div><div class="val">${s.pb || '-'}</div></div>
             <div class="kpi"><div class="lbl">現金殖利率</div><div class="val">${s.dy ? s.dy + '%' : '-'}</div></div>
-            <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
           </div>
           <div class="profile-card" style="margin-top:8px;">
             <div style="font-size:0.84rem;font-weight:800;color:#fcd34d;margin-bottom:6px;">近期動態與綜合重點整理</div>
