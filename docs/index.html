@@ -234,6 +234,27 @@
     .chip-bar-ctrl {
       display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 6px;
     }
+    .chip-tab-row {
+      display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; margin-bottom: 6px; width: 100%;
+    }
+    .chip-tab-row .bar-pill,
+    .chip-tab-row .tdcc-btn {
+      flex: 1 1 0%;
+      min-width: 0;
+      padding: 4px 2px;
+      font-size: clamp(10px, 2.75vw, 12px);
+      white-space: nowrap;
+      text-align: center;
+      line-height: 1.25;
+      border-radius: 999px;
+    }
+    .chip-tab-row .bar-pill[data-barkey="inst"] {
+      flex: 1.55 1 0%;
+    }
+    .chip-tab-row .tdcc-btn {
+      font-weight: 700;
+      flex: 1.05 1 0%;
+    }
     .bar-pill {
       background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
       border-radius: 999px; padding: 4px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
@@ -8202,23 +8223,58 @@
           { k: 'mainNet', label: '主力' },
           { k: 'marginNet', label: '資券' }
         ];
+        const lineOptsByTab = {
+          inst: [
+            { v: 'instCum', t: '折線：三大60日累計(張)' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ],
+          foreign: [
+            { v: 'foreignPct', t: '折線：外資持股%' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ],
+          trust: [
+            { v: 'trustPct', t: '折線：投信持股%' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ],
+          dealer: [
+            { v: 'dealerPct', t: '折線：自營持股%' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ],
+          mainNet: [
+            { v: 'mainCum', t: '折線：主力60日累計(張)' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ],
+          marginNet: [
+            { v: 'marginBal', t: '折線：融資餘額(張)' },
+            { v: 'shortBal', t: '折線：融券餘額(張)' },
+            { v: 'smRatio', t: '折線：資券比%' },
+            { v: 'big', t: `折線：大戶≥${bigMin}張%` },
+            { v: 'small', t: `折線：散戶≤${smallMax}張%` },
+            { v: 'close', t: '折線：股價' }
+          ]
+        };
+        const curLineOpts = lineOptsByTab[activeChipBarKey] || lineOptsByTab.inst;
+        if (!curLineOpts.some(o => o.v === activeChipLineKey)) {
+          activeChipLineKey = curLineOpts[0].v;
+        }
         box.innerHTML = `
-          <div class="chip-bar-ctrl">
+          <div class="chip-tab-row">
             ${barTabs.map(t => `<button class="bar-pill ${activeChipBarKey === t.k ? 'active' : ''}" data-barkey="${t.k}">${t.label}</button>`).join('')}
-            <button type="button" class="tdcc-btn" id="openTdccModalBtn">📊 集保</button>
+            <button type="button" class="tdcc-btn" id="openTdccModalBtn">集保</button>
           </div>
           <div class="chip-bar-ctrl" style="margin-top:-2px;">
             <select class="line-sel" id="chipLineSel" style="flex:1 1 130px;">
-              <option value="foreignPct" ${activeChipLineKey === 'foreignPct' ? 'selected' : ''}>折線：外資持股%</option>
-              <option value="trustPct" ${activeChipLineKey === 'trustPct' ? 'selected' : ''}>折線：投信持股%</option>
-              <option value="dealerPct" ${activeChipLineKey === 'dealerPct' ? 'selected' : ''}>折線：自營持股%</option>
-              <option value="mainCum" ${activeChipLineKey === 'mainCum' ? 'selected' : ''}>折線：主力60日累計(張)</option>
-              <option value="instCum" ${activeChipLineKey === 'instCum' ? 'selected' : ''}>折線：三大60日累計(張)</option>
-              <option value="big" ${activeChipLineKey === 'big' ? 'selected' : ''}>折線：大戶≥${bigMin}張%</option>
-              <option value="small" ${activeChipLineKey === 'small' ? 'selected' : ''}>折線：散戶≤${smallMax}張%</option>
-              <option value="marginBal" ${activeChipLineKey === 'marginBal' ? 'selected' : ''}>折線：融資餘額(張)</option>
-              <option value="shortBal" ${activeChipLineKey === 'shortBal' ? 'selected' : ''}>折線：融券餘額(張)</option>
-              <option value="smRatio" ${activeChipLineKey === 'smRatio' ? 'selected' : ''}>折線：資券比%</option>
+              ${curLineOpts.map(o => `<option value="${o.v}" ${activeChipLineKey === o.v ? 'selected' : ''}>${o.t}</option>`).join('')}
             </select>
             <select id="infoBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 5px;font-size:0.7rem;" title="大戶門檻">
               ${[200,400,600,800,1000].map(v => `<option value="${v}" ${v === bigMin ? 'selected' : ''}>大戶≥${v}張</option>`).join('')}
@@ -8743,6 +8799,7 @@
       const { bigMin, smallMax } = getThresholds();
       const isCumLine = (activeChipLineKey === 'mainCum' || activeChipLineKey === 'instCum');
       const isLotLine = (isCumLine || activeChipLineKey === 'marginBal' || activeChipLineKey === 'shortBal');
+      const isPriceLine = (activeChipLineKey === 'close');
 
       const barVals = bars.map(b => activeChipBarKey === 'mainNet' ? ((b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : (b.inst || 0)) : (b[activeChipBarKey] || 0));
       let rawLineVals;
@@ -8770,7 +8827,7 @@
       const y0 = yBar(0);
 
       let lMin = Math.min(...lineVals), lMax = Math.max(...lineVals);
-      const lPad = isCumLine ? Math.max(10, (lMax - lMin) * 0.18) : Math.max(1, (lMax - lMin) * 0.25);
+      const lPad = isCumLine ? Math.max(10, (lMax - lMin) * 0.18) : (isPriceLine ? Math.max(0.5, (lMax - lMin) * 0.15) : Math.max(1, (lMax - lMin) * 0.25));
       lMin = isCumLine ? (lMin - lPad) : Math.max(0, lMin - lPad);
       lMax += lPad;
       const yLine = v => padT + (lMax - v) / (lMax - lMin || 1) * plotH;
@@ -8785,7 +8842,7 @@
       ctx.fillText('-' + Math.round(mAbs), 4, padT + plotH);
 
       ctx.fillStyle = '#facc15';
-      const fmtR = v => isLotLine ? (isCumLine && v >= 0 ? '+' + Math.round(v) : String(Math.round(v))) : (v.toFixed(1) + '%');
+      const fmtR = v => isLotLine ? (isCumLine && v >= 0 ? '+' + Math.round(v) : String(Math.round(v))) : (isPriceLine ? (v >= 100 ? v.toFixed(1) : v.toFixed(2)) : (v.toFixed(1) + '%'));
       ctx.fillText(fmtR(lMax), W - padR + 2, padT + 7);
       ctx.fillText(fmtR(lMin), W - padR + 2, padT + plotH);
 
@@ -8842,10 +8899,10 @@
 
       // Dynamic top readout
       const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人', marginNet: '融資增減' };
-      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計', marginBal: '融資餘額', shortBal: '融券餘額', smRatio: '資券比' })[activeChipLineKey] || '持股';
+      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計', marginBal: '融資餘額', shortBal: '融券餘額', smRatio: '資券比', close: '股價' })[activeChipLineKey] || '持股';
       const curBarVal = Number(barVals[focusIdx] || 0);
       const curLineVal = Number(lineVals[focusIdx] || 0);
-      const lineTxt = isLotLine ? `${isCumLine && curLineVal >= 0 ? '+' : ''}${Math.round(curLineVal).toLocaleString()}張` : `${curLineVal.toFixed(2)}%`;
+      const lineTxt = isLotLine ? `${isCumLine && curLineVal >= 0 ? '+' : ''}${Math.round(curLineVal).toLocaleString()}張` : (isPriceLine ? `${curLineVal.toFixed(2)}元` : `${curLineVal.toFixed(2)}%`);
 
       ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
       if (hoverIdx >= 0) {
@@ -8859,7 +8916,7 @@
         ctx.textAlign = 'left';
       } else {
         ctx.fillStyle = '#e6edf3';
-        ctx.fillText(`柱狀：${barNames[activeChipBarKey]}買賣超(${n}日)`, padL, 14);
+        ctx.fillText(activeChipBarKey === 'marginNet' ? `柱狀：融資增減(${n}日)` : `柱狀：${barNames[activeChipBarKey]}買賣超(${n}日)`, padL, 14);
         ctx.fillStyle = '#facc15';
         ctx.textAlign = 'right';
         ctx.fillText(`折線：${lName} ${lineTxt}`, W - 6, 14);
