@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   backfill-tdcc-batch:
@@ -36,8 +37,17 @@ jobs:
           git add docs/data/stocks/*.json
           if git diff --cached --quiet; then
             echo "All TDCC complete or no changes."
-            exit 0
+          else
+            git commit -m "data: backfill all-market TDCC 51W batch & sync dailyBars"
+            git pull --rebase origin main || true
+            git push
           fi
-          git commit -m "data: backfill all-market TDCC 51W batch & sync dailyBars"
-          git pull --rebase origin main || true
-          git push
+      - name: Auto-disable temporary batch schedule when 100% complete
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/tdcc_all_done ]; then
+            echo "🎉 All stocks TDCC backfill finished! Disabling backfill_all_tdcc_batch.yml..."
+            gh workflow disable backfill_all_tdcc_batch.yml
+          fi
