@@ -2613,34 +2613,30 @@
 
     <!-- 集保年趨勢（週刻度）獨立視窗 -->
   <div class="tdcc-modal-backdrop" id="tdccModal" onclick="if(event.target===this)this.classList.remove('open')">
-    <div class="tdcc-modal-card" style="background:linear-gradient(180deg,#0f172a 0%,#090e1a 100%);border:1px solid rgba(148,163,184,0.22);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.72);padding:14px;">
+    <div class="tdcc-modal-card" style="background:#0b111d;border:1px solid #1e293b;border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,0.65);padding:13px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <div style="font-size:0.96rem;font-weight:800;color:#f8fafc;letter-spacing:0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="tdccModalTitle">📊 集保年趨勢</div>
-          <span id="tdccModalMeta" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border:1px solid rgba(56,189,248,0.25);border-radius:999px;padding:1px 7px;font-size:0.66rem;font-weight:600;white-space:nowrap;"></span>
+          <div style="font-size:0.94rem;font-weight:700;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="tdccModalTitle">📊 集保年趨勢</div>
+          <span id="tdccModalMeta" style="color:#64748b;font-size:0.7rem;font-weight:600;white-space:nowrap;"></span>
         </div>
-        <button type="button" id="closeTdccModalBtn" aria-label="關閉" onclick="document.getElementById('tdccModal').classList.remove('open')" style="background:rgba(30,41,59,0.9);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:8px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:0.86rem;line-height:1;cursor:pointer;flex-shrink:0;">✕</button>
+        <button type="button" id="closeTdccModalBtn" aria-label="關閉" onclick="document.getElementById('tdccModal').classList.remove('open')" style="background:#161e2e;color:#94a3b8;border:1px solid #263248;border-radius:7px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:0.86rem;line-height:1;cursor:pointer;flex-shrink:0;">✕</button>
       </div>
       <div id="tdccKpiRow" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;"></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:0.72rem;color:#94a3b8;">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:0.72rem;color:#94a3b8;">
         <label style="display:inline-flex;align-items:center;gap:5px;">
-          <span style="width:7px;height:7px;border-radius:50%;background:#fb7185;display:inline-block;"></span>大戶
-          <select id="tdccModalBigSel" style="background:#0b1220;color:#fda4af;border:1px solid rgba(251,113,133,0.35);border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
+          <span style="width:10px;height:2px;background:#fb7185;display:inline-block;"></span>大戶門檻
+          <select id="tdccModalBigSel" style="background:#0f172a;color:#f1f5f9;border:1px solid #263248;border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
             <option value="200">≥200張</option><option value="400">≥400張</option><option value="600">≥600張</option><option value="800">≥800張</option><option value="1000">≥1000張</option>
           </select>
         </label>
-        <label style="display:inline-flex;align-items:center;gap:5px;">
-          <span style="width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;"></span>散戶
-          <select id="tdccModalSmallSel" style="background:#0b1220;color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
-            <option value="10">≤10張</option><option value="20">≤20張</option><option value="30">≤30張</option><option value="50">≤50張</option><option value="100">≤100張</option>
-          </select>
-        </label>
-        <span style="margin-left:auto;font-size:0.66rem;color:#64748b;">滑動圖表看各週明細</span>
+        <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(56,189,248,0.45);display:inline-block;"></span>總股東人數</span>
+        <select id="tdccModalSmallSel" style="display:none;"><option value="50" selected>50</option></select>
+        <span style="margin-left:auto;font-size:0.66rem;color:#64748b;">滑動檢視各週</span>
       </div>
-      <div style="position:relative;width:100%;height:265px;background:radial-gradient(circle at 50% 0%,rgba(30,41,59,0.55),#060a12 75%);border:1px solid rgba(148,163,184,0.16);border-radius:10px;overflow:hidden;">
+      <div style="position:relative;width:100%;height:260px;background:#070b14;border:1px solid #1e293b;border-radius:8px;overflow:hidden;">
         <canvas id="tdccWeeklyCanvas" style="width:100%;height:100%;display:block;touch-action:none;"></canvas>
       </div>
-      <div id="tdccModalSummary" style="margin-top:9px;font-size:0.71rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"></div>
+      <div id="tdccModalSummary" style="margin-top:8px;font-size:0.7rem;color:#64748b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"></div>
     </div>
   </div>
 <script>
@@ -2913,6 +2909,20 @@
       return { big: +big.toFixed(2), small: +small.toFixed(2) };
     }
 
+    function calcTdccCnt(cntArr, bigMin, smallMax) {
+      if (!Array.isArray(cntArr) || cntArr.length < 15) return { big: null, small: null, total: null };
+      let big = 0, small = 0, total = 0;
+      for (let i = 0; i < 15; i++) {
+        const c = Number(cntArr[i] || 0);
+        total += c;
+        const hi = TDCC_LEVELS[i];
+        const lo = i === 0 ? 0 : TDCC_LEVELS[i - 1];
+        if (lo >= bigMin) big += c;
+        if (hi <= smallMax) small += c;
+      }
+      return { big: Math.round(big), small: Math.round(small), total: Math.round(total) };
+    }
+
     // =====================================================
     // 2. 週期聚合 + 指標計算 + 類通達信公式編譯引擎
     // =====================================================
@@ -2931,6 +2941,7 @@
         while (hi + 1 < hist.length && String(hist[hi + 1].date).slice(0, 10) <= d) hi++;
         if (String(hist[hi].date).slice(0, 10) <= d) {
           b.tdcc = hist[hi].bins;
+          if (Array.isArray(hist[hi].cnts) && hist[hi].cnts.length === 15) b.tdccCnt = hist[hi].cnts;
         }
       }
     }
@@ -8069,13 +8080,16 @@
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap chip-tbl-scroll"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th></tr></thead>
+            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th><th>大戶人數</th><th>散戶人數</th><th>總人數</th></tr></thead>
             <tbody>${rev.map(b => {
               const td = calcTdccPct(b.tdcc, bigMin, smallMax);
+              const tc = calcTdccCnt(b.tdccCnt, bigMin, smallMax);
               const fmtPct = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(2) + '%' : '-';
+              const fmtInt = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Math.round(Number(v)).toLocaleString('en-US') : '-';
               const bigTxt = td.big !== null ? td.big + '%' : '-';
               const smlTxt = td.small !== null ? td.small + '%' : '-';
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(b.mainNet)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td></tr>`;
+              const mnVal = (b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : b.inst;
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
             }).join('')}</tbody>
           </table></div>`;
 
@@ -8217,9 +8231,21 @@
             <tbody>${rRows}</tbody>
           </table></div>`;
 
-        const drawEpsGrossCombo = (canvasId, title, items) => {
+        const YEAR_COLORS = ['#64748b', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185'];
+        const getYearColorMap = (orderedItems, yearFn) => {
+          const years = Array.from(new Set(orderedItems.map(yearFn).filter(Boolean))).sort();
+          const map = {};
+          years.forEach((yr, idx) => {
+            const ci = Math.max(0, YEAR_COLORS.length - years.length + idx);
+            map[yr] = YEAR_COLORS[ci % YEAR_COLORS.length];
+          });
+          return { years, map };
+        };
+
+        const drawEpsGrossCombo = (canvasId, title, items, hoverIdx = -1) => {
           const cv = document.getElementById(canvasId);
           if (!cv || !items.length) return;
+          cv.style.touchAction = 'none';
           const rect = cv.getBoundingClientRect();
           if (rect.width < 40 || rect.height < 40) return;
           const dpr = window.devicePixelRatio || 1;
@@ -8227,49 +8253,82 @@
           cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
           const ctx = cv.getContext('2d');
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const padL = 38, padR = 42, padT = 26, padB = 22;
+          const padL = 38, padR = 42, padT = 30, padB = 22;
           const pW = W - padL - padR, pH = H - padT - padB;
           const ordered = [...items].reverse();
+          const n = ordered.length;
+          const focusIdx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : (n - 1);
           const epsVals = ordered.map(q => Number(q.eps || 0));
           const gmRaw = ordered.map(q => (q.gm !== null && q.gm !== undefined && Number.isFinite(Number(q.gm))) ? Number(q.gm) : null);
           const gmValid = gmRaw.filter(v => v !== null);
+          const yrOf = q => String(q.q || '').slice(0, 4);
+          const { years, map: yrColor } = getYearColorMap(ordered, yrOf);
 
-          const maxE = Math.max(0.01, ...epsVals) * 1.1;
-          const minE = Math.min(0, ...epsVals) * (Math.min(0, ...epsVals) < 0 ? 1.1 : 1);
+          const maxE = Math.max(0.01, ...epsVals) * 1.14;
+          const minE = Math.min(0, ...epsVals) * (Math.min(0, ...epsVals) < 0 ? 1.14 : 1);
           const spanE = (maxE - minE) || 1;
           const yE = v => padT + ((maxE - v) / spanE) * pH;
           const yZ = yE(0);
 
           ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
-          ctx.fillText(title, 8, 15);
-          ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
-          ctx.fillStyle = '#ef5350'; ctx.fillText('■EPS(Y1)', W - 118, 15);
-          ctx.fillStyle = '#facc15'; ctx.fillText('●毛利率(Y2)', W - 64, 15);
+          const curQ = ordered[focusIdx];
+          const curEps = epsVals[focusIdx];
+          const curGm = gmRaw[focusIdx];
+          if (hoverIdx >= 0) {
+            ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            const gmTxt = curGm !== null ? `  毛利 ${curGm.toFixed(1)}%` : '';
+            ctx.fillText(`${curQ.q || ''}  EPS ${curEps.toFixed(2)}元${gmTxt}`, 8, 15);
+          } else {
+            ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
+            ctx.fillText(title, 8, 15);
+            // Year color legend
+            let lx = W - 8;
+            ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('●毛利', lx, 14);
+            lx -= 38;
+            [...years].reverse().slice(0, 5).forEach(yr => {
+              ctx.fillStyle = yrColor[yr];
+              ctx.fillText('■' + yr.slice(2), lx, 14);
+              lx -= 28;
+            });
+            ctx.textAlign = 'left';
+          }
 
-          // Y1 left axis (EPS)
+          // Y1 left axis (EPS) + subtle dashed grid
+          ctx.save();
+          ctx.setLineDash([3, 4]);
+          ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+          ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
+          ctx.restore();
           ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
           ctx.fillText(maxE.toFixed(2), 4, padT + 7);
           ctx.fillText('0.00', 4, Math.min(padT + pH, Math.max(padT + 14, yZ + 3)));
           if (minE < 0) ctx.fillText(minE.toFixed(2), 4, padT + pH);
-
-          // Zero baseline
           ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
 
-          const step = pW / ordered.length, bw = Math.max(2, Math.min(18, step * 0.64));
-          const tickCount = Math.min(5, ordered.length);
+          const step = pW / n, bw = Math.max(3, Math.min(18, step * 0.64));
+          const tickCount = Math.min(5, n);
           const tickSet = new Set();
           if (tickCount === 1) tickSet.add(0);
-          else {
-            for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (ordered.length - 1) / (tickCount - 1)));
-          }
+          else for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (n - 1) / (tickCount - 1)));
 
-          // Bars for EPS (Y1)
+          // Bars for EPS colored by year
           ordered.forEach((it, i) => {
             const v = epsVals[i], x = padL + i * step + (step - bw) / 2;
             const yV = yE(v);
-            ctx.fillStyle = v >= 0 ? 'rgba(239,83,80,0.86)' : 'rgba(38,166,154,0.86)';
+            const baseCol = yrColor[yrOf(it)] || '#38bdf8';
+            ctx.save();
+            ctx.globalAlpha = (hoverIdx >= 0 && i !== focusIdx) ? 0.42 : 0.92;
+            ctx.fillStyle = baseCol;
             ctx.fillRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
+            if (i === focusIdx) {
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
+            }
+            ctx.restore();
             if (tickSet.has(i)) {
               const lbl = String(it.q || '').replace(/^20/, '');
               ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
@@ -8279,7 +8338,18 @@
             }
           });
 
-          // Line overlay for Gross Margin % (Y2)
+          // Crosshair vertical line on hover
+          const fCx = padL + (focusIdx + 0.5) * step;
+          if (hoverIdx >= 0) {
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(fCx, padT); ctx.lineTo(fCx, padT + pH); ctx.stroke();
+            ctx.restore();
+          }
+
+          // Line overlay for Gross Margin % (Y2) with glowing endpoint
           if (gmValid.length > 0) {
             let maxG = Math.max(...gmValid), minG = Math.min(...gmValid);
             const padG = Math.max(2, (maxG - minG) * 0.25);
@@ -8291,34 +8361,58 @@
             ctx.fillText(maxG.toFixed(1) + '%', W - padR + 3, padT + 7);
             ctx.fillText(minG.toFixed(1) + '%', W - padR + 3, padT + pH);
 
-            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8;
+            ctx.save();
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.9;
+            ctx.shadowColor = 'rgba(250,204,21,0.55)'; ctx.shadowBlur = 5;
             ctx.beginPath();
-            let started = false;
+            let started = false, lastGmIdx = -1;
             ordered.forEach((_, i) => {
               const v = gmRaw[i];
               if (v === null) return;
+              lastGmIdx = i;
               const cx = padL + (i + 0.5) * step, cy = yG(v);
               if (!started) { ctx.moveTo(cx, cy); started = true; }
               else ctx.lineTo(cx, cy);
             });
             ctx.stroke();
+            ctx.restore();
 
-            ctx.fillStyle = '#facc15';
-            ordered.forEach((_, i) => {
-              const v = gmRaw[i];
-              if (v === null) return;
-              const cx = padL + (i + 0.5) * step, cy = yG(v);
-              ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
-            });
+            const glowIdx = (curGm !== null) ? focusIdx : lastGmIdx;
+            if (glowIdx >= 0 && gmRaw[glowIdx] !== null) {
+              const gx = padL + (glowIdx + 0.5) * step, gy = yG(gmRaw[glowIdx]);
+              ctx.beginPath(); ctx.arc(gx, gy, 5.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(250,204,21,0.30)'; ctx.fill();
+              ctx.beginPath(); ctx.arc(gx, gy, 3.0, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+              ctx.lineWidth = 1.8; ctx.strokeStyle = '#facc15'; ctx.stroke();
+            }
           } else {
             ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
             ctx.fillText('無毛利率', W - padR + 2, padT + pH / 2);
           }
+
+          cv._finArgs = { title, items };
+          if (!cv._finBound) {
+            cv._finBound = true;
+            const onMove = ev => {
+              const a = cv._finArgs; if (!a) return;
+              const r2 = cv.getBoundingClientRect();
+              const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r2.left;
+              const frac = Math.max(0, Math.min(0.9999, (cx - 38) / Math.max(1, r2.width - 80)));
+              const idx = Math.floor(frac * a.items.length);
+              drawEpsGrossCombo(canvasId, a.title, a.items, idx);
+            };
+            const onLeave = () => { const a = cv._finArgs; if (a) drawEpsGrossCombo(canvasId, a.title, a.items, -1); };
+            cv.addEventListener('mousemove', onMove);
+            cv.addEventListener('touchstart', onMove, { passive: true });
+            cv.addEventListener('touchmove', onMove, { passive: true });
+            cv.addEventListener('mouseleave', onLeave);
+            cv.addEventListener('touchend', onLeave);
+          }
         };
 
-        const drawMiniBar = (canvasId, title, items, valFn, labelFn, unit) => {
+        const drawMiniBar = (canvasId, title, items, valFn, labelFn, unit, hoverIdx = -1) => {
           const cv = document.getElementById(canvasId);
           if (!cv || !items.length) return;
+          cv.style.touchAction = 'none';
           const rect = cv.getBoundingClientRect();
           if (rect.width < 40 || rect.height < 40) return;
           const dpr = window.devicePixelRatio || 1;
@@ -8326,33 +8420,61 @@
           cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
           const ctx = cv.getContext('2d');
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const padL = 8, padR = 44, padT = 24, padB = 22;
+          const padL = 8, padR = 46, padT = 30, padB = 22;
           const pW = W - padL - padR, pH = H - padT - padB;
           const ordered = [...items].reverse();
+          const n = ordered.length;
+          const focusIdx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : (n - 1);
           const vals = ordered.map(valFn);
-          const maxV = Math.max(0.01, ...vals);
+          const yrOf = it => String(it.m || it.q || '').slice(0, 4);
+          const { years, map: yrColor } = getYearColorMap(ordered, yrOf);
+
+          const maxV = Math.max(0.01, ...vals) * 1.1;
           const minV = Math.min(0, ...vals);
           const span = (maxV - minV) || 1;
           const yZ = padT + (maxV / span) * pH;
           ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
-          ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
-          ctx.fillText(title, padL, 15);
+
+          const curIt = ordered[focusIdx];
+          const curVal = vals[focusIdx];
+          if (hoverIdx >= 0) {
+            ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            const yoyTxt = (curIt.yoy !== null && curIt.yoy !== undefined && curIt.yoy !== '-') ? `  YoY ${curIt.yoy}` : '';
+            ctx.fillText(`${curIt.m || ''}  ${curVal.toFixed(2)}${unit}${yoyTxt}`, padL, 15);
+          } else {
+            ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
+            ctx.fillText(title, padL, 15);
+            let lx = W - 6;
+            ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'right';
+            [...years].reverse().slice(0, 6).forEach(yr => {
+              ctx.fillStyle = yrColor[yr];
+              ctx.fillText('■' + yr.slice(2), lx, 14);
+              lx -= 28;
+            });
+            ctx.textAlign = 'left';
+          }
+
           ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
           ctx.fillText(maxV.toFixed(maxV >= 100 ? 0 : 2) + unit, W - padR + 4, padT + 8);
           if (minV < 0) ctx.fillText(minV.toFixed(minV <= -100 ? 0 : 2) + unit, W - padR + 4, padT + pH);
           ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
-          const step = pW / ordered.length, bw = Math.max(2, Math.min(18, step * 0.68));
-          const tickCount = Math.min(5, ordered.length);
+
+          const step = pW / n, bw = Math.max(2, Math.min(18, step * 0.68));
+          const tickCount = Math.min(5, n);
           const tickSet = new Set();
           if (tickCount === 1) tickSet.add(0);
-          else {
-            for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (ordered.length - 1) / (tickCount - 1)));
-          }
+          else for (let k = 0; k < tickCount; k++) tickSet.add(Math.round(k * (n - 1) / (tickCount - 1)));
+
           ordered.forEach((it, i) => {
             const v = vals[i], x = padL + i * step + (step - bw) / 2;
             const yV = padT + ((maxV - v) / span) * pH;
-            ctx.fillStyle = v >= 0 ? '#ef5350' : '#26a69a';
+            const col = yrColor[yrOf(it)] || '#38bdf8';
+            ctx.save();
+            ctx.globalAlpha = (hoverIdx >= 0 && i !== focusIdx) ? 0.38 : 0.9;
+            ctx.fillStyle = col;
             ctx.fillRect(x, Math.min(yV, yZ), bw, Math.max(1.5, Math.abs(yZ - yV)));
+            ctx.restore();
             if (tickSet.has(i)) {
               const lbl = labelFn(it);
               ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace';
@@ -8361,6 +8483,41 @@
               ctx.fillText(lbl, tx, H - 6);
             }
           });
+
+          // Crosshair + glowing endpoint on latest/hovered bar
+          const fCx = padL + (focusIdx + 0.5) * step;
+          const fCy = padT + ((maxV - curVal) / span) * pH;
+          const fCol = yrColor[yrOf(curIt)] || '#fb7185';
+          if (hoverIdx >= 0) {
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(fCx, padT); ctx.lineTo(fCx, padT + pH); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.beginPath(); ctx.arc(fCx, fCy, 5.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
+          ctx.beginPath(); ctx.arc(fCx, fCy, 2.8, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+          ctx.lineWidth = 1.8; ctx.strokeStyle = fCol; ctx.stroke();
+
+          cv._miniArgs = { title, items, valFn, labelFn, unit };
+          if (!cv._miniBound) {
+            cv._miniBound = true;
+            const onMove = ev => {
+              const a = cv._miniArgs; if (!a) return;
+              const r2 = cv.getBoundingClientRect();
+              const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r2.left;
+              const frac = Math.max(0, Math.min(0.9999, (cx - 8) / Math.max(1, r2.width - 54)));
+              const idx = Math.floor(frac * a.items.length);
+              drawMiniBar(canvasId, a.title, a.items, a.valFn, a.labelFn, a.unit, idx);
+            };
+            const onLeave = () => { const a = cv._miniArgs; if (a) drawMiniBar(canvasId, a.title, a.items, a.valFn, a.labelFn, a.unit, -1); };
+            cv.addEventListener('mousemove', onMove);
+            cv.addEventListener('touchstart', onMove, { passive: true });
+            cv.addEventListener('touchmove', onMove, { passive: true });
+            cv.addEventListener('mouseleave', onLeave);
+            cv.addEventListener('touchend', onLeave);
+          }
         };
         const qChart = qList.slice(0, 20);
         const rChart = rList.slice(0, 60);
@@ -8433,12 +8590,12 @@
       const { bigMin, smallMax } = getThresholds();
       const isCumLine = (activeChipLineKey === 'mainCum' || activeChipLineKey === 'instCum');
 
-      const barVals = bars.map(b => b[activeChipBarKey] || 0);
+      const barVals = bars.map(b => activeChipBarKey === 'mainNet' ? ((b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : (b.inst || 0)) : (b[activeChipBarKey] || 0));
       let rawLineVals;
       if (isCumLine) {
         const srcK = activeChipLineKey === 'mainCum' ? 'mainNet' : 'inst';
         let acc = 0;
-        rawLineVals = bars.map(b => { acc += Number(b[srcK] || 0); return acc; });
+        rawLineVals = bars.map(b => { const v = srcK === 'mainNet' ? ((b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : (b.inst || 0)) : (b[srcK] || 0); acc += Number(v || 0); return acc; });
       } else {
         rawLineVals = bars.map(b => {
           if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
@@ -8517,7 +8674,7 @@
       if (Array.isArray(s.tdccHistory)) {
         s.tdccHistory.forEach(item => {
           if (item && item.date && Array.isArray(item.bins) && item.bins.length === 15) {
-            byWeek.set(String(item.date).slice(0, 10), item.bins);
+            byWeek.set(String(item.date).slice(0, 10), { bins: item.bins, cnts: Array.isArray(item.cnts) && item.cnts.length === 15 ? item.cnts : null });
           }
         });
       }
@@ -8537,14 +8694,14 @@
           const wk = isoWeekKey(b.date);
           if (!wkSeen.has(wk)) {
             wkSeen.add(wk);
-            byWeek.set(String(b.date).slice(0, 10), b.tdcc);
+            byWeek.set(String(b.date).slice(0, 10), { bins: b.tdcc, cnts: Array.isArray(b.tdccCnt) && b.tdccCnt.length === 15 ? b.tdccCnt : null });
           }
         }
       });
       return Array.from(byWeek.entries())
         .sort((a, b) => a[0].localeCompare(b[0]))
         .slice(-52)
-        .map(([date, bins]) => ({ date, bins }));
+        .map(([date, obj]) => ({ date, bins: obj.bins, cnts: obj.cnts }));
     }
 
     function drawTdccWeeklyChart(s, hoverIdx = -1) {
@@ -8566,7 +8723,7 @@
       const sumEl = document.getElementById('tdccModalSummary');
 
       if (!weeks.length) {
-        ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif';
         ctx.fillText('尚無集保週資料', 18, H / 2);
         if (metaEl) metaEl.textContent = '0 週';
         if (kpiEl) kpiEl.innerHTML = '';
@@ -8575,128 +8732,120 @@
       }
 
       const bigArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).big || 0));
-      const smlArr = weeks.map(w => Number(calcTdccPct(w.bins, bigMin, smallMax).small || 0));
+      const totArr = weeks.map(w => {
+        const c = calcTdccCnt(w.cnts, bigMin, smallMax);
+        return c.total !== null ? c.total : null;
+      });
+      const validTot = totArr.filter(v => v !== null && v > 0);
+      const hasTot = validTot.length > 0;
       const n = weeks.length;
       const focusIdx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : (n - 1);
       if (metaEl) metaEl.textContent = `${n} 週`;
 
-      const bCur = bigArr[focusIdx], sCur = smlArr[focusIdx];
+      const bCur = bigArr[focusIdx];
       const bDiff = focusIdx >= 1 ? (bCur - bigArr[focusIdx - 1]) : null;
-      const sDiff = focusIdx >= 1 ? (sCur - smlArr[focusIdx - 1]) : null;
-      const bYrHi = Math.max(...bigArr), bYrLo = Math.min(...bigArr);
-      const sYrHi = Math.max(...smlArr), sYrLo = Math.min(...smlArr);
-      const fmtDeltaBadge = v => {
-        if (v === null) return '<span style="font-size:0.65rem;color:#64748b;">首週</span>';
-        const up = v >= 0;
-        const bg = up ? 'rgba(244,63,94,0.16)' : 'rgba(16,185,129,0.16)';
-        const fg = up ? '#fda4af' : '#6ee7b7';
-        return `<span style="background:${bg};color:${fg};border-radius:999px;padding:1px 6px;font-size:0.66rem;font-weight:700;">${up ? '+' : ''}${v.toFixed(2)}%</span>`;
-      };
+      const tCur = totArr[focusIdx];
+      const tPrev = focusIdx >= 1 ? totArr[focusIdx - 1] : null;
+      const tDiff = (tCur !== null && tPrev !== null) ? (tCur - tPrev) : null;
+
+      const fmtPctD = v => v === null ? '' : `<span style="font-size:0.68rem;font-weight:700;color:${v >= 0 ? '#fb7185' : '#34d399'};">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+      const fmtIntD = v => v === null ? '' : `<span style="font-size:0.68rem;font-weight:700;color:${v >= 0 ? '#fb7185' : '#34d399'};">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('en-US')}</span>`;
+
       if (kpiEl) {
         kpiEl.innerHTML = `
-          <div style="background:linear-gradient(135deg,rgba(251,113,133,0.12),rgba(15,23,42,0.7));border:1px solid rgba(251,113,133,0.28);border-radius:10px;padding:8px 10px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-              <span style="font-size:0.68rem;color:#fda4af;font-weight:700;">大戶 ≥${bigMin}張</span>
-              ${fmtDeltaBadge(bDiff)}
+          <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:0.68rem;color:#94a3b8;">大戶持股比 ≥${bigMin}張</span>
+              ${fmtPctD(bDiff)}
             </div>
-            <div style="font-size:1.18rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px;">${bCur.toFixed(2)}<span style="font-size:0.72rem;color:#fda4af;margin-left:1px;">%</span></div>
-            <div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">年區間 ${bYrLo.toFixed(1)}% ～ ${bYrHi.toFixed(1)}%</div>
+            <div style="font-size:1.12rem;font-weight:800;color:#fb7185;font-variant-numeric:tabular-nums;margin-top:2px;">${bCur.toFixed(2)}<span style="font-size:0.72rem;margin-left:1px;">%</span></div>
           </div>
-          <div style="background:linear-gradient(135deg,rgba(56,189,248,0.12),rgba(15,23,42,0.7));border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:8px 10px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-              <span style="font-size:0.68rem;color:#7dd3fc;font-weight:700;">散戶 ≤${smallMax}張</span>
-              ${fmtDeltaBadge(sDiff)}
+          <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:0.68rem;color:#94a3b8;">總股東人數</span>
+              ${fmtIntD(tDiff)}
             </div>
-            <div style="font-size:1.18rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px;">${sCur.toFixed(2)}<span style="font-size:0.72rem;color:#7dd3fc;margin-left:1px;">%</span></div>
-            <div style="font-size:0.64rem;color:#94a3b8;margin-top:2px;">年區間 ${sYrLo.toFixed(1)}% ～ ${sYrHi.toFixed(1)}%</div>
+            <div style="font-size:1.12rem;font-weight:800;color:#38bdf8;font-variant-numeric:tabular-nums;margin-top:2px;">${tCur !== null ? Math.round(tCur).toLocaleString('en-US') : '<span style="font-size:0.76rem;color:#64748b;">同步中</span>'}</div>
           </div>`;
       }
 
-      const padL = 44, padR = 44, padT = 16, padB = 26;
+      const padL = 42, padR = hasTot ? 44 : 16, padT = 16, padB = 24;
       const plotW = W - padL - padR, plotH = H - padT - padB;
-      const bPad = Math.max(1.2, (bYrHi - bYrLo) * 0.18);
-      const sPad = Math.max(1.2, (sYrHi - sYrLo) * 0.18);
+      const bYrHi = Math.max(...bigArr), bYrLo = Math.min(...bigArr);
+      const bPad = Math.max(1.0, (bYrHi - bYrLo) * 0.16);
       const bLoA = Math.max(0, bYrLo - bPad), bHiA = bYrHi + bPad;
-      const sLoA = Math.max(0, sYrLo - sPad), sHiA = sYrHi + sPad;
       const yBig = v => padT + (bHiA - v) / (bHiA - bLoA || 1) * plotH;
-      const ySml = v => padT + (sHiA - v) / (sHiA - sLoA || 1) * plotH;
-      const xOf = i => n === 1 ? (padL + plotW / 2) : (padL + (i / (n - 1)) * plotW);
 
-      // Dashed horizontal grid + 4 dual Y-axis ticks
+      const tMax = hasTot ? Math.max(...validTot) * 1.12 : 1;
+      const tMin = hasTot ? Math.max(0, Math.min(...validTot) * 0.85) : 0;
+      const yTot = v => padT + (tMax - v) / ((tMax - tMin) || 1) * plotH;
+      const stepX = plotW / Math.max(1, n);
+      const xOf = i => n === 1 ? (padL + plotW / 2) : (padL + (i + 0.5) * stepX);
+      const bw = Math.max(2, Math.min(12, stepX * 0.62));
+
+      const fmtPeopleAxis = v => v >= 10000 ? (v / 10000).toFixed(1) + '萬' : (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(Math.round(v)));
+
+      // Clean subtle horizontal gridlines
       ctx.save();
-      ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.10)';
       ctx.lineWidth = 1;
       ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
       for (let g = 0; g <= 3; g++) {
         const frac = g / 3;
         const yy = padT + frac * plotH;
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
-        const bv = bHiA - frac * (bHiA - bLoA);
-        const sv = sHiA - frac * (sHiA - sLoA);
-        ctx.fillStyle = 'rgba(253,164,175,0.82)';
+        ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'right';
-        ctx.fillText(bv.toFixed(1) + '%', padL - 5, yy + 3);
-        ctx.fillStyle = 'rgba(125,211,252,0.82)';
-        ctx.textAlign = 'left';
-        ctx.fillText(sv.toFixed(1) + '%', W - padR + 5, yy + 3);
+        ctx.fillText((bHiA - frac * (bHiA - bLoA)).toFixed(1) + '%', padL - 5, yy + 3);
+        if (hasTot) {
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'left';
+          ctx.fillText(fmtPeopleAxis(tMax - frac * (tMax - tMin)), W - padR + 5, yy + 3);
+        }
       }
       ctx.restore();
 
-      const drawAreaLine = (arr, yFn, strokeCol, gradTop, gradBot) => {
-        if (n >= 2) {
-          const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-          grad.addColorStop(0, gradTop);
-          grad.addColorStop(1, gradBot);
-          ctx.beginPath();
-          arr.forEach((v, i) => {
-            const x = xOf(i), y = yFn(v);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          });
-          ctx.lineTo(xOf(n - 1), padT + plotH);
-          ctx.lineTo(xOf(0), padT + plotH);
-          ctx.closePath();
-          ctx.fillStyle = grad;
-          ctx.fill();
-        }
-        ctx.save();
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 2.2;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.shadowColor = strokeCol;
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        arr.forEach((v, i) => {
-          const x = xOf(i), y = yFn(v);
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      // Bars: 總股東人數
+      if (hasTot) {
+        totArr.forEach((v, i) => {
+          if (v === null || v <= 0) return;
+          const x = xOf(i) - bw / 2;
+          const y = yTot(v);
+          const bh = Math.max(2, (padT + plotH) - y);
+          ctx.fillStyle = (i === focusIdx) ? 'rgba(56,189,248,0.72)' : 'rgba(56,189,248,0.26)';
+          ctx.fillRect(x, y, bw, bh);
         });
-        ctx.stroke();
-        ctx.restore();
-      };
+      }
 
-      drawAreaLine(smlArr, ySml, '#38bdf8', 'rgba(56,189,248,0.22)', 'rgba(56,189,248,0.0)');
-      drawAreaLine(bigArr, yBig, '#fb7185', 'rgba(251,113,133,0.28)', 'rgba(251,113,133,0.0)');
+      // Line: 大戶持股比 (%)
+      ctx.save();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      bigArr.forEach((v, i) => {
+        const x = xOf(i), y = yBig(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
 
-      // Crosshair / active point highlight
-      const fx = xOf(focusIdx);
+      // Active crosshair & clean dot
+      const fx = xOf(focusIdx), fy = yBig(bCur);
       if (hoverIdx >= 0 && hoverIdx < n) {
         ctx.save();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+        ctx.strokeStyle = 'rgba(226,232,240,0.38)';
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(fx, padT); ctx.lineTo(fx, padT + plotH); ctx.stroke();
         ctx.restore();
       }
-      const drawDot = (x, y, col) => {
-        ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fillStyle = col.replace('1)', '0.28)'); ctx.fill();
-        ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
-      };
-      drawDot(fx, ySml(sCur), 'rgba(56,189,248,1)');
-      drawDot(fx, yBig(bCur), 'rgba(251,113,133,1)');
+      ctx.beginPath(); ctx.arc(fx, fy, 5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(251,113,133,0.28)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, 2.8, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = '#fb7185'; ctx.stroke();
 
-      // X-axis weekly labels
+      // X-axis labels
       const xStep = Math.max(1, Math.round(n / 5));
       ctx.fillStyle = '#64748b';
       ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -8704,14 +8853,12 @@
       weeks.forEach((w, i) => {
         if (i === 0 || i === n - 1 || (i % xStep === 0 && n - 1 - i > xStep * 0.45)) {
           const x = Math.max(padL + 12, Math.min(W - padR - 12, xOf(i)));
-          ctx.fillText(w.date.slice(2, 7).replace('-', '/'), x, H - 7);
+          ctx.fillText(w.date.slice(2, 7).replace('-', '/'), x, H - 6);
         }
       });
 
       if (sumEl) {
-        const wDate = weeks[focusIdx].date;
-        const spanTxt = `${weeks[0].date} ～ ${weeks[n - 1].date}`;
-        sumEl.innerHTML = `<span>${hoverIdx >= 0 ? '檢視週次' : '最新週次'}：<b style="color:#e2e8f0;">${wDate}</b></span><span style="color:#64748b;">區間 ${spanTxt}</span>`;
+        sumEl.innerHTML = `<span>${hoverIdx >= 0 ? '檢視週次' : '最新週次'}：<b style="color:#e2e8f0;">${weeks[focusIdx].date}</b></span><span>區間 ${weeks[0].date} ～ ${weeks[n - 1].date}</span>`;
       }
 
       if (!canvas._tdccTouchBound) {
@@ -8723,8 +8870,9 @@
           if (!ws.length) return;
           const r2 = canvas.getBoundingClientRect();
           const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r2.left;
-          const frac = Math.max(0, Math.min(1, (cx - 44) / Math.max(1, r2.width - 88)));
-          const idx = Math.round(frac * (ws.length - 1));
+          const padR2 = ws.some(w => Array.isArray(w.cnts)) ? 44 : 16;
+          const frac = Math.max(0, Math.min(1, (cx - 42) / Math.max(1, r2.width - 42 - padR2)));
+          const idx = Math.min(ws.length - 1, Math.floor(frac * ws.length));
           drawTdccWeeklyChart(st, idx);
         };
         const onLeave = () => { if (window._tdccModalStock) drawTdccWeeklyChart(window._tdccModalStock, -1); };
