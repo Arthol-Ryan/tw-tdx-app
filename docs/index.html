@@ -2962,7 +2962,11 @@
         l2DenomAmt: (typeof b.l2DenomAmt === 'number' ? b.l2DenomAmt : null),
         dayTradeVol: (typeof b.dayTradeVol === 'number' ? b.dayTradeVol : null),
         dayTradeAmt: (typeof b.dayTradeAmt === 'number' ? b.dayTradeAmt : null),
-        dayTradeRatio: (typeof b.dayTradeRatio === 'number' ? b.dayTradeRatio : null)
+        dayTradeRatio: (typeof b.dayTradeRatio === 'number' ? b.dayTradeRatio : null),
+        marginBal: (typeof b.marginBal === 'number' ? b.marginBal : null),
+        marginNet: (typeof b.marginNet === 'number' ? b.marginNet : null),
+        shortBal: (typeof b.shortBal === 'number' ? b.shortBal : null),
+        shortNet: (typeof b.shortNet === 'number' ? b.shortNet : null)
       }));
       let out = base;
       if (tf === '1w' || tf === '1M') {
@@ -2978,6 +2982,10 @@
             if (typeof b.dayTradeAmt === 'number') acc.dayTradeAmt = (acc.dayTradeAmt || 0) + b.dayTradeAmt;
             if (typeof b.l2DenomAmt === 'number') acc.l2DenomAmt = (acc.l2DenomAmt || 0) + b.l2DenomAmt;
             if (acc.volume > 0 && typeof acc.dayTradeVol === 'number') acc.dayTradeRatio = +(Math.min(100, acc.dayTradeVol / acc.volume * 100)).toFixed(2);
+            if (typeof b.marginNet === 'number') acc.marginNet = (acc.marginNet || 0) + b.marginNet;
+            if (typeof b.marginBal === 'number') acc.marginBal = b.marginBal;
+            if (typeof b.shortNet === 'number') acc.shortNet = (acc.shortNet || 0) + b.shortNet;
+            if (typeof b.shortBal === 'number') acc.shortBal = b.shortBal;
           }
         }
         if (acc) grouped.push(acc);
@@ -4320,6 +4328,9 @@
               { id: 'BIG', name: '大戶持股%' },
               { id: 'SMALL', name: '散戶持股%' },
               { id: 'INST', name: '三大法人' },
+              { id: 'MARGIN', name: '融資 (增減+餘額)' },
+              { id: 'SHORT', name: '融券 (增減+餘額)' },
+              { id: 'SM_RATIO', name: '資券比 (%)' },
               { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
@@ -6692,6 +6703,73 @@
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
             ctx.stroke();
           });
+        } else if (slotType === 'MARGIN' || slotType === 'SHORT') {
+          const isM = (slotType === 'MARGIN');
+          const netK = isM ? 'marginNet' : 'shortNet';
+          const balK = isM ? 'marginBal' : 'shortBal';
+          const curNet = Number(cur[netK] || 0);
+          const curBal = (typeof cur[balK] === 'number') ? cur[balK] : null;
+          drawSubHeader(
+            top,
+            isM ? '融資' : '融券',
+            `增減:${curNet >= 0 ? '+' : ''}${Math.round(curNet).toLocaleString()}張  餘額:${curBal !== null ? Math.round(curBal).toLocaleString() + '張' : '-'}`
+          );
+          const netArr = bars.map(b => Number(b[netK] || 0));
+          const balArr = bars.map(b => (typeof b[balK] === 'number' ? b[balK] : null));
+          const mAbs = Math.max(10, ...netArr.map(Math.abs)) * 1.15;
+          const yN = v => top + (mAbs - v) / (2 * mAbs) * h, y0 = yN(0);
+          ctx.strokeStyle = 'rgba(139,148,158,0.22)';
+          ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+          bars.forEach((b, i) => {
+            const v = netArr[i], yv = yN(v);
+            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
+            ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
+          });
+          const validBal = balArr.filter(v => v !== null);
+          if (validBal.length) {
+            const bMax = Math.max(...validBal), bMin = Math.min(...validBal);
+            const bPad = Math.max(5, (bMax - bMin) * 0.2);
+            const yB = v => top + ((bMax + bPad) - v) / ((bMax - bMin) + 2 * bPad || 1) * h;
+            ctx.fillStyle = '#facc15'; ctx.font = '9px monospace';
+            ctx.fillText(Math.round(bMax).toLocaleString('en-US'), W - padR + 4, top + 9);
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4; ctx.beginPath();
+            let st = false;
+            balArr.forEach((v, i) => {
+              if (v === null) return;
+              const x = xB(i), y = yB(v);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+        } else if (slotType === 'SM_RATIO') {
+          const rArr = bars.map(b => {
+            const mb = Number(b.marginBal || 0), sb = Number(b.shortBal || 0);
+            return mb > 0 ? +(sb / mb * 100).toFixed(2) : null;
+          });
+          const curMb = Number(cur.marginBal || 0), curSb = Number(cur.shortBal || 0);
+          const curR = curMb > 0 ? (curSb / curMb * 100) : null;
+          drawSubHeader(
+            top,
+            '資券比',
+            `${curR !== null ? curR.toFixed(2) + '%' : '-'}  融券:${curSb.toLocaleString()}  融資:${curMb.toLocaleString()}`
+          );
+          const validR = rArr.filter(v => v !== null);
+          if (validR.length) {
+            const rMax = Math.max(1, ...validR) * 1.15;
+            const rMin = Math.max(0, Math.min(...validR) * 0.85);
+            const yR = v => top + (rMax - v) / ((rMax - rMin) || 1) * h;
+            ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+            ctx.fillText(rMax.toFixed(1) + '%', W - padR + 4, top + 9);
+            ctx.fillText(rMin.toFixed(1) + '%', W - padR + 4, top + h - 2);
+            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6; ctx.beginPath();
+            let st = false;
+            rArr.forEach((v, i) => {
+              if (v === null) return;
+              const x = xB(i), y = yR(v);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
           if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
@@ -7628,6 +7706,73 @@
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
             ctx.stroke();
           });
+        } else if (slotType === 'MARGIN' || slotType === 'SHORT') {
+          const isM = (slotType === 'MARGIN');
+          const netK = isM ? 'marginNet' : 'shortNet';
+          const balK = isM ? 'marginBal' : 'shortBal';
+          const curNet = Number(cur[netK] || 0);
+          const curBal = (typeof cur[balK] === 'number') ? cur[balK] : null;
+          drawSubHeader(
+            top,
+            isM ? '融資' : '融券',
+            `增減:${curNet >= 0 ? '+' : ''}${Math.round(curNet).toLocaleString()}張  餘額:${curBal !== null ? Math.round(curBal).toLocaleString() + '張' : '-'}`
+          );
+          const netArr = bars.map(b => Number(b[netK] || 0));
+          const balArr = bars.map(b => (typeof b[balK] === 'number' ? b[balK] : null));
+          const mAbs = Math.max(10, ...netArr.map(Math.abs)) * 1.15;
+          const yN = v => top + (mAbs - v) / (2 * mAbs) * h, y0 = yN(0);
+          ctx.strokeStyle = 'rgba(139,148,158,0.22)';
+          ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+          bars.forEach((b, i) => {
+            const v = netArr[i], yv = yN(v);
+            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
+            ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
+          });
+          const validBal = balArr.filter(v => v !== null);
+          if (validBal.length) {
+            const bMax = Math.max(...validBal), bMin = Math.min(...validBal);
+            const bPad = Math.max(5, (bMax - bMin) * 0.2);
+            const yB = v => top + ((bMax + bPad) - v) / ((bMax - bMin) + 2 * bPad || 1) * h;
+            ctx.fillStyle = '#facc15'; ctx.font = '9px monospace';
+            ctx.fillText(Math.round(bMax).toLocaleString('en-US'), W - padR + 4, top + 9);
+            ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4; ctx.beginPath();
+            let st = false;
+            balArr.forEach((v, i) => {
+              if (v === null) return;
+              const x = xB(i), y = yB(v);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+        } else if (slotType === 'SM_RATIO') {
+          const rArr = bars.map(b => {
+            const mb = Number(b.marginBal || 0), sb = Number(b.shortBal || 0);
+            return mb > 0 ? +(sb / mb * 100).toFixed(2) : null;
+          });
+          const curMb = Number(cur.marginBal || 0), curSb = Number(cur.shortBal || 0);
+          const curR = curMb > 0 ? (curSb / curMb * 100) : null;
+          drawSubHeader(
+            top,
+            '資券比',
+            `${curR !== null ? curR.toFixed(2) + '%' : '-'}  融券:${curSb.toLocaleString()}  融資:${curMb.toLocaleString()}`
+          );
+          const validR = rArr.filter(v => v !== null);
+          if (validR.length) {
+            const rMax = Math.max(1, ...validR) * 1.15;
+            const rMin = Math.max(0, Math.min(...validR) * 0.85);
+            const yR = v => top + (rMax - v) / ((rMax - rMin) || 1) * h;
+            ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+            ctx.fillText(rMax.toFixed(1) + '%', W - padR + 4, top + 9);
+            ctx.fillText(rMin.toFixed(1) + '%', W - padR + 4, top + h - 2);
+            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6; ctx.beginPath();
+            let st = false;
+            rArr.forEach((v, i) => {
+              if (v === null) return;
+              const x = xB(i), y = yR(v);
+              if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
           if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
@@ -8054,7 +8199,8 @@
           { k: 'foreign', label: '外資' },
           { k: 'trust', label: '投信' },
           { k: 'dealer', label: '自營' },
-          { k: 'mainNet', label: '主力' }
+          { k: 'mainNet', label: '主力' },
+          { k: 'marginNet', label: '資券' }
         ];
         box.innerHTML = `
           <div class="chip-bar-ctrl">
@@ -8070,6 +8216,9 @@
               <option value="instCum" ${activeChipLineKey === 'instCum' ? 'selected' : ''}>折線：三大60日累計(張)</option>
               <option value="big" ${activeChipLineKey === 'big' ? 'selected' : ''}>折線：大戶≥${bigMin}張%</option>
               <option value="small" ${activeChipLineKey === 'small' ? 'selected' : ''}>折線：散戶≤${smallMax}張%</option>
+              <option value="marginBal" ${activeChipLineKey === 'marginBal' ? 'selected' : ''}>折線：融資餘額(張)</option>
+              <option value="shortBal" ${activeChipLineKey === 'shortBal' ? 'selected' : ''}>折線：融券餘額(張)</option>
+              <option value="smRatio" ${activeChipLineKey === 'smRatio' ? 'selected' : ''}>折線：資券比%</option>
             </select>
             <select id="infoBigSel" style="background:#000;color:#fde68a;border:1px solid var(--border);border-radius:5px;padding:2px 5px;font-size:0.7rem;" title="大戶門檻">
               ${[200,400,600,800,1000].map(v => `<option value="${v}" ${v === bigMin ? 'selected' : ''}>大戶≥${v}張</option>`).join('')}
@@ -8080,7 +8229,7 @@
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap chip-tbl-scroll"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th><th>大戶人數</th><th>散戶人數</th><th>總人數</th></tr></thead>
+            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>融資±</th><th>融資餘</th><th>融券±</th><th>融券餘</th><th>資券比</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th><th>大戶人數</th><th>散戶人數</th><th>總人數</th></tr></thead>
             <tbody>${rev.map(b => {
               const td = calcTdccPct(b.tdcc, bigMin, smallMax);
               const tc = calcTdccCnt(b.tdccCnt, bigMin, smallMax);
@@ -8089,11 +8238,12 @@
               const bigTxt = td.big !== null ? td.big + '%' : '-';
               const smlTxt = td.small !== null ? td.small + '%' : '-';
               const mnVal = (b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : b.inst;
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
+              const smR = (Number(b.marginBal || 0) > 0 && b.shortBal !== null && b.shortBal !== undefined) ? (Number(b.shortBal) / Number(b.marginBal) * 100) : null;
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmt(b.marginNet)}</td><td>${fmtInt(b.marginBal)}</td><td>${fmt(b.shortNet)}</td><td>${fmtInt(b.shortBal)}</td><td>${fmtPct(smR)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
             }).join('')}</tbody>
           </table></div>`;
 
-        const pillToLine = { foreign: 'foreignPct', trust: 'trustPct', dealer: 'dealerPct', mainNet: 'mainCum', inst: 'instCum' };
+        const pillToLine = { foreign: 'foreignPct', trust: 'trustPct', dealer: 'dealerPct', mainNet: 'mainCum', inst: 'instCum', marginNet: 'marginBal' };
         box.querySelectorAll('.bar-pill').forEach(btn => {
           btn.addEventListener('click', () => {
             activeChipBarKey = btn.dataset.barkey;
@@ -8592,6 +8742,7 @@
       const step = plotW / n, bw = Math.max(2, step * 0.62);
       const { bigMin, smallMax } = getThresholds();
       const isCumLine = (activeChipLineKey === 'mainCum' || activeChipLineKey === 'instCum');
+      const isLotLine = (isCumLine || activeChipLineKey === 'marginBal' || activeChipLineKey === 'shortBal');
 
       const barVals = bars.map(b => activeChipBarKey === 'mainNet' ? ((b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : (b.inst || 0)) : (b[activeChipBarKey] || 0));
       let rawLineVals;
@@ -8603,6 +8754,10 @@
         rawLineVals = bars.map(b => {
           if (activeChipLineKey === 'big') return calcTdccPct(b.tdcc, bigMin, smallMax).big;
           if (activeChipLineKey === 'small') return calcTdccPct(b.tdcc, bigMin, smallMax).small;
+          if (activeChipLineKey === 'smRatio') {
+            const mb = Number(b.marginBal || 0), sb = Number(b.shortBal || 0);
+            return mb > 0 ? +(sb / mb * 100).toFixed(2) : null;
+          }
           const v = b[activeChipLineKey];
           return (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : null;
         });
@@ -8630,7 +8785,7 @@
       ctx.fillText('-' + Math.round(mAbs), 4, padT + plotH);
 
       ctx.fillStyle = '#facc15';
-      const fmtR = v => isCumLine ? ((v >= 0 ? '+' : '') + Math.round(v)) : (v.toFixed(1) + '%');
+      const fmtR = v => isLotLine ? (isCumLine && v >= 0 ? '+' + Math.round(v) : String(Math.round(v))) : (v.toFixed(1) + '%');
       ctx.fillText(fmtR(lMax), W - padR + 2, padT + 7);
       ctx.fillText(fmtR(lMin), W - padR + 2, padT + plotH);
 
@@ -8686,11 +8841,11 @@
       ctx.lineWidth = 1.8; ctx.strokeStyle = '#facc15'; ctx.stroke();
 
       // Dynamic top readout
-      const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人' };
-      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計' })[activeChipLineKey] || '持股';
+      const barNames = { foreign: '外資', trust: '投信', dealer: '自營', mainNet: '主力', inst: '三大法人', marginNet: '融資增減' };
+      const lName = ({ big: '大戶持股', small: '散戶持股', foreignPct: '外資持股', trustPct: '投信持股', dealerPct: '自營持股', mainCum: '主力累計', instCum: '三大累計', marginBal: '融資餘額', shortBal: '融券餘額', smRatio: '資券比' })[activeChipLineKey] || '持股';
       const curBarVal = Number(barVals[focusIdx] || 0);
       const curLineVal = Number(lineVals[focusIdx] || 0);
-      const lineTxt = isCumLine ? `${curLineVal >= 0 ? '+' : ''}${Math.round(curLineVal).toLocaleString()}張` : `${curLineVal.toFixed(2)}%`;
+      const lineTxt = isLotLine ? `${isCumLine && curLineVal >= 0 ? '+' : ''}${Math.round(curLineVal).toLocaleString()}張` : `${curLineVal.toFixed(2)}%`;
 
       ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
       if (hoverIdx >= 0) {
