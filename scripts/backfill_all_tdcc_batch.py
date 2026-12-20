@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """
-全市場 (2,339 檔) 集保 51 週歷史 + dailyBars.tdcc 同步斷點續傳批次爬蟲
-======================================================================
-- 自動掃描 docs/data/stocks/*.json，跳過已經有 >= 45 週 tdccHistory 的個股
-- 每次執行處理 --batch-size 檔（預設 150 檔，4 執行緒並發，約 10~15 分鐘）
-- 同時把 51 週集保寫入 payload["tdccHistory"]，並把每週 bins 精準同步至對應日期的 dailyBars[i]["tdcc"]
+全市場 (2,339 檔) 集保 51 週歷史（含 15 級距持股% + 人數）與 dailyBars 同步斷點續傳批次爬蟲
 """
 
 from __future__ import annotations
@@ -20,6 +16,7 @@ from typing import Any
 import requests
 
 TDCC_URL = "https://www.tdcc.com.tw/portal/zh/smWeb/qryStock"
+PRIORITY_CODES = ["3006", "8112", "5410", "2316", "8261", "2472", "2610", "8028"]
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -51,9 +48,11 @@ def sync_tdcc_to_bars(bars: list[dict[str, Any]], hist: list[dict[str, Any]]) ->
             hi += 1
         if hist[hi]["date"] <= d:
             b["tdcc"] = hist[hi]["bins"]
+            if isinstance(hist[hi].get("cnts"), list) and len(hist[hi]["cnts"]) == 15:
+                b["tdccCnt"] = hist[hi]["cnts"]
 
 
-def fetch_one_stock_tdcc(code: str, max_weeks: int = 52, delay: float = 0.22) -> tuple[str, list[dict[str, Any]]]:
+def fetch_one_stock_tdcc(code: str, max_weeks: int = 52, delay: float = 0.20) -> tuple[str, list[dict[str, Any]]]:
     session = requests.Session()
     session.headers.update({"User-Agent": UA})
     try:
@@ -76,7 +75,7 @@ def fetch_one_stock_tdcc(code: str, max_weeks: int = 52, delay: float = 0.22) ->
             "stockNo": code,
             "stockName": "",
         }
-        for attempt in range(3):
+        for _ in range(3):
             try:
                 r = session.post(TDCC_URL, data=payload, timeout=18)
                 r.raise_for_status()
@@ -88,12 +87,14 @@ def fetch_one_stock_tdcc(code: str, max_weeks: int = 52, delay: float = 0.22) ->
                     r.text,
                 )
                 levels = [0.0] * 15
-                for lv_s, _, _, _, pct_s in matches:
+                cnts = [0] * 15
+                for lv_s, _, cnt_s, _, pct_s in matches:
                     lv = int(lv_s)
                     if 1 <= lv <= 15:
-                        levels[lv - 1] = round(float(pct_s.replace(",", "").strip()), 2)
+                        cnts[lv - 1] = int(round(float(cnt_s.replace(",", "").strip() or 0)))
+                        levels[lv - 1] = round(float(pct_s.replace(",", "").strip() or 0), 2)
                 if sum(levels) > 0:
-                    out.append({"date": f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:8]}", "bins": levels})
+                    out.append({"date": f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:8]}", "bins": levels, "cnts": cnts})
                 break
             except Exception:
                 time.sleep(1.0)
@@ -102,7 +103,7 @@ def fetch_one_stock_tdcc(code: str, max_weeks: int = 52, delay: float = 0.22) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="全市場集保 51 週斷點續傳批次爬蟲")
+    parser = argparse.ArgumentParser(description="全市場集保 51 週（含人數）斷點續傳批次爬蟲")
     parser.add_argument("--batch-size", type=int, default=150)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--weeks", type=int, default=52)
@@ -112,33 +113,26 @@ def main() -> None:
     data_dir = Path(args.data_dir)
     all_files = sorted(data_dir.glob("*.json"))
 
-    # 先同步所有已經有 tdccHistory 的檔案，確保 dailyBars.tdcc 100% 一致；並收集尚未滿 45 週的待補清單
-    pending: list[Path] = []
-    synced_existing = 0
+    prio_pending: list[Path] = []
+    other_pending: list[Path] = []
     for spath in all_files:
         code = spath.stem
         if not re.fullmatch(r"\d{4}", code):
             continue
         payload = json.loads(spath.read_text(encoding="utf-8"))
         hist = payload.get("tdccHistory") if isinstance(payload.get("tdccHistory"), list) else []
-        valid_hist = sorted(
-            [h for h in hist if isinstance(h, dict) and h.get("date") and isinstance(h.get("bins"), list) and len(h["bins"]) == 15],
-            key=lambda x: str(x["date"]),
-        )
-        if len(valid_hist) >= 45:
-            bars = payload.get("dailyBars") or []
-            if bars and not bars[max(0, len(bars) - 20)].get("tdcc"):
-                sync_tdcc_to_bars(bars, valid_hist)
-                spath.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-                synced_existing += 1
-        elif payload.get("tdccBackfillDone"):
+        with_cnts = [h for h in hist if isinstance(h, dict) and isinstance(h.get("cnts"), list) and len(h["cnts"]) == 15]
+        if len(with_cnts) >= 45 or payload.get("tdccCntBackfillDone"):
             continue
+        if code in PRIORITY_CODES:
+            prio_pending.append(spath)
         else:
-            pending.append(spath)
+            other_pending.append(spath)
 
-    print(f"=== 全市場集保斷點續傳：待補 {len(pending)} 檔 | 本次處理上限 {args.batch_size} 檔 | 已同步舊檔 {synced_existing} 檔 ===")
+    pending = prio_pending + other_pending
+    print(f"=== 全市場集保（含大戶/散戶/總人數）斷點續傳：待補 {len(pending)} 檔（優先自選 {len(prio_pending)} 檔）| 本次上限 {args.batch_size} 檔 ===")
     if not pending:
-        print("🎉 全市場集保已 100% 完成！")
+        print("🎉 全市場集保（含人數）已 100% 完成！")
         return
 
     batch = pending[: args.batch_size]
@@ -152,21 +146,20 @@ def main() -> None:
             bars = payload.get("dailyBars") or []
             if new_hist:
                 existing = payload.get("tdccHistory") if isinstance(payload.get("tdccHistory"), list) else []
-                by_d = {
-                    str(h["date"]): h["bins"]
-                    for h in existing
-                    if isinstance(h, dict) and h.get("date") and isinstance(h.get("bins"), list)
-                }
+                by_d: dict[str, dict[str, Any]] = {}
+                for h in existing:
+                    if isinstance(h, dict) and h.get("date") and isinstance(h.get("bins"), list):
+                        by_d[str(h["date"])] = h
                 for item in new_hist:
-                    by_d[item["date"]] = item["bins"]
-                merged = [{"date": d, "bins": by_d[d]} for d in sorted(by_d.keys())[-52:]]
+                    by_d[item["date"]] = item
+                merged = [by_d[d] for d in sorted(by_d.keys())[-52:]]
                 payload["tdccHistory"] = merged
                 sync_tdcc_to_bars(bars, merged)
-            payload["tdccBackfillDone"] = True
+            payload["tdccCntBackfillDone"] = True
             spath.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             done += 1
             if done % 25 == 0 or done == len(batch):
-                print(f"  [TDCC 批次] {done}/{len(batch)}（最新 {code}: {len(new_hist)} 週）", flush=True)
+                print(f"  [TDCC 批次] {done}/{len(batch)}（最新 {code}: {len(new_hist)} 週含人數）", flush=True)
 
     print(f"\n✅ 本批次完成 {done} 檔，剩餘待補約 {max(0, len(pending) - len(batch))} 檔。")
 
