@@ -77,6 +77,7 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
+    buy_orders = sell_orders = 0
     # 5 檔金額：[>=500萬, 300-500萬, 100-300萬, 30-100萬, <30萬]
     b_amt = [0.0, 0.0, 0.0, 0.0, 0.0]
     s_amt = [0.0, 0.0, 0.0, 0.0, 0.0]
@@ -93,7 +94,7 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
     n = len(timestamps)
 
     def _commit_order(tt: int, o_vol: int, o_amt: float, o_ts: int | None = None):
-        nonlocal outer, inner
+        nonlocal outer, inner, buy_orders, sell_orders
         if o_vol <= 0 or o_amt <= 0:
             return
         if o_amt >= XXL_AMT_TH:
@@ -108,11 +109,13 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
             tier = 4
         if tt == 1:
             outer += o_vol
+            buy_orders += 1
             b_amt[tier] += o_amt
             b_vol[tier] += o_vol
             sign = 1.0
         elif tt == 2:
             inner += o_vol
+            sell_orders += 1
             s_amt[tier] += o_amt
             s_vol[tier] += o_vol
             sign = -1.0
@@ -216,6 +219,10 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
         "l2Ratio": round(ratio_amt, 6),
         "l2Amt": l2_amt_arr,
         "l2Vol": l2_vol_arr,
+        "l2Orders": buy_orders + sell_orders,
+        "l2BuyOrders": buy_orders,
+        "l2SellOrders": sell_orders,
+        "l2AvgAmt": round((buy_amt + sell_amt) / (buy_orders + sell_orders)) if (buy_orders + sell_orders) > 0 else 0,
         "ticks": n,
     }
     if include_flow and flow_buckets:
@@ -255,6 +262,10 @@ def write_l2_fields(bar: dict, res: dict):
     bar["l2BigNetAmt"] = res["bigNetAmt"]
     bar["l2Amt"] = res["l2Amt"]
     bar["l2Vol"] = res["l2Vol"]
+    bar["l2Orders"] = res.get("l2Orders", 0)
+    bar["l2BuyOrders"] = res.get("l2BuyOrders", 0)
+    bar["l2SellOrders"] = res.get("l2SellOrders", 0)
+    bar["l2AvgAmt"] = res.get("l2AvgAmt", 0)
 
 
 def write_shioaji_intraday_flow(sdata: dict, date_str: str, res: dict, keep_days: int = 5):
@@ -408,7 +419,7 @@ def main():
                             ok += 1
                             total_ticks += res["ticks"]
                             if is_latest:
-                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","intradayFlow")}
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","l2Orders","l2BuyOrders","l2SellOrders","l2AvgAmt","intradayFlow")}
                     except Exception as e:
                         print(f"    ! {code} {dt}: {e}")
                     time.sleep(0.22)
@@ -465,7 +476,7 @@ def main():
                         s0_ok += 1
                         total_ticks += res["ticks"]
                         if need_candles:
-                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","intradayFlow")}
+                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","l2Orders","l2BuyOrders","l2SellOrders","l2AvgAmt","intradayFlow")}
                 except Exception:
                     pass
                 time.sleep(0.21)
