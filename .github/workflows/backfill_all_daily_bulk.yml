@@ -8,6 +8,10 @@ on:
         required: false
         default: "62"
 
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
