@@ -4497,6 +4497,7 @@
               const full = await rs.json();
               if (full.dailyBars && full.dailyBars.length) st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
+              if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
               if (full.dy !== undefined) st.dy = full.dy;
@@ -4776,6 +4777,7 @@
             if (st && full && Array.isArray(full.dailyBars) && full.dailyBars.length) {
               st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
+              if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
               if (full.dy !== undefined) st.dy = full.dy;
@@ -5425,15 +5427,21 @@
 
         const allCum = new Array(n).fill(null);
         const bigCum = new Array(n).fill(null);
-        let realDays = 0, anyRateLimited = false, anyPartial = false;
+        let shioajiDays = 0, fugleDays = 0, anyRateLimited = false, anyPartial = false;
 
         fs.dayMeta.forEach(dm => {
-          const flowRec = s && s.intradayFlow && dm.date ? s.intradayFlow[dm.date] : null;
-          if (flowRec && Array.isArray(flowRec.series) && flowRec.series.length) {
-            realDays++;
-            if (flowRec.rateLimited) anyRateLimited = true;
-            if (flowRec.partial) anyPartial = true;
-            const ser = flowRec.series;
+          const sjSeries = s && s.shioajiIntradayFlow && dm.date && Array.isArray(s.shioajiIntradayFlow[dm.date]) && s.shioajiIntradayFlow[dm.date].length
+            ? s.shioajiIntradayFlow[dm.date] : null;
+          const flowRec = (!sjSeries && s && s.intradayFlow && dm.date) ? s.intradayFlow[dm.date] : null;
+          const ser = sjSeries || (flowRec && Array.isArray(flowRec.series) && flowRec.series.length ? flowRec.series : null);
+          if (ser) {
+            if (sjSeries) {
+              shioajiDays++;
+            } else {
+              fugleDays++;
+              if (flowRec.rateLimited) anyRateLimited = true;
+              if (flowRec.partial) anyPartial = true;
+            }
             let sIdx = 0;
             for (let i = dm.startIdx; i <= dm.endIdx; i++) {
               const pSlot = Math.min(53, Math.floor(fsSlotOf(pts[i] && pts[i].time) / 5));
@@ -5459,9 +5467,14 @@
           }
         });
 
-        const srcTag = realDays > 0
-          ? (anyRateLimited ? '429快取' : (anyPartial ? 'Fugle部分' : (isMulti && realDays < fs.dayMeta.length ? '即時+估算' : 'Fugle即時')))
-          : '估算';
+        const realDays = shioajiDays + fugleDays;
+        let srcTag = '估算';
+        if (realDays > 0) {
+          if (anyRateLimited) srcTag = '429快取';
+          else if (shioajiDays > 0 && fugleDays > 0) srcTag = anyPartial ? '永豐+Fugle部分' : '永豐+Fugle即時';
+          else if (shioajiDays > 0) srcTag = (isMulti && realDays < fs.dayMeta.length) ? '永豐+估算' : '永豐真實';
+          else srcTag = anyPartial ? 'Fugle部分' : ((isMulti && realDays < fs.dayMeta.length) ? '即時+估算' : 'Fugle即時');
+        }
         return { allCum, bigCum, bigLbl, srcTag, realDays };
       };
 
@@ -6361,7 +6374,8 @@
               ctx.fillText('原版 60 日滾動累加 SMA(x,5,3)（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
               const w60 = Math.min(60, validDays);
-              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)`);
+              const _liveRawTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)${_liveRawTag}`);
               const vis = tianyan.slice(startIdx, endIdx).filter(v => v !== null);
               const tMax = Math.max(0.01, ...vis), tMin = Math.min(-0.01, ...vis), tSpan = (tMax - tMin) || 0.02;
               const yT = v => top + ((tMax - v) / tSpan) * h;
@@ -6403,7 +6417,8 @@
                 ? `  藍大戶(${_bLbl}):${_bTyVal.toFixed(3)}`
                 : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
-              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const _liveTyTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}${_liveTyTag}`);
               const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -7225,7 +7240,8 @@
               ctx.fillText('原版 60 日滾動累加 SMA(x,5,3)（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
               const w60 = Math.min(60, validDays);
-              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)`);
+              const _liveRawTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(top, '天眼原版', `紫線:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(tianyan, gIdx)}  (${w60}/60日·總${validDays}日)${_liveRawTag}`);
               const vis = tianyan.slice(startIdx, endIdx).filter(v => v !== null);
               const tMax = Math.max(0.01, ...vis), tMin = Math.min(-0.01, ...vis), tSpan = (tMax - tMin) || 0.02;
               const yT = v => top + ((tMax - v) / tSpan) * h;
@@ -7267,7 +7283,8 @@
                 ? `  藍大戶(${_bLbl}):${_bTyVal.toFixed(3)}`
                 : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
-              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}`);
+              const _liveTyTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60日${warnTxt})${bigTxt}${_liveTyTag}`);
               const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -11202,6 +11219,42 @@
       return true;
     }
 
+    function applyLiveL2ToStock(s, todayL2) {
+      if (!s || !todayL2 || !todayL2.date || !Array.isArray(todayL2.l2Amt) || todayL2.l2Amt.length !== 10) return false;
+      if (!Array.isArray(s.dailyBars) || !s.dailyBars.length) return false;
+      const d = String(todayL2.date).slice(0, 10);
+      let bar = null;
+      for (let i = s.dailyBars.length - 1; i >= Math.max(0, s.dailyBars.length - 3); i--) {
+        if (s.dailyBars[i] && s.dailyBars[i].date === d) { bar = s.dailyBars[i]; break; }
+      }
+      if (!bar) return false;
+      // 若該日 K 棒已由盤後永豐寫入真實 5 檔 L2（非盤中暫存），永不覆蓋！
+      if (Array.isArray(bar.l2Amt) && bar.l2Amt.length === 10 && !bar._l2Live) return false;
+      const buyAmt = Number(todayL2.l2BuyAmt || 0);
+      const sellAmt = Number(todayL2.l2SellAmt || 0);
+      const netAmt = Number(todayL2.l2NetAmt || (buyAmt - sellAmt));
+      const estTurn = (Number(bar.close || 0) > 0 && Number(bar.volume || 0) > 0)
+        ? (Number(bar.close) * Number(bar.volume) * 1000) : 0;
+      const denomAmt = Math.max(estTurn, buyAmt + sellAmt);
+      if (denomAmt <= 0) return false;
+      bar.l2Outer = Number(todayL2.l2Outer || 0);
+      bar.l2Inner = Number(todayL2.l2Inner || 0);
+      bar.l2BuyAmt = buyAmt;
+      bar.l2SellAmt = sellAmt;
+      bar.l2NetAmt = netAmt;
+      bar.l2DenomAmt = Math.round(denomAmt);
+      bar.l2BigNetAmt = Number(todayL2.l2BigNetAmt || 0);
+      bar.l2BigNet = Number(todayL2.l2BigNet || 0);
+      bar.l2Amt = todayL2.l2Amt;
+      bar.l2Vol = Array.isArray(todayL2.l2Vol) ? todayL2.l2Vol : undefined;
+      bar.l2Ratio = +(netAmt / denomAmt).toFixed(6);
+      bar._l2Live = true;
+      bar._l2Partial = !!todayL2.partial;
+      bar._l2RateLimited = !!todayL2.rateLimited;
+      s.cache = {};
+      return true;
+    }
+
     function mergeIntraday1m(stock, dateStr, liveCandles) {
       if (!stock || !dateStr || !Array.isArray(liveCandles) || !liveCandles.length) return;
       stock.intraday1m = (stock.intraday1m && typeof stock.intraday1m === 'object') ? stock.intraday1m : {};
@@ -11268,8 +11321,13 @@
             if (iData.intradayFlow && iData.intradayFlow.date) {
               s.intradayFlow = s.intradayFlow || {};
               s.intradayFlow[iData.intradayFlow.date] = iData.intradayFlow;
+              if (iData.intradayFlow.todayL2) applyLiveL2ToStock(s, iData.intradayFlow.todayL2);
             }
             needRedraw = true;
+          } else if (s && iData.intradayFlow && iData.intradayFlow.date) {
+            s.intradayFlow = s.intradayFlow || {};
+            s.intradayFlow[iData.intradayFlow.date] = iData.intradayFlow;
+            if (iData.intradayFlow.todayL2 && applyLiveL2ToStock(s, iData.intradayFlow.todayL2)) needRedraw = true;
           }
           const srcName = (qData && qData.source) || iData.source || 'fugle';
           const srcLabel = srcName === 'fugle' ? 'Fugle 即時' : (srcName === 'twse_fallback' ? 'TWSE 備援（未偵測到 Fugle 金鑰）' : srcName);
@@ -11829,6 +11887,7 @@
                   if (full.bars5m && full.bars5m.length) stockDB[code].bars5m = full.bars5m;
                   if (full.intraday1m && typeof full.intraday1m === 'object') stockDB[code].intraday1m = full.intraday1m;
                   if (full.orderFlow && typeof full.orderFlow === 'object') stockDB[code].orderFlow = full.orderFlow;
+                  if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') stockDB[code].shioajiIntradayFlow = full.shioajiIntradayFlow;
                   if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
                   if (full.pb !== undefined) stockDB[code].pb = full.pb;
