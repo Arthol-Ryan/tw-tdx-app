@@ -73,7 +73,7 @@ def get_usage_mb(api):
         return None
 
 
-def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0, day_vol_lots: float = 0.0) -> dict | None:
+def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = False, day_close: float = 0.0, day_vol_lots: float = 0.0) -> dict | None:
     if not ticks or not getattr(ticks, "ts", None) or len(ticks.ts) == 0:
         return None
     outer = inner = 0
@@ -84,6 +84,7 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
     b_vol = [0, 0, 0, 0, 0]
     s_vol = [0, 0, 0, 0, 0]
     minute_map: dict[str, list] = {}
+    flow_buckets: dict[int, list] = {}
 
     closes = ticks.close
     vols = ticks.volume
@@ -91,7 +92,7 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
     timestamps = ticks.ts
     n = len(timestamps)
 
-    def _commit_order(tt: int, o_vol: int, o_amt: float):
+    def _commit_order(tt: int, o_vol: int, o_amt: float, o_ts: int | None = None):
         nonlocal outer, inner
         if o_vol <= 0 or o_amt <= 0:
             return
@@ -109,10 +110,29 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
             outer += o_vol
             b_amt[tier] += o_amt
             b_vol[tier] += o_vol
+            sign = 1.0
         elif tt == 2:
             inner += o_vol
             s_amt[tier] += o_amt
             s_vol[tier] += o_vol
+            sign = -1.0
+        else:
+            return
+        if include_flow and o_ts is not None:
+            sec = o_ts // 1_000_000_000
+            dt_obj = datetime.fromtimestamp(sec, tz=timezone.utc)
+            mins = dt_obj.hour * 60 + dt_obj.minute - 540
+            if -5 <= mins <= 275:
+                slot = max(0, min(53, mins // 5))
+                fb = flow_buckets.get(slot)
+                if fb is None:
+                    fb = [0.0, 0.0, 0.0]
+                    flow_buckets[slot] = fb
+                fb[0] += sign * o_amt
+                if o_amt >= XL_AMT_TH:
+                    fb[1] += sign * o_amt
+                if o_amt >= L_AMT_TH:
+                    fb[2] += sign * o_amt
 
     # 先還原再分類：同一時間戳 (ts) 且同方向 (tick_type) 的連續掃單先歸併為一筆母單
     cur_ts = None
@@ -135,14 +155,14 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
                 cur_amt += amt
             else:
                 if cur_tt in (1, 2):
-                    _commit_order(cur_tt, cur_vol, cur_amt)
+                    _commit_order(cur_tt, cur_vol, cur_amt, cur_ts)
                 cur_ts = ts_val
                 cur_tt = tt
                 cur_vol = vol
                 cur_amt = amt
         else:
             if cur_tt in (1, 2):
-                _commit_order(cur_tt, cur_vol, cur_amt)
+                _commit_order(cur_tt, cur_vol, cur_amt, cur_ts)
                 cur_ts = None
                 cur_tt = 0
                 cur_vol = 0
@@ -160,7 +180,7 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
                     prev[1] += vol
 
     if cur_tt in (1, 2):
-        _commit_order(cur_tt, cur_vol, cur_amt)
+        _commit_order(cur_tt, cur_vol, cur_amt, cur_ts)
 
     total_oi = outer + inner
     if total_oi == 0:
@@ -198,6 +218,20 @@ def classify_ticks(ticks, include_candles: bool = False, day_close: float = 0.0,
         "l2Vol": l2_vol_arr,
         "ticks": n,
     }
+    if include_flow and flow_buckets:
+        c_all = c_300 = c_100 = 0.0
+        max_slot = max(flow_buckets.keys())
+        flow_series = []
+        for s_idx in range(max_slot + 1):
+            fb = flow_buckets.get(s_idx)
+            if fb is not None:
+                c_all += fb[0]
+                c_300 += fb[1]
+                c_100 += fb[2]
+            tot_m = 540 + s_idx * 5
+            hhmm = f"{tot_m // 60:02d}:{tot_m % 60:02d}"
+            flow_series.append([hhmm, round(c_all), round(c_300), round(c_100)])
+        res["intradayFlow"] = flow_series
     if include_candles:
         res.update({
             "xlBuy": b_vol[0] + b_vol[1], "xlSell": s_vol[0] + s_vol[1],
@@ -221,6 +255,20 @@ def write_l2_fields(bar: dict, res: dict):
     bar["l2BigNetAmt"] = res["bigNetAmt"]
     bar["l2Amt"] = res["l2Amt"]
     bar["l2Vol"] = res["l2Vol"]
+
+
+def write_shioaji_intraday_flow(sdata: dict, date_str: str, res: dict, keep_days: int = 5):
+    series = res.get("intradayFlow") if isinstance(res, dict) else None
+    if not series or not date_str:
+        return
+    flow_map = sdata.get("shioajiIntradayFlow")
+    if not isinstance(flow_map, dict):
+        flow_map = {}
+    flow_map[date_str] = series
+    if len(flow_map) > keep_days:
+        for old_d in sorted(flow_map.keys())[:-keep_days]:
+            flow_map.pop(old_d, None)
+    sdata["shioajiIntradayFlow"] = flow_map
 
 
 def load_universe(data_dir: Path) -> list[dict]:
@@ -349,15 +397,18 @@ def main():
                         break
                     try:
                         ticks = api.ticks(contract=contract, date=dt)
-                        res = classify_ticks(ticks, include_candles=is_latest, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
+                        is_recent_5 = dt in {x.get("date") for x in bars[-5:]}
+                        res = classify_ticks(ticks, include_candles=is_latest, include_flow=is_recent_5, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                         if res:
                             write_l2_fields(b, res)
+                            if is_recent_5:
+                                write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
                             modified = True
                             fetched_sd += 1
                             ok += 1
                             total_ticks += res["ticks"]
                             if is_latest:
-                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol")}
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","intradayFlow")}
                     except Exception as e:
                         print(f"    ! {code} {dt}: {e}")
                     time.sleep(0.22)
@@ -404,16 +455,17 @@ def main():
                     continue
                 try:
                     ticks = api.ticks(contract=contract, date=dt)
-                    res = classify_ticks(ticks, include_candles=need_candles, day_close=float(last_b.get("close") or 0), day_vol_lots=float(last_b.get("volume") or 0))
+                    res = classify_ticks(ticks, include_candles=need_candles, include_flow=True, day_close=float(last_b.get("close") or 0), day_vol_lots=float(last_b.get("volume") or 0))
                     if res:
                         write_l2_fields(last_b, res)
+                        write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
                         save_stock(sp, sdata)
                         updated_files += 1
                         fetched_sd += 1
                         s0_ok += 1
                         total_ticks += res["ticks"]
                         if need_candles:
-                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol")}
+                            stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","intradayFlow")}
                 except Exception:
                     pass
                 time.sleep(0.21)
@@ -454,9 +506,12 @@ def main():
                         dt = b["date"]
                         try:
                             ticks = api.ticks(contract=contract, date=dt)
-                            res = classify_ticks(ticks, include_candles=False, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
+                            is_recent_5 = dt in {x.get("date") for x in bars[-5:]}
+                            res = classify_ticks(ticks, include_candles=False, include_flow=is_recent_5, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                             if res:
                                 write_l2_fields(b, res)
+                                if is_recent_5:
+                                    write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
                                 modified = True
                                 fetched_sd += 1
                                 p_ok += 1
