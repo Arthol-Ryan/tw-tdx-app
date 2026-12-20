@@ -6,8 +6,13 @@ on:
     - cron: '15 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
+  actions: write
 
 jobs:
   backfill-5y:
@@ -55,7 +60,7 @@ jobs:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python scripts/sync_planA.py
 
-      - name: Commit & push updated stock JSONs
+      - name: Commit & push updated stock JSONs (with safe rebase retry)
         if: steps.check.outputs.missing != '0'
         run: |
           git config user.name "github-actions[bot]"
@@ -63,11 +68,27 @@ jobs:
           git add docs/data
           if git diff --cached --quiet; then
             echo "No changes to commit."
-          else
-            git commit -m "chore: auto backfill 5Y financials batch (remaining: ${{ steps.check.outputs.missing }})"
-            git push
+            exit 0
           fi
+          git commit -m "chore: auto backfill 5Y financials batch (remaining: ${{ steps.check.outputs.missing }})"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase -X theirs origin/main || {
+              git rebase --abort || true
+              sleep 3
+              continue
+            }
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
 
-      - name: Done message
+      - name: Auto-disable once 5Y financials are 100% complete
         if: steps.check.outputs.missing == '0'
-        run: echo "ALL_5Y_COMPLETE - 可至 Actions 頁面停用此 workflow。"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "ALL_5Y_COMPLETE - disabling backfill_5y.yml"
+          gh workflow disable backfill_5y.yml || true
