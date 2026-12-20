@@ -729,9 +729,9 @@ def fetch_finmind_5y(session: requests.Session, code: str, token: str = "") -> t
         qtrs.append({"q": q, "eps": eps, "gm": gm, "om": om, "roe": roe})
     return revs[:60], qtrs
 
-def fetch_tdcc_latest(session: requests.Session) -> tuple[dict[str, list[float]], str]:
+def fetch_tdcc_latest(session: requests.Session) -> tuple[dict[str, dict[str, Any]], str]:
     """抓取集保結算所最新一週全市場 15 級距持股比例（%）與資料日期。"""
-    out: dict[str, list[float]] = {}
+    out: dict[str, dict[str, Any]] = {}
     tdcc_date = ""
     for attempt in range(3):
         try:
@@ -754,12 +754,17 @@ def fetch_tdcc_latest(session: requests.Session) -> tuple[dict[str, list[float]]
                 if not re.fullmatch(r"\d{4}", stk):
                     continue
                 levels = [0.0] * 15
+                cnts = [0] * 15
                 for _, row in grp.iterrows():
                     lv = int(row.iloc[2])
                     if 1 <= lv <= 15:
                         levels[lv - 1] = round(float(row.iloc[5]), 2)
+                        try:
+                            cnts[lv - 1] = int(float(str(row.iloc[3]).replace(",", "")))
+                        except Exception:
+                            cnts[lv - 1] = 0
                 if sum(levels) > 0:
-                    out[stk] = levels
+                    out[stk] = {"bins": levels, "cnts": cnts}
             if out:
                 print(f"[TDCC] 已載入 {len(out)} 檔最新集保 15 級距持股分佈（{tdcc_date or '未知日期'}）。")
                 return out, tdcc_date
@@ -1125,15 +1130,25 @@ def main() -> None:
                 bars[-1]["dayTradeRatio"] = round(min(100.0, (dt_vol / tot_vol) * 100.0), 2) if tot_vol > 0 else 0.0
             tdcc = tdcc_map.get(code)
             if tdcc:
-                bars[-1]["tdcc"] = tdcc
+                tdcc_bins = tdcc["bins"] if isinstance(tdcc, dict) else tdcc
+                tdcc_cnts = tdcc.get("cnts") if isinstance(tdcc, dict) else None
+                bars[-1]["tdcc"] = tdcc_bins
+                if tdcc_cnts:
+                    bars[-1]["tdccCnt"] = tdcc_cnts
                 wk_date = tdcc_date or str(bars[-1].get("date") or "")
                 if wk_date:
                     hist = payload.get("tdccHistory")
                     if not isinstance(hist, list):
                         hist = []
-                    by_d = {str(h.get("date")): h.get("bins") for h in hist if isinstance(h, dict) and h.get("date") and isinstance(h.get("bins"), list)}
-                    by_d[wk_date] = tdcc
-                    payload["tdccHistory"] = [{"date": d, "bins": by_d[d]} for d in sorted(by_d.keys())[-52:]]
+                    by_d: dict[str, dict[str, Any]] = {}
+                    for h in hist:
+                        if isinstance(h, dict) and h.get("date") and isinstance(h.get("bins"), list):
+                            by_d[str(h["date"])] = h
+                    entry: dict[str, Any] = {"date": wk_date, "bins": tdcc_bins}
+                    if tdcc_cnts:
+                        entry["cnts"] = tdcc_cnts
+                    by_d[wk_date] = entry
+                    payload["tdccHistory"] = [by_d[d] for d in sorted(by_d.keys())[-52:]]
 
         if finmind_budget > 0 and (len(payload.get("revenues") or []) < 48 or len(payload.get("quarters") or []) < 16 or not any(q.get("gm") is not None for q in (payload.get("quarters") or []))):
             fm_revs, fm_qtrs = fetch_finmind_5y(session, code, finmind_token)
