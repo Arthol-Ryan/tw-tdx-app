@@ -30,14 +30,19 @@ jobs:
         id: check
         run: |
           python - << 'PY'
-          import json, os
+          import json, os, re
           from pathlib import Path
           stocks = sorted(Path("docs/data/stocks").glob("*.json"))
           missing = 0
           for p in stocks:
+              code = p.stem
+              if (not re.fullmatch(r"\d{4}", code)) or code.startswith("00"):
+                  continue
               try:
                   d = json.loads(p.read_text(encoding="utf-8"))
               except Exception:
+                  continue
+              if d.get("finmind5yChecked"):
                   continue
               revs = d.get("revenues") or []
               qtrs = d.get("quarters") or []
