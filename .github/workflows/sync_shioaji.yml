@@ -31,6 +31,10 @@ on:
         required: false
         default: ''
 
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -40,6 +44,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -71,15 +77,108 @@ jobs:
           SHIOAJI_MAX_MINUTES: '95'
           SHIOAJI_SAFE_MB: ${{ steps.quota.outputs.safe_mb }}
         run: python3 scripts/sync_shioaji_ticks.py
-      - name: Commit orderflow.json & updated stock bars
+      - name: Backup fetched L2 files before git sync
+        id: backup
+        run: |
+          rm -rf /tmp/shioaji_backup
+          mkdir -p /tmp/shioaji_backup/stocks
+          COPIED=0
+          if [ -f docs/data/orderflow.json ] && [ -n "$(git status --porcelain docs/data/orderflow.json)" ]; then
+            cp docs/data/orderflow.json /tmp/shioaji_backup/orderflow.json
+            COPIED=1
+          fi
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            [ -f "$f" ] || continue
+            cp "$f" "/tmp/shioaji_backup/stocks/$(basename "$f")"
+            COPIED=1
+          done < <(git status --porcelain docs/data/stocks | awk '{print $2}')
+          echo "has_changes=$COPIED" >> "$GITHUB_OUTPUT"
+          echo "Backed up modified files (has_changes=$COPIED): $(ls /tmp/shioaji_backup/stocks | wc -l) stock JSON(s)"
+      - name: Safely merge L2 fields onto origin/main & push (up to 5 retries)
+        if: steps.backup.outputs.has_changes == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/orderflow.json docs/data/stocks/*.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
+
+          merge_backup() {
+            python3 - << 'PY'
+          import json, shutil
+          from pathlib import Path
+
+          bkp = Path("/tmp/shioaji_backup")
+          of_src = bkp / "orderflow.json"
+          if of_src.exists():
+              shutil.copy2(of_src, Path("docs/data/orderflow.json"))
+
+          merged_files = 0
+          for src in sorted((bkp / "stocks").glob("*.json")):
+              dst = Path("docs/data/stocks") / src.name
+              if not dst.exists():
+                  shutil.copy2(src, dst)
+                  merged_files += 1
+                  continue
+              s_data = json.loads(src.read_text(encoding="utf-8"))
+              d_data = json.loads(dst.read_text(encoding="utf-8"))
+
+              # Merge only l2* fields per matching dailyBars date (never clobber 5Y/TDCC/margin/chips)
+              s_bars_by_date = {
+                  str(b.get("date")): b for b in (s_data.get("dailyBars") or [])
+                  if isinstance(b, dict) and b.get("date")
+              }
+              for b in (d_data.get("dailyBars") or []):
+                  if not isinstance(b, dict):
+                      continue
+                  sb = s_bars_by_date.get(str(b.get("date")))
+                  if not sb:
+                      continue
+                  for k, v in sb.items():
+                      if k.startswith("l2") and v is not None:
+                          b[k] = v
+
+              # Merge shioajiIntradayFlow (keep latest 5 dates)
+              sf_src = s_data.get("shioajiIntradayFlow")
+              if isinstance(sf_src, dict) and sf_src:
+                  sf_dst = d_data.get("shioajiIntradayFlow")
+                  if not isinstance(sf_dst, dict):
+                      sf_dst = {}
+                  sf_dst.update(sf_src)
+                  if len(sf_dst) > 5:
+                      for old_d in sorted(sf_dst.keys())[:-5]:
+                          sf_dst.pop(old_d, None)
+                  d_data["shioajiIntradayFlow"] = sf_dst
+
+              dst.write_text(json.dumps(d_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+              merged_files += 1
+
+          print(f"Merged L2 fields cleanly into {merged_files} stock file(s).")
+          PY
+          }
+
+          for attempt in 1 2 3 4 5; do
+            echo "=== Push attempt $attempt/5 ==="
+            git fetch origin main
+            git checkout -B main origin/main
+            merge_backup
+            git add docs/data/orderflow.json docs/data/stocks/*.json
+            if git diff --cached --quiet; then
+              echo "No L2 changes to commit."
+              exit 0
+            fi
             git commit -m "data: sync Shioaji real ticks & 5-tier L2 orderflow"
-            git pull --rebase origin main || true
-            git push
-          fi
+            if git push origin main; then
+              echo "Push succeeded on attempt $attempt!"
+              exit 0
+            fi
+            echo "Push rejected on attempt $attempt; backing off before clean re-merge..."
+            sleep $((attempt * 5))
+          done
+          echo "ERROR: Push failed after 5 attempts!"
+          exit 1
+      - name: Upload L2 backup artifact on failure
+        if: failure() && steps.backup.outputs.has_changes == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shioaji-l2-backup-${{ github.run_id }}
+          path: /tmp/shioaji_backup
+          retention-days: 7
