@@ -30,7 +30,7 @@ jobs:
         id: check
         run: |
           python - << 'PY'
-          import json
+          import json, os
           from pathlib import Path
           stocks = sorted(Path("docs/data/stocks").glob("*.json"))
           missing = 0
@@ -45,7 +45,7 @@ jobs:
               if len(revs) < 48 or len(qtrs) < 16 or not has_gm:
                   missing += 1
           print(f"REMAINING_MISSING={missing} / TOTAL={len(stocks)}")
-          with open("${GITHUB_OUTPUT}", "a", encoding="utf-8") as f:
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
               f.write(f"missing={missing}\n")
           PY
 
