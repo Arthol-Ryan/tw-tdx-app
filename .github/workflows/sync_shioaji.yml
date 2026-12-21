@@ -13,11 +13,11 @@ on:
       mode:
         description: '模式：daily_progressive（預設）或 codes（指定股號）'
         required: false
-        default: 'daily_progressive'
+        default: 'codes'
       codes:
         description: '指定股號（逗號分隔，codes 模式使用）'
         required: false
-        default: ''
+        default: '3006,8112,5410,2316,8261,2472,2610,8028'
       days:
         description: '回補交易日數（codes 模式使用，例如 730）'
         required: false
@@ -29,7 +29,7 @@ on:
       safe_mb:
         description: '保留安全流量 MB（留空依時段自動判斷：平日早盤180 / 盤後與假日25）'
         required: false
-        default: ''
+        default: '25'
 
 concurrency:
   group: stocks-data-writer
@@ -69,8 +69,8 @@ jobs:
         env:
           SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
           SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
-          SHIOAJI_MODE: ${{ github.event.inputs.mode || 'daily_progressive' }}
-          SHIOAJI_CODES: ${{ github.event.inputs.codes }}
+          SHIOAJI_MODE: ${{ github.event.inputs.mode || 'codes' }}
+          SHIOAJI_CODES: ${{ github.event.inputs.codes || '3006,8112,5410,2316,8261,2472,2610,8028' }}
           SHIOAJI_DAYS: ${{ github.event.inputs.days || '200' }}
           SHIOAJI_FORCE: ${{ github.event.inputs.force || '0' }}
           SHIOAJI_HISTORY_TARGET: '200'
