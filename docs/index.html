@@ -6102,18 +6102,56 @@
         of = acc;
       }
 
+      const _activeDate = String(fs.dayDate || ((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || '').slice(0, 10);
+      const _twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+      const _sjDate = String((window._realOrderFlow && window._realOrderFlow.date) || '').slice(0, 10);
       const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
-      if (_sj && (_sj.outer + _sj.inner) > 0) {
+      const _hasSj = !!(_sj && (Number(_sj.outer || 0) + Number(_sj.inner || 0)) > 0);
+      const _activeBar = (Array.isArray(stock.dailyBars) && _activeDate)
+        ? stock.dailyBars.find(b => b && b.date === _activeDate)
+        : null;
+      const _hasAuthEodForActive = !!(_activeBar && Array.isArray(_activeBar.l2Amt) && _activeBar.l2Amt.length === 10 && !_activeBar._l2Live);
+      // Priority 1: Authoritative Shioaji EOD for the active chart date (single-day view)
+      if (fs.daysCount === 1 && _hasSj && _sjDate && _sjDate === _activeDate) {
         of = {
           outer: _sj.outer, inner: _sj.inner,
           xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
           lBuy: _sj.lBuy, lSell: _sj.lSell,
           mBuy: _sj.mBuy, mSell: _sj.mSell,
           sBuy: _sj.sBuy, sSell: _sj.sSell,
-          _src: 'shioaji'
+          _src: 'shioaji',
+          _date: _sjDate
         };
         isRealTick = true;
+      } else if (isRealTick) {
+        // Priority 2: Live / post-close Fugle orderFlow for active date (never shadow with older Shioaji!)
+        of._src = 'fugle';
+        of._date = _activeDate;
+      } else if (fs.daysCount === 1 && _hasSj && (!_activeDate || _activeDate !== _twToday || _hasAuthEodForActive)) {
+        // Priority 3: Fallback to latest Shioaji EOD ONLY on non-active/weekend/pre-open dates (always show its exact date!)
+        of = {
+          outer: _sj.outer, inner: _sj.inner,
+          xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
+          lBuy: _sj.lBuy, lSell: _sj.lSell,
+          mBuy: _sj.mBuy, mSell: _sj.mSell,
+          sBuy: _sj.sBuy, sSell: _sj.sSell,
+          _src: 'shioaji',
+          _date: _sjDate
+        };
+        isRealTick = true;
+      } else {
+        of._src = of._src || 'est';
+        of._date = _activeDate;
       }
+      const _ofMmDd = (of._date && of._date.length >= 10) ? of._date.slice(5, 10) : '';
+      const _twNowObj = new Date(Date.now() + 8 * 3600000);
+      const _twHm = _twNowObj.getUTCHours() * 60 + _twNowObj.getUTCMinutes();
+      const _isPostCloseToday = (_ofMmDd && of._date === _twToday && _twHm > (13 * 60 + 35));
+      const _ofBadge = of._src === 'shioaji'
+        ? (`永豐逐筆${_ofMmDd ? ' · ' + _ofMmDd : ''}`)
+        : (of._src === 'fugle'
+          ? (`${_isPostCloseToday ? 'Fugle 收盤' : '即時逐筆'}${_ofMmDd ? ' · ' + _ofMmDd : ''}`)
+          : (`量能估算${_ofMmDd ? ' · ' + _ofMmDd : ''}`));
       const tot = Math.max(1, of.outer + of.inner);
       const outerPct = (of.outer / tot) * 100;
       const innerPct = 100 - outerPct;
@@ -6139,7 +6177,7 @@
       panel.innerHTML = `
         <div class="of-head">
           <span>內外盤</span>
-          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${of._src === 'shioaji' ? '永豐逐筆' : (isRealTick ? 'Fugle逐筆' : '量能估算')}</span>
+          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${_ofBadge}</span>
         </div>
         <div>
           <div class="of-kv"><span class="l">外盤(買)</span><span class="v up">${fmtV(of.outer)} (${outerPct.toFixed(0)}%)</span></div>
@@ -7105,18 +7143,56 @@
         of = acc;
       }
 
+      const _activeDate = String(fs.dayDate || ((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || '').slice(0, 10);
+      const _twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+      const _sjDate = String((window._realOrderFlow && window._realOrderFlow.date) || '').slice(0, 10);
       const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
-      if (_sj && (_sj.outer + _sj.inner) > 0) {
+      const _hasSj = !!(_sj && (Number(_sj.outer || 0) + Number(_sj.inner || 0)) > 0);
+      const _activeBar = (Array.isArray(stock.dailyBars) && _activeDate)
+        ? stock.dailyBars.find(b => b && b.date === _activeDate)
+        : null;
+      const _hasAuthEodForActive = !!(_activeBar && Array.isArray(_activeBar.l2Amt) && _activeBar.l2Amt.length === 10 && !_activeBar._l2Live);
+      // Priority 1: Authoritative Shioaji EOD for the active chart date (single-day view)
+      if (fs.daysCount === 1 && _hasSj && _sjDate && _sjDate === _activeDate) {
         of = {
           outer: _sj.outer, inner: _sj.inner,
           xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
           lBuy: _sj.lBuy, lSell: _sj.lSell,
           mBuy: _sj.mBuy, mSell: _sj.mSell,
           sBuy: _sj.sBuy, sSell: _sj.sSell,
-          _src: 'shioaji'
+          _src: 'shioaji',
+          _date: _sjDate
         };
         isRealTick = true;
+      } else if (isRealTick) {
+        // Priority 2: Live / post-close Fugle orderFlow for active date (never shadow with older Shioaji!)
+        of._src = 'fugle';
+        of._date = _activeDate;
+      } else if (fs.daysCount === 1 && _hasSj && (!_activeDate || _activeDate !== _twToday || _hasAuthEodForActive)) {
+        // Priority 3: Fallback to latest Shioaji EOD ONLY on non-active/weekend/pre-open dates (always show its exact date!)
+        of = {
+          outer: _sj.outer, inner: _sj.inner,
+          xlBuy: _sj.xlBuy, xlSell: _sj.xlSell,
+          lBuy: _sj.lBuy, lSell: _sj.lSell,
+          mBuy: _sj.mBuy, mSell: _sj.mSell,
+          sBuy: _sj.sBuy, sSell: _sj.sSell,
+          _src: 'shioaji',
+          _date: _sjDate
+        };
+        isRealTick = true;
+      } else {
+        of._src = of._src || 'est';
+        of._date = _activeDate;
       }
+      const _ofMmDd = (of._date && of._date.length >= 10) ? of._date.slice(5, 10) : '';
+      const _twNowObj = new Date(Date.now() + 8 * 3600000);
+      const _twHm = _twNowObj.getUTCHours() * 60 + _twNowObj.getUTCMinutes();
+      const _isPostCloseToday = (_ofMmDd && of._date === _twToday && _twHm > (13 * 60 + 35));
+      const _ofBadge = of._src === 'shioaji'
+        ? (`永豐逐筆${_ofMmDd ? ' · ' + _ofMmDd : ''}`)
+        : (of._src === 'fugle'
+          ? (`${_isPostCloseToday ? 'Fugle 收盤' : '即時逐筆'}${_ofMmDd ? ' · ' + _ofMmDd : ''}`)
+          : (`量能估算${_ofMmDd ? ' · ' + _ofMmDd : ''}`));
       const tot = Math.max(1, of.outer + of.inner);
       const outerPct = (of.outer / tot) * 100;
       const innerPct = 100 - outerPct;
@@ -7142,7 +7218,7 @@
       panel.innerHTML = `
         <div class="of-head">
           <span>內外盤</span>
-          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${of._src === 'shioaji' ? '永豐逐筆' : (isRealTick ? 'Fugle逐筆' : '量能估算')}</span>
+          <span class="of-tag" style="${isRealTick ? 'color:#2dd4bf;border-color:rgba(45,212,191,0.45);background:rgba(45,212,191,0.12);' : ''}">${_ofBadge}</span>
         </div>
         <div>
           <div class="of-kv"><span class="l">外盤(買)</span><span class="v up">${fmtV(of.outer)} (${outerPct.toFixed(0)}%)</span></div>
