@@ -1150,7 +1150,13 @@ def main() -> None:
                     by_d[wk_date] = entry
                     payload["tdccHistory"] = [by_d[d] for d in sorted(by_d.keys())[-52:]]
 
-        if finmind_budget > 0 and (len(payload.get("revenues") or []) < 48 or len(payload.get("quarters") or []) < 16 or not any(q.get("gm") is not None for q in (payload.get("quarters") or []))):
+        _is_etf = (not re.fullmatch(r"\d{4}", code)) or code.startswith("00")
+        _needs_5y = (not _is_etf) and (not payload.get("finmind5yChecked")) and (
+            len(payload.get("revenues") or []) < 48
+            or len(payload.get("quarters") or []) < 16
+            or not any(q.get("gm") is not None for q in (payload.get("quarters") or []))
+        )
+        if finmind_budget > 0 and _needs_5y:
             fm_revs, fm_qtrs = fetch_finmind_5y(session, code, finmind_token)
             if fm_revs:
                 payload["revenues"] = fm_revs
@@ -1163,6 +1169,8 @@ def main() -> None:
                     payload["om"] = fm_qtrs[0]["om"]
                 if fm_qtrs[0].get("roe") is not None:
                     payload["roe"] = fm_qtrs[0]["roe"]
+            # Mark checked once queried so newly-listed stocks / banks / REITs without 16q or gm never loop forever
+            payload["finmind5yChecked"] = True
             finmind_budget -= 1
 
         cinfo = info_map.get(code)
