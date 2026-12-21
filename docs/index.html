@@ -2967,6 +2967,83 @@
       }
     }
 
+    function computeMinuteFlowSeries(stock, allBars, tfMins) {
+      const n = Array.isArray(allBars) ? allBars.length : 0;
+      const barDelta = new Array(n).fill(null);
+      const barCum = new Array(n).fill(null);
+      const barBigDelta = new Array(n).fill(null);
+      const barSrc = new Array(n).fill(null);
+      if (!stock || !n) return { barDelta, barCum, barBigDelta, barSrc, validBars: 0, sjDays: 0, fgDays: 0 };
+
+      const mins = Math.max(5, parseInt(tfMins, 10) || 5);
+      const byDate = new Map();
+      const loadSeries = (dt, ser, src) => {
+        if (!dt || !Array.isArray(ser) || !ser.length || byDate.has(dt)) return;
+        const deltas = new Map(); // slotStartMin -> [dAll, dBig100]
+        let prevAll = 0, prev100 = 0;
+        for (const row of ser) {
+          const hm = String((row || [])[0] || '').slice(0, 5);
+          const ps = hm.split(':');
+          if (ps.length < 2) continue;
+          const mOfDay = (parseInt(ps[0], 10) || 0) * 60 + (parseInt(ps[1], 10) || 0);
+          if (mOfDay < 540 || mOfDay > 815) continue;
+          const cAll = Number((row || [])[1] || 0);
+          const c100 = Number((row || [])[3] || 0);
+          deltas.set(mOfDay, [cAll - prevAll, c100 - prev100]);
+          prevAll = cAll; prev100 = c100;
+        }
+        if (deltas.size) byDate.set(dt, { src, deltas });
+      };
+
+      let sjDays = 0, fgDays = 0;
+      if (stock.shioajiIntradayFlow && typeof stock.shioajiIntradayFlow === 'object') {
+        Object.keys(stock.shioajiIntradayFlow).sort().forEach(dt => {
+          const before = byDate.size;
+          loadSeries(dt, stock.shioajiIntradayFlow[dt], 'sj');
+          if (byDate.size > before) sjDays++;
+        });
+      }
+      if (stock.intradayFlow && typeof stock.intradayFlow === 'object') {
+        Object.keys(stock.intradayFlow).sort().forEach(dt => {
+          const rec = stock.intradayFlow[dt];
+          const before = byDate.size;
+          if (rec && Array.isArray(rec.series)) loadSeries(dt, rec.series, 'fg');
+          if (byDate.size > before) fgDays++;
+        });
+      }
+
+      let validBars = 0, lastDt = '', runCum = 0;
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        const sortKey = String(b._sort || b.date || '');
+        const sp = sortKey.trim().split(/\s+/);
+        const dt = sp[0] && sp[0].length === 10 ? sp[0] : '';
+        const hm = (sp[1] || '').slice(0, 5);
+        if (!dt || !hm || !byDate.has(dt)) continue;
+        const ps = hm.split(':');
+        const bStart = (parseInt(ps[0], 10) || 0) * 60 + (parseInt(ps[1], 10) || 0);
+        const entry = byDate.get(dt);
+        let dAll = 0, dBig = 0, matched = 0;
+        for (const [slotMin, pair] of entry.deltas.entries()) {
+          if (slotMin >= bStart && slotMin < bStart + mins) {
+            dAll += pair[0];
+            dBig += pair[1];
+            matched++;
+          }
+        }
+        if (matched > 0) {
+          if (dt !== lastDt) { runCum = 0; lastDt = dt; }
+          runCum += dAll;
+          barDelta[i] = dAll;
+          barBigDelta[i] = dBig;
+          barCum[i] = runCum;
+          barSrc[i] = entry.src;
+          validBars++;
+        }
+      }
+      return { barDelta, barCum, barBigDelta, barSrc, validBars, sjDays, fgDays };
+    }
+
     function getBarsForTimeframe(stock, tf, adjusted) {
       syncTdccToDailyBars(stock);
       const key = `${tf}_${adjusted ? 'adj' : 'raw'}`;
@@ -6848,7 +6925,58 @@
             ctx.stroke();
           }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
-          if (slotType === 'TIANYAN_RAW') {
+          if (currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function') {
+            const mf = computeMinuteFlowSeries(s, allBars, parseInt(currentTf, 10) || 5);
+            const fmtWan = v => {
+              const a = Math.abs(v);
+              if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
+              if (a >= 1e4) return (v / 1e4).toFixed(0) + '萬';
+              return Math.round(v).toString();
+            };
+            if (mf.validBars === 0) {
+              drawSubHeader(top, slotType === 'TIANYAN_RAW' ? '天眼原版(分)' : '天眼(分)', '尚無此時段 5分大單流資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('僅顯示真實永豐/Fugle 5分逐筆流，歷史無資料區留白', padL + 8, top + h / 2 + 3);
+            } else {
+              const curD = mf.barDelta[gIdx];
+              const curC = mf.barCum[gIdx];
+              const srcTag = mf.barSrc[gIdx] === 'sj' ? ' [永豐5分]' : (mf.barSrc[gIdx] === 'fg' ? ' [Fugle5分]' : '');
+              drawSubHeader(
+                top,
+                slotType === 'TIANYAN_RAW' ? '天眼原版(分)' : '天眼(分)',
+                `當棒:${curD !== null ? (curD >= 0 ? '+' : '') + fmtWan(curD) : '-'}  當日累:${curC !== null ? (curC >= 0 ? '+' : '') + fmtWan(curC) : '-'}  (${mf.validBars}根)${srcTag}`
+              );
+              const visD = mf.barDelta.slice(startIdx, endIdx).filter(v => v !== null);
+              const visC = mf.barCum.slice(startIdx, endIdx).filter(v => v !== null);
+              const maxAbs = Math.max(1e4, ...visD.map(Math.abs), ...visC.map(Math.abs)) * 1.15;
+              const yF = v => top + ((maxAbs - v) / (2 * maxAbs)) * h;
+              const yZ = yF(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              for (let i = 0; i < bars.length; i++) {
+                const dv = mf.barDelta[startIdx + i];
+                if (dv === null) continue;
+                const x = xB(i), yv = yF(dv);
+                ctx.fillStyle = dv >= 0 ? 'rgba(242,54,69,0.72)' : 'rgba(0,210,211,0.72)';
+                ctx.fillRect(x - bw / 2, Math.min(yZ, yv), Math.max(1.5, bw), Math.max(1, Math.abs(yv - yZ)));
+              }
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const cv = mf.barCum[startIdx + i];
+                if (cv === null) { started = false; continue; }
+                const x = xB(i), y = yF(cv);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText('+' + fmtWan(maxAbs), W - padR + 3, top + 9);
+              ctx.fillText('-' + fmtWan(maxAbs), W - padR + 3, top + h);
+            }
+          } else if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
             const ratios = allBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
@@ -7889,7 +8017,58 @@
             ctx.stroke();
           }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
-          if (slotType === 'TIANYAN_RAW') {
+          if (currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function') {
+            const mf = computeMinuteFlowSeries(s, allBars, parseInt(currentTf, 10) || 5);
+            const fmtWan = v => {
+              const a = Math.abs(v);
+              if (a >= 1e8) return (v / 1e8).toFixed(2) + '億';
+              if (a >= 1e4) return (v / 1e4).toFixed(0) + '萬';
+              return Math.round(v).toString();
+            };
+            if (mf.validBars === 0) {
+              drawSubHeader(top, slotType === 'TIANYAN_RAW' ? '天眼原版(分)' : '天眼(分)', '尚無此時段 5分大單流資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('僅顯示真實永豐/Fugle 5分逐筆流，歷史無資料區留白', padL + 8, top + h / 2 + 3);
+            } else {
+              const curD = mf.barDelta[gIdx];
+              const curC = mf.barCum[gIdx];
+              const srcTag = mf.barSrc[gIdx] === 'sj' ? ' [永豐5分]' : (mf.barSrc[gIdx] === 'fg' ? ' [Fugle5分]' : '');
+              drawSubHeader(
+                top,
+                slotType === 'TIANYAN_RAW' ? '天眼原版(分)' : '天眼(分)',
+                `當棒:${curD !== null ? (curD >= 0 ? '+' : '') + fmtWan(curD) : '-'}  當日累:${curC !== null ? (curC >= 0 ? '+' : '') + fmtWan(curC) : '-'}  (${mf.validBars}根)${srcTag}`
+              );
+              const visD = mf.barDelta.slice(startIdx, endIdx).filter(v => v !== null);
+              const visC = mf.barCum.slice(startIdx, endIdx).filter(v => v !== null);
+              const maxAbs = Math.max(1e4, ...visD.map(Math.abs), ...visC.map(Math.abs)) * 1.15;
+              const yF = v => top + ((maxAbs - v) / (2 * maxAbs)) * h;
+              const yZ = yF(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              for (let i = 0; i < bars.length; i++) {
+                const dv = mf.barDelta[startIdx + i];
+                if (dv === null) continue;
+                const x = xB(i), yv = yF(dv);
+                ctx.fillStyle = dv >= 0 ? 'rgba(242,54,69,0.72)' : 'rgba(0,210,211,0.72)';
+                ctx.fillRect(x - bw / 2, Math.min(yZ, yv), Math.max(1.5, bw), Math.max(1, Math.abs(yv - yZ)));
+              }
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const cv = mf.barCum[startIdx + i];
+                if (cv === null) { started = false; continue; }
+                const x = xB(i), y = yF(cv);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText('+' + fmtWan(maxAbs), W - padR + 3, top + 9);
+              ctx.fillText('-' + fmtWan(maxAbs), W - padR + 3, top + h);
+            }
+          } else if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
             const ratios = allBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
