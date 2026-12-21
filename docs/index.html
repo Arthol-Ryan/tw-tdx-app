@@ -3040,27 +3040,44 @@
           }
         };
 
-        // 1) Older real 5m bars (only if not overridden by intraday1m for that date)
-        const real1mDates = new Set(
-          (stock.intraday1m && typeof stock.intraday1m === 'object')
-            ? Object.keys(stock.intraday1m).filter(k => Array.isArray(stock.intraday1m[k]) && stock.intraday1m[k].length >= 1)
-            : []
-        );
-        if (Array.isArray(stock.bars5m) && stock.bars5m.length) {
-          for (const b of stock.bars5m) {
+        const _latestDailyDate = base.length ? String(base[base.length - 1].date || '') : ((typeof getTwTodayStr === 'function') ? getTwTodayStr() : '2026-12-21');
+        const _refYear = parseInt(_latestDailyDate.slice(0, 4), 10) || 2026;
+        const _refMmDd = _latestDailyDate.slice(5, 10) || '12-31';
+        const _normDt = (raw) => {
+          const s = String(raw || '').trim();
+          if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+          if (/^\d{2}-\d{2}-\d{2}$/.test(s)) return `20${s}`;
+          if (/^\d{2}-\d{2}$/.test(s)) return `${s > _refMmDd ? (_refYear - 1) : _refYear}-${s}`;
+          return s;
+        };
+        // 1) Older real intraday bars: use bars60m for >=60m (2-year history), bars5m for <60m (60-day history)
+        const real1mByNormDate = new Map();
+        if (stock.intraday1m && typeof stock.intraday1m === 'object') {
+          Object.keys(stock.intraday1m).forEach(k => {
+            const rows = stock.intraday1m[k];
+            if (Array.isArray(rows) && rows.length >= 1) {
+              real1mByNormDate.set(_normDt(k), rows);
+            }
+          });
+        }
+        const histSrc = (mins >= 60 && Array.isArray(stock.bars60m) && stock.bars60m.length)
+          ? stock.bars60m
+          : (Array.isArray(stock.bars5m) ? stock.bars5m : []);
+        if (histSrc.length) {
+          for (const b of histSrc) {
             const sp = String(b.date || '').trim().split(/\s+/);
-            const dtStr = sp[0] || '';
+            const dtStr = _normDt(sp[0] || '');
             const hhmm = (sp[1] || '09:00').slice(0, 5);
-            if (!dtStr || real1mDates.has(dtStr)) continue;
+            if (!dtStr || real1mByNormDate.has(dtStr)) continue;
             const c = Number(b.close || 0);
             if (c <= 0) continue;
             pushBucket(dtStr, hhmm, Number(b.open || c), Number(b.high || c), Number(b.low || c), c, Math.max(0, Number(b.volume || 0)));
           }
         }
         // 2) Real Fugle 1m candles (strictly ascending, stops at exact latest live minute — NEVER padded!)
-        if (real1mDates.size) {
-          Array.from(real1mDates).sort().forEach(dtStr => {
-            const rows = stock.intraday1m[dtStr] || [];
+        if (real1mByNormDate.size) {
+          Array.from(real1mByNormDate.keys()).sort().forEach(dtStr => {
+            const rows = real1mByNormDate.get(dtStr) || [];
             const sorted = rows.slice().sort((a, b) => String(a[0] || '').localeCompare(String(b[0] || '')));
             for (const row of sorted) {
               const hhmm = String((row || [])[0] || '').slice(0, 5);
@@ -5225,6 +5242,7 @@
 
     function selectStock(code) {
       if (!stockDB[code]) return;
+      stockDB[code].cache = {};
       currentCode = code; hoverIdx = -1; viewEndOffset = 0; activeNewsId = null;
       renderHeaderAndQuote();
       renderInfoPage();
@@ -12288,36 +12306,56 @@
     function applyLiveQuoteToStock(s, q, twToday) {
       if (!s || !q || !(Number(q.price) > 0)) return false;
       const px = Number(q.price);
-      const op = Number(q.open || px);
-      const hi = Number(q.high || px);
-      const lo = Number(q.low || px);
+      const op = Number(q.open || 0);
+      const hi = Number(q.high || 0);
+      const lo = Number(q.low || 0);
       const vol = Math.max(0, Number(q.volume || 0));
       s.price = px;
       if (q.changePercent != null) s.change_pct = Number(q.changePercent);
       s._isLive = true;
       s._liveSource = q.source || 'live';
+      s._lastLiveQuote = { date: twToday, price: px, open: op, high: hi, low: lo, volume: vol, changePercent: q.changePercent, source: s._liveSource };
       if (Array.isArray(s.dailyBars) && s.dailyBars.length) {
         const last = s.dailyBars[s.dailyBars.length - 1];
         if (last.date === twToday) {
-          last.close = px;
+          const factor = (typeof last._adjFactor === 'number' && last._adjFactor > 0)
+            ? last._adjFactor
+            : ((last.rawClose > 0 && last.close > 0) ? (last.close / last.rawClose) : 1);
+          last._adjFactor = factor;
+          last._isLiveBar = true;
           last.rawClose = px;
-          if (hi > 0) last.high = Math.max(last.high || hi, hi);
-          if (lo > 0) last.low = Math.min(last.low || lo, lo);
-          if (op > 0 && !last.open) last.open = op;
+          last.close = +(px * factor).toFixed(2);
+          if (op > 0 && (!last.rawOpen || last.rawOpen === last.rawClose)) {
+            last.rawOpen = op;
+            last.open = +(op * factor).toFixed(2);
+          }
+          if (hi > 0) {
+            last.rawHigh = Math.max(Number(last.rawHigh || hi), hi);
+            last.high = +(last.rawHigh * factor).toFixed(2);
+          }
+          if (lo > 0) {
+            last.rawLow = Math.min(Number(last.rawLow || lo), lo);
+            last.low = +(last.rawLow * factor).toFixed(2);
+          }
           if (vol > 0) last.volume = vol;
         } else if (String(last.date || '') < twToday && isTwMarketDayStarted()) {
           const factor = (last.rawClose > 0 && last.close > 0) ? (last.close / last.rawClose) : 1;
+          const useOp = op > 0 ? op : px;
+          const useHi = hi > 0 ? Math.max(hi, px, useOp) : Math.max(px, useOp);
+          const useLo = lo > 0 ? Math.min(lo, px, useOp) : Math.min(px, useOp);
           s.dailyBars.push({
             date: twToday,
-            open: +(op * factor).toFixed(2),
-            high: +(hi * factor).toFixed(2),
-            low: +(lo * factor).toFixed(2),
+            open: +(useOp * factor).toFixed(2),
+            high: +(useHi * factor).toFixed(2),
+            low: +(useLo * factor).toFixed(2),
             close: +(px * factor).toFixed(2),
-            rawOpen: op,
-            rawHigh: hi,
-            rawLow: lo,
+            rawOpen: useOp,
+            rawHigh: useHi,
+            rawLow: useLo,
             rawClose: px,
-            volume: vol
+            volume: vol,
+            _adjFactor: factor,
+            _isLiveBar: true
           });
         }
       }
@@ -12897,58 +12935,8 @@
 
     // GitHub Pages 雲端真實資料自動載入（若 ./data/index.json 存在則自動切換真實數據）
     (function setupCloudPlanA() {
-      const origGetBars = getBarsForTimeframe;
-      getBarsForTimeframe = function(stock, tf, adjusted) {
-        if ((tf === '60m' || tf === '120m') && stock && Array.isArray(stock.bars60m) && stock.bars60m.length > 0) {
-          const key = `real_${tf}`;
-          if (stock.cache[key]) return stock.cache[key];
-          if (tf === '60m') {
-            stock.cache[key] = stock.bars60m.map(b => ({ ...b, foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0 }));
-            return stock.cache[key];
-          }
-          const grouped = [];
-          for (let i = 0; i < stock.bars60m.length; i += 2) {
-            const chunk = stock.bars60m.slice(i, i + 2);
-            grouped.push({
-              date: chunk[chunk.length - 1].date,
-              open: chunk[0].open,
-              high: Math.max(...chunk.map(x => x.high)),
-              low: Math.min(...chunk.map(x => x.low)),
-              close: chunk[chunk.length - 1].close,
-              volume: chunk.reduce((a, x) => a + (x.volume || 0), 0),
-              foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0
-            });
-          }
-          stock.cache[key] = grouped;
-          return grouped;
-        }
-        if (tf.endsWith('m') && stock && Array.isArray(stock.bars5m) && stock.bars5m.length > 0) {
-          const key = `real_${tf}`;
-          if (stock.cache[key]) return stock.cache[key];
-          const mins = parseInt(tf, 10);
-          if (mins === 5) {
-            stock.cache[key] = stock.bars5m.map(b => ({ ...b, foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0 }));
-            return stock.cache[key];
-          }
-          const step = Math.max(1, Math.round(mins / 5));
-          const grouped = [];
-          for (let i = 0; i < stock.bars5m.length; i += step) {
-            const chunk = stock.bars5m.slice(i, i + step);
-            grouped.push({
-              date: chunk[chunk.length - 1].date,
-              open: chunk[0].open,
-              high: Math.max(...chunk.map(x => x.high)),
-              low: Math.min(...chunk.map(x => x.low)),
-              close: chunk[chunk.length - 1].close,
-              volume: chunk.reduce((a, x) => a + (x.volume || 0), 0),
-              foreign: 0, trust: 0, dealer: 0, inst: 0, mainNet: 0
-            });
-          }
-          stock.cache[key] = grouped;
-          return grouped;
-        }
-        return origGetBars(stock, tf, adjusted);
-      };
+      // All timeframes (1d/1w/1M/5m–120m) now run through the unified getBarsForTimeframe()
+      // so live intraday1m candles always merge cleanly on top of historical bars5m/bars60m.
 
       (async function tryLoadCloudData() {
         try {
@@ -12989,9 +12977,21 @@
                 const rs = await fetch('./data/stocks/' + code + '.json?t=' + Date.now());
                 if (rs.ok) {
                   const full = await rs.json();
+                  const _prevLive1m = (stockDB[code].intraday1m && typeof stockDB[code].intraday1m === 'object') ? { ...stockDB[code].intraday1m } : {};
+                  const _prevLiveQuote = stockDB[code]._lastLiveQuote || null;
                   if (full.dailyBars && full.dailyBars.length) stockDB[code].dailyBars = full.dailyBars;
                   if (full.bars5m && full.bars5m.length) stockDB[code].bars5m = full.bars5m;
-                  if (full.intraday1m && typeof full.intraday1m === 'object') stockDB[code].intraday1m = full.intraday1m;
+                  if (full.intraday1m && typeof full.intraday1m === 'object') {
+                    stockDB[code].intraday1m = { ...full.intraday1m };
+                    Object.keys(_prevLive1m).forEach(dt => {
+                      if (typeof mergeIntraday1m === 'function' && Array.isArray(_prevLive1m[dt]) && _prevLive1m[dt].length) {
+                        mergeIntraday1m(stockDB[code], dt, _prevLive1m[dt]);
+                      }
+                    });
+                  }
+                  if (_prevLiveQuote && typeof applyLiveQuoteToStock === 'function') {
+                    applyLiveQuoteToStock(stockDB[code], _prevLiveQuote, _prevLiveQuote.date);
+                  }
                   if (full.orderFlow && typeof full.orderFlow === 'object') stockDB[code].orderFlow = full.orderFlow;
                   if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') stockDB[code].shioajiIntradayFlow = full.shioajiIntradayFlow;
                   if (Array.isArray(full.tdccHistory)) stockDB[code].tdccHistory = full.tdccHistory;
