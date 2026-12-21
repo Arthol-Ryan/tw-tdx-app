@@ -784,55 +784,152 @@ def _parse_num(val: Any) -> float:
         return 0.0
 
 
-def fetch_bulk_margin(session: requests.Session) -> dict[str, dict[str, int]]:
-    """免費官方 OpenAPI 抓取全市場最新一日融資／融券餘額與日增減（張）。"""
-    out: dict[str, dict[str, int]] = {}
-    # 1. TWSE 上市 MI_MARGN
-    try:
-        r = session.get("https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN", timeout=20)
-        if r.ok:
-            rows = r.json()
-            for row in (rows if isinstance(rows, list) else []):
-                code = str(row.get("股票代號") or row.get("Code") or "").strip()
-                if not re.fullmatch(r"\d{4}", code):
-                    continue
-                m_prev = _parse_num(row.get("融資前日餘額"))
-                m_bal = _parse_num(row.get("融資今日餘額"))
-                s_prev = _parse_num(row.get("融券前日餘額"))
-                s_bal = _parse_num(row.get("融券今日餘額"))
-                out[code] = {
-                    "marginBal": int(round(m_bal)),
-                    "marginNet": int(round(m_bal - m_prev)),
-                    "shortBal": int(round(s_bal)),
-                    "shortNet": int(round(s_bal - s_prev)),
-                }
-    except Exception as exc:
-        print(f"[警告] TWSE 融資融券抓取失敗：{exc}")
-    # 2. TPEx 上櫃資券餘額
-    try:
-        r = session.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance", timeout=20)
-        if r.ok:
-            rows = r.json()
-            for row in (rows if isinstance(rows, list) else []):
-                code = str(row.get("SecuritiesCompanyCode") or row.get("代號") or "").strip()
-                if not re.fullmatch(r"\d{4}", code):
-                    continue
-                m_prev = _parse_num(row.get("PreviousDayBalanceOfMarginTrading") or row.get("前資餘額"))
-                m_bal = _parse_num(row.get("BalanceOfMarginTrading") or row.get("資餘額"))
-                s_prev = _parse_num(row.get("PreviousDayBalanceOfShortSelling") or row.get("前券餘額"))
-                s_bal = _parse_num(row.get("BalanceOfShortSelling") or row.get("券餘額"))
-                out[code] = {
-                    "marginBal": int(round(m_bal)),
-                    "marginNet": int(round(m_bal - m_prev)),
-                    "shortBal": int(round(s_bal)),
-                    "shortNet": int(round(s_bal - s_prev)),
-                }
-    except Exception as exc:
-        print(f"[警告] TPEx 融資融券抓取失敗：{exc}")
-    if out:
-        print(f"[資券] 已載入 {len(out)} 檔融資融券餘額。")
-    return out
+def _roc_to_iso(s: str) -> str:
+    """把民國日期字串 (例如 1151221 或 115/12/21) 轉成 YYYY-MM-DD。"""
+    s = str(s or "").strip().replace("/", "").replace("-", "")
+    if re.fullmatch(r"\d{7}", s):
+        y = int(s[:3]) + 1911
+        return f"{y:04d}-{s[3:5]}-{s[5:7]}"
+    if re.fullmatch(r"\d{8}", s):
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    return ""
 
+
+def fetch_bulk_margin(session: requests.Session, lookback_days: int = 2) -> dict[str, dict[str, dict[str, int]]]:
+    """抓取全市場最近 lookback_days 個交易日融資／融券餘額與日增減（張），回傳 {code: {YYYY-MM-DD: {...}}}。"""
+    out: dict[str, dict[str, dict[str, int]]] = {}
+    today_tw = (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).date()
+    cand_dates = [today_tw - datetime.timedelta(days=i) for i in range(10)]
+
+    # 1. TWSE 上市：帶日期的 rwd MI_MARGN（更新即時且有明確日期）
+    twse_dates: list[str] = []
+    for d in cand_dates:
+        if len(twse_dates) >= lookback_days:
+            break
+        if d.weekday() >= 5:
+            continue
+        ymd = d.strftime("%Y%m%d")
+        try:
+            r = session.get(
+                f"https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&date={ymd}&selectType=ALL",
+                timeout=20,
+            )
+            if not r.ok:
+                continue
+            payload = r.json()
+            if str(payload.get("stat") or "").upper() != "OK":
+                continue
+            tables = payload.get("tables") or []
+            if len(tables) < 2:
+                continue
+            rows = tables[1].get("data") or []
+            if not rows:
+                continue
+            resp_date = _roc_to_iso(str(payload.get("date") or ymd))
+            if not resp_date or resp_date in twse_dates:
+                continue
+            cnt = 0
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 13:
+                    continue
+                code = str(row[0] or "").strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                m_prev = _parse_num(row[5])
+                m_bal = _parse_num(row[6])
+                s_prev = _parse_num(row[11])
+                s_bal = _parse_num(row[12])
+                out.setdefault(code, {})[resp_date] = {
+                    "marginBal": int(round(m_bal)),
+                    "marginNet": int(round(m_bal - m_prev)),
+                    "shortBal": int(round(s_bal)),
+                    "shortNet": int(round(s_bal - s_prev)),
+                }
+                cnt += 1
+            if cnt > 0:
+                twse_dates.append(resp_date)
+        except Exception as exc:
+            print(f"[警告] TWSE 融資融券 {ymd} 抓取失敗：{exc}")
+
+    # 2. TPEx 上櫃：帶日期的 margin/balance，失敗則 fallback 至欄位正確的 OpenAPI
+    tpex_dates: list[str] = []
+    for d in cand_dates:
+        if len(tpex_dates) >= lookback_days:
+            break
+        if d.weekday() >= 5:
+            continue
+        ymd_slash = d.strftime("%Y/%m/%d")
+        try:
+            r = session.get(
+                f"https://www.tpex.org.tw/www/zh-tw/margin/balance?date={ymd_slash}&response=json",
+                timeout=20,
+            )
+            if not r.ok:
+                continue
+            payload = r.json()
+            tables = payload.get("tables") or []
+            if not tables:
+                continue
+            t0 = tables[0]
+            rows = t0.get("data") or []
+            if not rows:
+                continue
+            resp_date = _roc_to_iso(str(t0.get("date") or payload.get("date") or d.isoformat()))
+            if not resp_date or resp_date in tpex_dates:
+                continue
+            cnt = 0
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 15:
+                    continue
+                code = str(row[0] or "").strip()
+                if not re.fullmatch(r"\d{4}", code):
+                    continue
+                m_prev = _parse_num(row[2])
+                m_bal = _parse_num(row[6])
+                s_prev = _parse_num(row[10])
+                s_bal = _parse_num(row[14])
+                out.setdefault(code, {})[resp_date] = {
+                    "marginBal": int(round(m_bal)),
+                    "marginNet": int(round(m_bal - m_prev)),
+                    "shortBal": int(round(s_bal)),
+                    "shortNet": int(round(s_bal - s_prev)),
+                }
+                cnt += 1
+            if cnt > 0:
+                tpex_dates.append(resp_date)
+        except Exception as exc:
+            print(f"[警告] TPEx 融資融券 {ymd_slash} 抓取失敗：{exc}")
+
+    if not tpex_dates:
+        try:
+            r = session.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance", timeout=20)
+            if r.ok:
+                rows = r.json()
+                for row in (rows if isinstance(rows, list) else []):
+                    code = str(row.get("SecuritiesCompanyCode") or row.get("代號") or "").strip()
+                    if not re.fullmatch(r"\d{4}", code):
+                        continue
+                    resp_date = _roc_to_iso(str(row.get("Date") or ""))
+                    if not resp_date:
+                        continue
+                    m_prev = _parse_num(row.get("MarginPurchaseBalancePreviousDay") or row.get("PreviousDayBalanceOfMarginTrading") or row.get("前資餘額"))
+                    m_bal = _parse_num(row.get("MarginPurchaseBalance") or row.get("BalanceOfMarginTrading") or row.get("資餘額"))
+                    s_prev = _parse_num(row.get("ShortSaleBalancePreviousDay") or row.get("PreviousDayBalanceOfShortSelling") or row.get("前券餘額"))
+                    s_bal = _parse_num(row.get("ShortSaleBalance") or row.get("BalanceOfShortSelling") or row.get("券餘額"))
+                    out.setdefault(code, {})[resp_date] = {
+                        "marginBal": int(round(m_bal)),
+                        "marginNet": int(round(m_bal - m_prev)),
+                        "shortBal": int(round(s_bal)),
+                        "shortNet": int(round(s_bal - s_prev)),
+                    }
+                    if resp_date not in tpex_dates:
+                        tpex_dates.append(resp_date)
+        except Exception as exc:
+            print(f"[警告] TPEx OpenAPI 融資融券抓取失敗：{exc}")
+
+    if out:
+        print(f"[資券] 已載入 {len(out)} 檔融資融券（TWSE: {twse_dates}、TPEx: {tpex_dates}）。")
+    return out
 
 def fetch_bulk_daytrade(session: requests.Session) -> dict[str, dict[str, Any]]:
     """免費官方 OpenAPI 抓取全市場最新一日現股當沖成交張數與金額（台幣元）。"""
@@ -1115,9 +1212,12 @@ def main() -> None:
                         cur_fp -= (b.get("foreign", 0) / issued_lots) * 100.0
                         cur_tp -= (b.get("trust", 0) / issued_lots) * 100.0
                         cur_dp -= (b.get("dealer", 0) / issued_lots) * 100.0
-            mg = margin_map.get(code)
-            if mg:
-                bars[-1].update(mg)
+            mg_by_date = margin_map.get(code)
+            if mg_by_date:
+                for b in reversed(bars[-10:]):
+                    bdate = b.get("date")
+                    if bdate in mg_by_date:
+                        b.update(mg_by_date[bdate])
             dt_info = daytrade_map.get(code)
             if dt_info:
                 dt_vol = float(dt_info.get("dayTradeVol") or 0)
