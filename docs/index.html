@@ -5710,6 +5710,46 @@
       mCtx.fillText(ymTxt, ymX + 5, 14);
       window._indHitboxes.push({ x: ymX, y: 1, w: ymW + 4, h: 19, target: 'fs_ymode' });
 
+      // 分時漲跌面積漸變填色（0軸以上淡紅漸變、0軸以下淡綠漸變）
+      if (pts.length >= 2) {
+        const yZero = Math.max(padT, Math.min(padT + mainH, yMid));
+        const traceAreaPath = () => {
+          mCtx.beginPath();
+          mCtx.moveTo(xOf(0), yZero);
+          for (let i = 0; i < pts.length; i++) {
+            mCtx.lineTo(xOf(i), yP(pts[i].price));
+          }
+          mCtx.lineTo(xOf(pts.length - 1), yZero);
+          mCtx.closePath();
+        };
+        if (yZero > padT) {
+          mCtx.save();
+          mCtx.beginPath();
+          mCtx.rect(padL, padT, plotW, yZero - padT);
+          mCtx.clip();
+          const upGrad = mCtx.createLinearGradient(0, padT, 0, yZero);
+          upGrad.addColorStop(0, 'rgba(242, 54, 69, 0.34)');
+          upGrad.addColorStop(1, 'rgba(242, 54, 69, 0.03)');
+          traceAreaPath();
+          mCtx.fillStyle = upGrad;
+          mCtx.fill();
+          mCtx.restore();
+        }
+        if (yZero < padT + mainH) {
+          mCtx.save();
+          mCtx.beginPath();
+          mCtx.rect(padL, yZero, plotW, padT + mainH - yZero);
+          mCtx.clip();
+          const dnGrad = mCtx.createLinearGradient(0, yZero, 0, padT + mainH);
+          dnGrad.addColorStop(0, 'rgba(0, 212, 126, 0.03)');
+          dnGrad.addColorStop(1, 'rgba(0, 212, 126, 0.34)');
+          traceAreaPath();
+          mCtx.fillStyle = dnGrad;
+          mCtx.fill();
+          mCtx.restore();
+        }
+      }
+
       // 均價線（黃橘色，多日模式每日獨立重置）
       mCtx.strokeStyle = '#f5a623';
       mCtx.lineWidth = 1.2;
