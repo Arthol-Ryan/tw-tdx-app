@@ -364,7 +364,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, features: ["intraday_flow_kv_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -513,5 +513,47 @@ export default {
     }
 
     return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
+  },
+
+  async scheduled(event, env, ctx) {
+    const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const dow = twNow.getUTCDay(); // 0=Sun .. 6=Sat in Asia/Taipei
+    const hhmm = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+    if (dow < 1 || dow > 5 || hhmm < 9 * 60 || hhmm > 13 * 60 + 35) {
+      return;
+    }
+    const ghToken = (env.GH_PAT || env.GITHUB_TOKEN || "").trim();
+    if (!ghToken) {
+      console.warn("scheduled: missing GH_PAT / GITHUB_TOKEN secret; skipping intraday_snapshot dispatch");
+      return;
+    }
+    const task = fetch(
+      "https://api.github.com/repos/Arthol-Ryan/tw-tdx-app/actions/workflows/intraday_snapshot.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${ghToken}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "tw-tdx-fugle-cron/1.0",
+          "X-GitHub-Api-Version": "2022-11-28"
+        },
+        body: JSON.stringify({ ref: "main" })
+      }
+    ).then(async (resp) => {
+      if (!resp.ok) {
+        const body = await resp.text().catch(() => "");
+        console.error("scheduled: dispatch failed", resp.status, body.slice(0, 300));
+      } else {
+        console.log("scheduled: intraday_snapshot.yml dispatched OK", resp.status);
+      }
+    }).catch((err) => {
+      console.error("scheduled: dispatch error", String(err));
+    });
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(task);
+    } else {
+      await task;
+    }
   }
 };
