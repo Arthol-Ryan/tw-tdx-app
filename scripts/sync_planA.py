@@ -798,8 +798,8 @@ def _roc_to_iso(s: str) -> str:
 def fetch_bulk_margin(session: requests.Session, lookback_days: int = 2) -> dict[str, dict[str, dict[str, int]]]:
     """抓取全市場最近 lookback_days 個交易日融資／融券餘額與日增減（張），回傳 {code: {YYYY-MM-DD: {...}}}。"""
     out: dict[str, dict[str, dict[str, int]]] = {}
-    today_tw = (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).date()
-    cand_dates = [today_tw - datetime.timedelta(days=i) for i in range(10)]
+    today_tw = datetime.now(TW_TZ).date()
+    cand_dates = [today_tw - timedelta(days=i) for i in range(10)]
 
     # 1. TWSE 上市：帶日期的 rwd MI_MARGN（更新即時且有明確日期）
     twse_dates: list[str] = []
