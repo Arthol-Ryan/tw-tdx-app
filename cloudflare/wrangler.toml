@@ -1,0 +1,7 @@
+name = "tw-tdx-fugle"
+main = "fugle-proxy-worker.js"
+compatibility_date = "2024-12-01"
+
+[[kv_namespaces]]
+binding = "APP_KV"
+id = "cba3d292142b48bdb3ab6220991927a5"
