@@ -98,34 +98,37 @@
     }
     .search-modal-backdrop.open { display: flex; }
     .search-modal-card {
-      width: 100%; max-width: 520px;
+      width: 100%; max-width: 420px;
       background: #0d1117; border: 1px solid var(--accent); border-radius: 12px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.88);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.88);
       display: flex; flex-direction: column; overflow: hidden;
-      max-height: min(68dvh, 520px);
+      max-height: min(48dvh, 360px);
     }
     .search-modal-head {
-      display: flex; align-items: center; gap: 6px; padding: 10px;
+      display: flex; align-items: center; gap: 6px; padding: 8px;
       background: #11161d; border-bottom: 1px solid var(--border); flex-shrink: 0;
     }
     .search-modal-input-wrap { position: relative; flex: 1; display: flex; align-items: center; }
-    .search-modal-input-wrap .search-input { width: 100%; padding: 8px 28px 8px 10px; font-size: 16px; }
+    .search-modal-input-wrap .search-input { width: 100%; padding: 6px 26px 6px 9px; font-size: 15px; }
     .search-modal-clear {
-      position: absolute; right: 6px; background: transparent; border: none;
-      color: var(--muted); font-size: 16px; line-height: 1; padding: 4px; cursor: pointer; display: none;
+      position: absolute; right: 5px; background: transparent; border: none;
+      color: var(--muted); font-size: 15px; line-height: 1; padding: 4px; cursor: pointer; display: none;
     }
     .search-modal-clear.show { display: inline-flex; align-items: center; justify-content: center; }
     .search-modal-close {
       background: var(--surface2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 7px; padding: 7px 10px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      border-radius: 7px; width: 32px; height: 32px; font-size: 19px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; padding: 0;
     }
+    .search-modal-close:active { background: #263041; }
     .search-modal-meta {
-      padding: 5px 12px; font-size: 0.72rem; color: var(--muted);
+      padding: 4px 10px; font-size: 0.7rem; color: var(--muted);
       background: #0b0f14; border-bottom: 1px solid var(--border); flex-shrink: 0;
       display: flex; justify-content: space-between; align-items: center;
     }
     .search-modal-list { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
-    .search-modal-list .sd-item { padding: 10px 12px; font-size: 0.88rem; }
+    .search-modal-list .sd-item { padding: 7px 10px; font-size: 0.84rem; }
     .search-modal-list .sd-item:active { background: var(--surface2); }
 
     /* Quote Grid */
@@ -1830,11 +1833,6 @@
         </div>
         <div class="top-search">
           <input class="search-input" id="stockSearchInput" type="text" readonly inputmode="none" placeholder="🔍 股號/股名" autocomplete="off" aria-label="開啟搜尋視窗" />
-          <select class="mkt-select" id="marketFilter">
-            <option value="ALL">全</option>
-            <option value="市">市</option>
-            <option value="櫃">櫃</option>
-          </select>
           <div class="search-dropdown" id="searchDropdown"></div>
         </div>
       </div>
@@ -2707,6 +2705,20 @@
       <div id="tdccModalSummary" style="margin-top:8px;font-size:0.7rem;color:#64748b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;"></div>
     </div>
   </div>
+  <!-- 獨立股票搜尋視窗（置於 script 之前以確保事件正確綁定） -->
+  <div class="search-modal-backdrop" id="stockSearchModal" role="dialog" aria-modal="true" aria-label="搜尋股票">
+    <div class="search-modal-card" id="stockSearchModalCard">
+      <div class="search-modal-head">
+        <div class="search-modal-input-wrap">
+          <input class="search-input" id="stockSearchModalInput" type="search" placeholder="輸入股號、股名或產業..." autocomplete="off" enterkeyhint="search" />
+          <button class="search-modal-clear" id="stockSearchModalClear" type="button" aria-label="清除搜尋文字">×</button>
+        </div>
+        <button class="search-modal-close" id="stockSearchModalClose" type="button" aria-label="關閉搜尋視窗">×</button>
+      </div>
+      <div class="search-modal-meta" id="stockSearchModalMeta"><span>搜尋全市場個股</span></div>
+      <div class="search-modal-list" id="searchModalList"></div>
+    </div>
+  </div>
 <script>
     // =====================================================
     // 1. 基礎常數與 16 檔上市／上櫃範例資料庫（含籌碼、基本面、新聞）
@@ -3141,8 +3153,15 @@
         close: adjusted ? b.close : (b.rawClose ?? b.close),
         volume: b.volume, foreign: b.foreign || 0, trust: b.trust || 0, dealer: b.dealer || 0,
         inst: b.inst || 0, mainNet: b.mainNet || 0, tdcc: b.tdcc,
-        l2Ratio: (typeof b.l2Ratio === 'number' ? b.l2Ratio : null) || null,
+        l2Ratio: (typeof b.l2Ratio === 'number' ? b.l2Ratio : null),
+        l2NetAmt: (typeof b.l2NetAmt === 'number' ? b.l2NetAmt : null),
         l2DenomAmt: (typeof b.l2DenomAmt === 'number' ? b.l2DenomAmt : null),
+        l2BigNetAmt: (typeof b.l2BigNetAmt === 'number' ? b.l2BigNetAmt : null),
+        l2BigNet: (typeof b.l2BigNet === 'number' ? b.l2BigNet : null),
+        l2Amt: (Array.isArray(b.l2Amt) && b.l2Amt.length === 10 ? b.l2Amt.slice() : null),
+        _l2Live: b._l2Live || false,
+        _l2RateLimited: b._l2RateLimited || false,
+        _l2Partial: b._l2Partial || false,
         dayTradeVol: (typeof b.dayTradeVol === 'number' ? b.dayTradeVol : null),
         dayTradeAmt: (typeof b.dayTradeAmt === 'number' ? b.dayTradeAmt : null),
         dayTradeRatio: (typeof b.dayTradeRatio === 'number' ? b.dayTradeRatio : null),
@@ -3156,7 +3175,7 @@
         const grouped = []; let curKey = null, acc = null;
         for (const b of base) {
           let gKey = tf === '1M' ? b.date.slice(0, 7) : (() => { const dt = new Date(b.date + 'T00:00:00'); dt.setDate(dt.getDate() - (dt.getDay() || 7) + 1); return dt.toISOString().slice(0, 10); })();
-          if (gKey !== curKey) { if (acc) grouped.push(acc); curKey = gKey; acc = { ...b }; }
+          if (gKey !== curKey) { if (acc) grouped.push(acc); curKey = gKey; acc = { ...b, l2Amt: (Array.isArray(b.l2Amt) ? b.l2Amt.slice() : null) }; }
           else {
             acc.date = b.date; acc.high = Math.max(acc.high, b.high); acc.low = Math.min(acc.low, b.low);
             acc.close = b.close; acc.volume += b.volume; acc.foreign += b.foreign; acc.trust += b.trust;
@@ -3164,6 +3183,16 @@
             if (typeof b.dayTradeVol === 'number') acc.dayTradeVol = (acc.dayTradeVol || 0) + b.dayTradeVol;
             if (typeof b.dayTradeAmt === 'number') acc.dayTradeAmt = (acc.dayTradeAmt || 0) + b.dayTradeAmt;
             if (typeof b.l2DenomAmt === 'number') acc.l2DenomAmt = (acc.l2DenomAmt || 0) + b.l2DenomAmt;
+            if (typeof b.l2NetAmt === 'number') acc.l2NetAmt = (acc.l2NetAmt || 0) + b.l2NetAmt;
+            if (typeof b.l2BigNetAmt === 'number') acc.l2BigNetAmt = (acc.l2BigNetAmt || 0) + b.l2BigNetAmt;
+            if (typeof b.l2BigNet === 'number') acc.l2BigNet = (acc.l2BigNet || 0) + b.l2BigNet;
+            if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
+              if (!Array.isArray(acc.l2Amt) || acc.l2Amt.length !== 10) acc.l2Amt = b.l2Amt.slice();
+              else for (let _k = 0; _k < 10; _k++) acc.l2Amt[_k] = (acc.l2Amt[_k] || 0) + (b.l2Amt[_k] || 0);
+            }
+            if (typeof acc.l2NetAmt === 'number' && typeof acc.l2DenomAmt === 'number' && acc.l2DenomAmt > 0) {
+              acc.l2Ratio = acc.l2NetAmt / acc.l2DenomAmt;
+            }
             if (acc.volume > 0 && typeof acc.dayTradeVol === 'number') acc.dayTradeRatio = +(Math.min(100, acc.dayTradeVol / acc.volume * 100)).toFixed(2);
             if (typeof b.marginNet === 'number') acc.marginNet = (acc.marginNet || 0) + b.marginNet;
             if (typeof b.marginBal === 'number') acc.marginBal = b.marginBal;
@@ -4961,6 +4990,8 @@
               if (full.dailyBars && full.dailyBars.length) st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
               if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
+              if (full.l2Flow5m && typeof full.l2Flow5m === 'object') st.l2Flow5m = full.l2Flow5m;
+              if (full.l2Flow30m && typeof full.l2Flow30m === 'object') st.l2Flow30m = full.l2Flow30m;
               if (Array.isArray(full.tdccHistory)) st.tdccHistory = full.tdccHistory;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
@@ -5242,6 +5273,8 @@
               st.dailyBars = full.dailyBars;
               if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
               if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
+              if (full.l2Flow5m && typeof full.l2Flow5m === 'object') st.l2Flow5m = full.l2Flow5m;
+              if (full.l2Flow30m && typeof full.l2Flow30m === 'object') st.l2Flow30m = full.l2Flow30m;
               if (Array.isArray(full.tdccHistory)) st.tdccHistory = full.tdccHistory;
               if (full.pe !== undefined) st.pe = full.pe;
               if (full.pb !== undefined) st.pb = full.pb;
@@ -10815,8 +10848,8 @@
       const card = document.getElementById('stockSearchModalCard');
       if (!card) return;
       if (window.visualViewport && window.visualViewport.height) {
-        const avail = Math.max(220, Math.floor(window.visualViewport.height - 24));
-        card.style.maxHeight = Math.min(avail, 560) + 'px';
+        const avail = Math.max(190, Math.floor(window.visualViewport.height - 28));
+        card.style.maxHeight = Math.min(avail, 360) + 'px';
       } else {
         card.style.maxHeight = '';
       }
@@ -10826,10 +10859,7 @@
       const modal = document.getElementById('stockSearchModal');
       const hdrInp = document.getElementById('stockSearchInput');
       const modalInp = document.getElementById('stockSearchModalInput');
-      const hdrMkt = document.getElementById('marketFilter');
-      const modalMkt = document.getElementById('stockSearchModalMkt');
       if (!modal || !modalInp) return;
-      if (modalMkt && hdrMkt) modalMkt.value = hdrMkt.value;
       if (hdrInp && hdrInp.value && !modalInp.value) modalInp.value = hdrInp.value;
       const dd = document.getElementById('searchDropdown');
       if (dd) dd.classList.remove('open');
@@ -10855,8 +10885,6 @@
       const modal = document.getElementById('stockSearchModal');
       const modalInp = document.getElementById('stockSearchModalInput');
       const hdrInp = document.getElementById('stockSearchInput');
-      const modalMkt = document.getElementById('stockSearchModalMkt');
-      const hdrMkt = document.getElementById('marketFilter');
       const listEl = document.getElementById('searchModalList') || document.getElementById('searchDropdown');
       const metaEl = document.getElementById('stockSearchModalMeta');
       const clrBtn = document.getElementById('stockSearchModalClear');
@@ -10865,36 +10893,33 @@
         ? modalInp.value
         : ((modalInp && modalInp.value) || (hdrInp && hdrInp.value) || '');
       const q = (rawVal || '').trim().toUpperCase();
-      const mkt = modalMkt ? modalMkt.value : (hdrMkt ? hdrMkt.value : 'ALL');
       if (clrBtn) clrBtn.classList.toggle('show', rawVal.length > 0);
       if (hdrInp && hdrInp.value !== rawVal) hdrInp.value = rawVal;
 
       let list;
       let totalMatched = 0;
-      if (!q && mkt === 'ALL') {
+      if (!q) {
         const all = Object.values(stockDB);
         totalMatched = all.length;
         list = all.slice(0, 30);
-        if (metaEl) metaEl.innerHTML = `<span>預設顯示前 ${list.length} 檔（共 ${totalMatched} 檔）</span><span>點擊切換個股</span>`;
+        if (metaEl) metaEl.innerHTML = `<span>預設前 ${list.length} 檔（共 ${totalMatched} 檔）</span><span>點擊切換</span>`;
       } else {
-        const matched = Object.values(stockDB).filter(s => {
-          if (mkt !== 'ALL' && (s.market || '市') !== mkt) return false;
-          if (!q) return true;
-          return String(s.code || '').toUpperCase().includes(q)
-            || String(s.name || '').toUpperCase().includes(q)
-            || String(s.sector || '').toUpperCase().includes(q);
-        });
+        const matched = Object.values(stockDB).filter(s =>
+          String(s.code || '').toUpperCase().includes(q)
+          || String(s.name || '').toUpperCase().includes(q)
+          || String(s.sector || '').toUpperCase().includes(q)
+        );
         totalMatched = matched.length;
         list = matched.slice(0, 60);
-        if (metaEl) metaEl.innerHTML = `<span>符合 ${totalMatched} 檔${totalMatched > 60 ? '（顯示前 60 檔）' : ''}</span><span>${mkt === 'ALL' ? '全市場' : (mkt === '市' ? '上市' : '上櫃')}</span>`;
+        if (metaEl) metaEl.innerHTML = `<span>符合 ${totalMatched} 檔${totalMatched > 60 ? '（顯示前 60 檔）' : ''}</span><span>點擊切換</span>`;
       }
 
-      const emptyMsg = (!q && mkt === 'ALL') ? '尚無個股資料' : '查無符合的個股';
+      const emptyMsg = !q ? '尚無個股資料' : '查無符合的個股';
       listEl.innerHTML = list.length
         ? list.map(s => {
             const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
             const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-            return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
+            return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
           }).join('')
         : `<div class="sd-empty">${emptyMsg}</div>`;
 
@@ -11079,30 +11104,15 @@
 
       // 搜尋（獨立彈出視窗）
       const hdrSearchInp = document.getElementById('stockSearchInput');
-      const hdrMktSel = document.getElementById('marketFilter');
       const searchModal = document.getElementById('stockSearchModal');
       const modalSearchInp = document.getElementById('stockSearchModalInput');
-      const modalMktSel = document.getElementById('stockSearchModalMkt');
       const modalCloseBtn = document.getElementById('stockSearchModalClose');
       const modalClearBtn = document.getElementById('stockSearchModalClear');
       if (hdrSearchInp) {
         hdrSearchInp.addEventListener('click', e => { e.preventDefault(); openSearchModal(); });
       }
-      if (hdrMktSel) {
-        hdrMktSel.addEventListener('change', () => {
-          if (modalMktSel) modalMktSel.value = hdrMktSel.value;
-          openSearchModal();
-        });
-      }
       if (modalSearchInp) {
         modalSearchInp.addEventListener('input', renderSearchDropdown);
-      }
-      if (modalMktSel) {
-        modalMktSel.addEventListener('change', () => {
-          if (hdrMktSel) hdrMktSel.value = modalMktSel.value;
-          renderSearchDropdown();
-          if (modalSearchInp) modalSearchInp.focus();
-        });
       }
       if (modalClearBtn) {
         modalClearBtn.addEventListener('click', () => {
@@ -11112,7 +11122,7 @@
           if (modalSearchInp) modalSearchInp.focus();
         });
       }
-      if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeSearchModal);
+      if (modalCloseBtn) modalCloseBtn.addEventListener('click', e => { e.stopPropagation(); closeSearchModal(); });
       if (searchModal) {
         searchModal.addEventListener('click', e => { if (e.target === searchModal) closeSearchModal(); });
       }
@@ -13542,6 +13552,8 @@
                   }
                   if (full.orderFlow && typeof full.orderFlow === 'object') stockDB[code].orderFlow = full.orderFlow;
                   if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') stockDB[code].shioajiIntradayFlow = full.shioajiIntradayFlow;
+                  if (full.l2Flow5m && typeof full.l2Flow5m === 'object') stockDB[code].l2Flow5m = full.l2Flow5m;
+                  if (full.l2Flow30m && typeof full.l2Flow30m === 'object') stockDB[code].l2Flow30m = full.l2Flow30m;
                   if (Array.isArray(full.tdccHistory)) stockDB[code].tdccHistory = full.tdccHistory;
                   if (full.bars60m && full.bars60m.length) stockDB[code].bars60m = full.bars60m;
                   if (full.pe !== undefined) stockDB[code].pe = full.pe;
@@ -13782,24 +13794,5 @@
 
 
 
-  <!-- 獨立股票搜尋視窗 -->
-  <div class="search-modal-backdrop" id="stockSearchModal" role="dialog" aria-modal="true" aria-label="搜尋股票">
-    <div class="search-modal-card" id="stockSearchModalCard">
-      <div class="search-modal-head">
-        <div class="search-modal-input-wrap">
-          <input class="search-input" id="stockSearchModalInput" type="search" placeholder="輸入股號、股名或產業..." autocomplete="off" enterkeyhint="search" />
-          <button class="search-modal-clear" id="stockSearchModalClear" type="button" aria-label="清除搜尋文字">×</button>
-        </div>
-        <select class="mkt-select" id="stockSearchModalMkt" aria-label="市場篩選">
-          <option value="ALL">全</option>
-          <option value="市">市</option>
-          <option value="櫃">櫃</option>
-        </select>
-        <button class="search-modal-close" id="stockSearchModalClose" type="button">關閉</button>
-      </div>
-      <div class="search-modal-meta" id="stockSearchModalMeta"><span>輸入關鍵字搜尋全市場個股</span></div>
-      <div class="search-modal-list" id="searchModalList"></div>
-    </div>
-  </div>
 </body>
 </html>
