@@ -86,6 +86,7 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
     s_vol = [0, 0, 0, 0, 0]
     minute_map: dict[str, list] = {}
     flow_buckets: dict[int, list] = {}
+    flow_10_5m: dict[int, list] = {}
 
     closes = ticks.close
     vols = ticks.volume
@@ -136,6 +137,11 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
                     fb[1] += sign * o_amt
                 if o_amt >= L_AMT_TH:
                     fb[2] += sign * o_amt
+                f10 = flow_10_5m.get(slot)
+                if f10 is None:
+                    f10 = [0.0] * 10
+                    flow_10_5m[slot] = f10
+                f10[(0 if tt == 1 else 5) + tier] += o_amt
 
     # 先還原再分類：同一時間戳 (ts) 且同方向 (tick_type) 的連續掃單先歸併為一筆母單
     cur_ts = None
@@ -239,6 +245,34 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
             hhmm = f"{tot_m // 60:02d}:{tot_m % 60:02d}"
             flow_series.append([hhmm, round(c_all), round(c_300), round(c_100)])
         res["intradayFlow"] = flow_series
+    if include_flow and flow_10_5m:
+        rows_5m = []
+        agg_30m: dict[int, list[float]] = {}
+        for s_idx in sorted(flow_10_5m.keys()):
+            arr = flow_10_5m[s_idx]
+            vals = [int(round(x / 1000.0)) for x in arr]
+            if any(vals):
+                tot_m = 540 + s_idx * 5
+                hhmm = f"{tot_m // 60:02d}:{tot_m % 60:02d}"
+                rows_5m.append([hhmm] + vals)
+            s30 = min(8, s_idx // 6)
+            b30 = agg_30m.get(s30)
+            if b30 is None:
+                b30 = [0.0] * 10
+                agg_30m[s30] = b30
+            for j in range(10):
+                b30[j] += arr[j]
+        rows_30m = []
+        for s30 in sorted(agg_30m.keys()):
+            vals30 = [int(round(x / 1000.0)) for x in agg_30m[s30]]
+            if any(vals30):
+                tot_m = 540 + s30 * 30
+                hhmm = f"{tot_m // 60:02d}:{tot_m % 60:02d}"
+                rows_30m.append([hhmm] + vals30)
+        if rows_5m:
+            res["l2Flow5m"] = rows_5m
+        if rows_30m:
+            res["l2Flow30m"] = rows_30m
     if include_candles:
         res.update({
             "xlBuy": b_vol[0] + b_vol[1], "xlSell": s_vol[0] + s_vol[1],
@@ -266,6 +300,64 @@ def write_l2_fields(bar: dict, res: dict):
     bar["l2BuyOrders"] = res.get("l2BuyOrders", 0)
     bar["l2SellOrders"] = res.get("l2SellOrders", 0)
     bar["l2AvgAmt"] = res.get("l2AvgAmt", 0)
+
+
+def _rollup_5m_to_30m(rows_5m: list) -> list:
+    agg: dict[int, list[int]] = {}
+    for row in (rows_5m or []):
+        if not isinstance(row, list) or len(row) < 11:
+            continue
+        hm = str(row[0] or "")[:5]
+        ps = hm.split(":")
+        if len(ps) < 2:
+            continue
+        try:
+            mins = int(ps[0]) * 60 + int(ps[1]) - 540
+        except Exception:
+            continue
+        if mins < 0 or mins > 275:
+            continue
+        s30 = max(0, min(8, mins // 30))
+        b = agg.get(s30)
+        if b is None:
+            b = [0] * 10
+            agg[s30] = b
+        for j in range(10):
+            b[j] += int(row[1 + j] or 0)
+    out = []
+    for s30 in sorted(agg.keys()):
+        vals = agg[s30]
+        if any(vals):
+            tot_m = 540 + s30 * 30
+            out.append([f"{tot_m // 60:02d}:{tot_m % 60:02d}"] + vals)
+    return out
+
+
+def write_l2_minute_flows(sdata: dict, date_str: str, res: dict, is_recent_20: bool, keep_5m_days: int = 20):
+    if not isinstance(res, dict) or not date_str:
+        return
+    f5 = sdata.get("l2Flow5m")
+    if not isinstance(f5, dict):
+        f5 = {}
+    f30 = sdata.get("l2Flow30m")
+    if not isinstance(f30, dict):
+        f30 = {}
+    if is_recent_20 and res.get("l2Flow5m"):
+        f5[date_str] = res["l2Flow5m"]
+        f30.pop(date_str, None)
+    elif res.get("l2Flow30m"):
+        f30[date_str] = res["l2Flow30m"]
+        f5.pop(date_str, None)
+    # 自動滾動：超過 20 個交易日的 5 分資料合併為 30 分
+    if len(f5) > keep_5m_days:
+        for old_d in sorted(f5.keys())[:-keep_5m_days]:
+            rolled = _rollup_5m_to_30m(f5.pop(old_d, []))
+            if rolled:
+                f30[old_d] = rolled
+    if f5:
+        sdata["l2Flow5m"] = f5
+    if f30:
+        sdata["l2Flow30m"] = f30
 
 
 def write_shioaji_intraday_flow(sdata: dict, date_str: str, res: dict, keep_days: int = 5):
@@ -372,7 +464,10 @@ def main():
                 c = raw.strip()
                 if c and c not in codes:
                     codes.append(c)
-            print(f"[Shioaji codes 模式] 檔數: {len(codes)} | 回補目標: {days} 交易日 | 代號: {','.join(codes)}")
+            start_date_env = (os.getenv("SHIOAJI_START_DATE") or "").strip()
+            save_min_flow = (os.getenv("SHIOAJI_SAVE_MIN_FLOW") or "1").strip() == "1"
+            range_desc = f"自 {start_date_env} 起" if start_date_env else f"近 {days} 交易日"
+            print(f"[Shioaji codes 模式] 檔數: {len(codes)} | 回補範圍: {range_desc} | 存10格分流(20d 5分+30分): {save_min_flow} | 代號: {','.join(codes)}")
 
             for code in codes:
                 stop_reason = should_stop(api, fetched_sd)
@@ -387,10 +482,20 @@ def main():
                 if not bars:
                     print(f"  - {code}: 無日 K 檔，略過")
                     continue
-                target_bars = bars[-days:]
+                if start_date_env:
+                    target_bars = [b for b in bars if str(b.get("date") or "") >= start_date_env]
+                else:
+                    target_bars = bars[-days:]
+                if not target_bars:
+                    print(f"  - {code}: 指定區間無日 K，略過")
+                    continue
                 latest_dt = target_bars[-1].get("date", "")
                 if latest_dt > latest_date_seen:
                     latest_date_seen = latest_dt
+                recent_20_set = {x.get("date") for x in bars[-20:] if x.get("date")}
+                recent_5_set = {x.get("date") for x in bars[-5:] if x.get("date")}
+                f5_existing = sdata.get("l2Flow5m") if isinstance(sdata.get("l2Flow5m"), dict) else {}
+                f30_existing = sdata.get("l2Flow30m") if isinstance(sdata.get("l2Flow30m"), dict) else {}
                 modified = False
                 ok = skip = 0
                 for b in target_bars:
@@ -398,8 +503,12 @@ def main():
                     if not dt:
                         continue
                     is_latest = (dt == latest_dt)
-                    has_l2 = isinstance(b.get("l2Ratio"), (int, float))
-                    if has_l2 and not force and not (is_latest and code not in stocks_of_out):
+                    is_recent_20 = dt in recent_20_set
+                    is_recent_5 = dt in recent_5_set
+                    has_amt = isinstance(b.get("l2Amt"), list) and len(b.get("l2Amt")) == 10
+                    has_flow = (dt in f5_existing) if is_recent_20 else (dt in f30_existing)
+                    need_fetch = force or (not has_amt) or (save_min_flow and not has_flow) or (is_latest and code not in stocks_of_out)
+                    if not need_fetch:
                         skip += 1
                         continue
                     stop_reason = should_stop(api, fetched_sd)
@@ -408,26 +517,35 @@ def main():
                         break
                     try:
                         ticks = api.ticks(contract=contract, date=dt)
-                        is_recent_5 = dt in {x.get("date") for x in bars[-5:]}
-                        res = classify_ticks(ticks, include_candles=is_latest, include_flow=is_recent_5, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
+                        res = classify_ticks(
+                            ticks,
+                            include_candles=is_latest,
+                            include_flow=(is_recent_5 or save_min_flow),
+                            day_close=float(b.get("close") or 0),
+                            day_vol_lots=float(b.get("volume") or 0),
+                        )
                         if res:
                             write_l2_fields(b, res)
                             if is_recent_5:
                                 write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
+                            if save_min_flow:
+                                write_l2_minute_flows(sdata, dt, res, is_recent_20=is_recent_20, keep_5m_days=20)
                             modified = True
                             fetched_sd += 1
                             ok += 1
                             total_ticks += res["ticks"]
                             if is_latest:
-                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","l2Orders","l2BuyOrders","l2SellOrders","l2AvgAmt","intradayFlow")}
+                                stocks_of_out[code] = {k: v for k, v in res.items() if k not in ("l2Ratio","buyAmt","sellAmt","netAmt","denomAmt","bigNetAmt","l2Amt","l2Vol","l2Orders","l2BuyOrders","l2SellOrders","l2AvgAmt","intradayFlow","l2Flow5m","l2Flow30m")}
                     except Exception as e:
                         print(f"    ! {code} {dt}: {e}")
                     time.sleep(0.22)
                 if modified:
                     save_stock(sp, sdata)
                     updated_files += 1
-                cnt_valid = sum(1 for b in bars[-days:] if isinstance(b.get("l2Ratio"), (int, float)))
-                print(f"  + {code}: 新增 {ok} 天 / 略過 {skip} 天 | 近{days}日有效 l2Ratio: {cnt_valid}/{len(target_bars)}")
+                cnt_amt = sum(1 for b in target_bars if isinstance(b.get("l2Amt"), list) and len(b.get("l2Amt")) == 10)
+                n_f5 = len(sdata.get("l2Flow5m") or {})
+                n_f30 = len(sdata.get("l2Flow30m") or {})
+                print(f"  + {code}: 新增 {ok} 天 / 略過 {skip} 天 | 有效l2Amt: {cnt_amt}/{len(target_bars)} | 5分10格:{n_f5}日 | 30分10格:{n_f30}日")
                 if stop_reason:
                     break
 
