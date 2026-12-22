@@ -13327,8 +13327,9 @@
         const apiSym = cur === 'TAIEX' ? 'IX0001' : (cur === 'TPEX' ? 'IX0043' : cur);
         const sPre = stockDB[cur];
         const need5mFlag = (!sPre || !Array.isArray(sPre.bars5m) || sPre.bars5m.length < 20) ? '1' : '0';
+        const need60mFlag = (!sPre || !Array.isArray(sPre.bars60m) || sPre.bars60m.length < 20) ? '1' : '0';
         const mktParam = (sPre && sPre.market) ? `&market=${encodeURIComponent(sPre.market)}` : '';
-        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}&need5m=${need5mFlag}${mktParam}`)];
+        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}&need5m=${need5mFlag}&need60m=${need60mFlag}${mktParam}`)];
         if (needQuote) tasks.push(safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(cur)}`));
         const [iData, qData] = await Promise.all(tasks);
         const s = stockDB[cur];
@@ -13344,6 +13345,13 @@
           if (s && Array.isArray(iData.bars5m) && iData.bars5m.length >= 6) {
             if (!Array.isArray(s.bars5m) || s.bars5m.length < 20) {
               s.bars5m = iData.bars5m;
+              s.cache = {};
+              needRedraw = true;
+            }
+          }
+          if (s && Array.isArray(iData.bars60m) && iData.bars60m.length >= 6) {
+            if (!Array.isArray(s.bars60m) || s.bars60m.length < 20) {
+              s.bars60m = iData.bars60m;
               s.cache = {};
               needRedraw = true;
             }
