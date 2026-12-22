@@ -1,39 +1,37 @@
 name: Sync Shioaji Real Ticks (Orderflow)
 
 on:
-  # 暫停自動排程：先將週一（12/21）08:00 重置的 500MB 額度全數保留給自選 8 檔 5 檔 L2 回補
-  # 確認指標無誤後再把下方 schedule 取消註解恢復全市場自動更新
-  # schedule:
-  #   - cron: '15 0 * * 1-5' # 週一至週五台灣時間 08:15（保留 180MB 給當日盤後，其餘回補）
-  #   - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45（盤後全市場更新＋剩餘回補留 25MB）
-  #   - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30（備援補抓＋繼續回補留 25MB）
-  #   - cron: '0 1 * * 6,0'  # 週六日台灣時間 09:00（非開盤日，全額回補僅留 25MB 緩衝）
+  schedule:
+    - cron: '15 0 * * 1-5' # 週一至週五台灣時間 08:15（保留 180MB 給當日盤後，其餘回補）
+    - cron: '45 5 * * 1-5' # 週一至週五台灣時間 13:45（盤後全市場更新＋剩餘回補留 25MB）
+    - cron: '30 7 * * 1-5' # 週一至週五台灣時間 15:30（備援補抓＋繼續回補留 25MB）
+    - cron: '0 1 * * 6,0'  # 週六日台灣時間 09:00（非開盤日，全額回補僅留 25MB 緩衝）
   workflow_dispatch:
     inputs:
       mode:
         description: '模式：daily_progressive（預設）或 codes（指定股號）'
         required: false
-        default: 'codes'
+        default: 'daily_progressive'
       codes:
         description: '指定股號（逗號分隔，codes 模式使用）'
         required: false
-        default: '3006,8112,5410,2316,8261,2472,2610,8028'
+        default: ''
       days:
-        description: '回補交易日數（codes 模式使用，例如 200；若填 start_date 則以 start_date 為準）'
+        description: '回補交易日數（預設 60；若填 start_date 則以 start_date 為準）'
         required: false
-        default: '200'
+        default: '60'
       start_date:
-        description: '起始日期 YYYY-MM-DD（codes 模式使用，例如 2026-01-01）'
+        description: '起始日期 YYYY-MM-DD（選填；留空依 days 計算）'
         required: false
-        default: '2026-01-01'
+        default: ''
       force:
-        description: '強制重抓已有 l2Ratio 的日期（1=強制，0=略過）'
+        description: '強制重抓已有資料的日期（1=強制，0=略過）'
         required: false
         default: '0'
       safe_mb:
         description: '保留安全流量 MB（留空依時段自動判斷：平日早盤180 / 盤後與假日25）'
         required: false
-        default: '25'
+        default: ''
 
 concurrency:
   group: stocks-data-writer
