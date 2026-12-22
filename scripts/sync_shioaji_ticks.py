@@ -574,7 +574,9 @@ def main():
                     continue
                 if dt > latest_date_seen:
                     latest_date_seen = dt
-                has_l2 = isinstance(last_b.get("l2Ratio"), (int, float))
+                has_amt10 = isinstance(last_b.get("l2Amt"), list) and len(last_b["l2Amt"]) == 10
+                f5_s0 = sdata.get("l2Flow5m") if isinstance(sdata.get("l2Flow5m"), dict) else {}
+                has_l2 = has_amt10 and (dt in f5_s0)
                 need_candles = (code in priority_set)
                 if has_l2 and not force and (not need_candles or code in stocks_of_out):
                     s0_skip += 1
@@ -587,6 +589,7 @@ def main():
                     res = classify_ticks(ticks, include_candles=need_candles, include_flow=True, day_close=float(last_b.get("close") or 0), day_vol_lots=float(last_b.get("volume") or 0))
                     if res:
                         write_l2_fields(last_b, res)
+                        write_l2_minute_flows(sdata, dt, res, is_recent_20=True)
                         write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
                         save_stock(sp, sdata)
                         updated_files += 1
@@ -607,6 +610,7 @@ def main():
                     return
                 print(f"\n--- {label} (目標 {target_days} 交易日) ---")
                 p_ok = p_stocks = 0
+                p_codes = []
                 for code in codes_list:
                     stop_reason = should_stop(api, fetched_sd)
                     if stop_reason:
@@ -616,13 +620,25 @@ def main():
                     if not bars:
                         continue
                     window = bars[-target_days:]
-                    missing_bars = [b for b in window if b.get("date") and not isinstance(b.get("l2Ratio"), (int, float))]
+                    recent_20_dates = {x.get("date") for x in bars[-20:] if x.get("date")}
+                    f5_ex = sdata.get("l2Flow5m") if isinstance(sdata.get("l2Flow5m"), dict) else {}
+                    f30_ex = sdata.get("l2Flow30m") if isinstance(sdata.get("l2Flow30m"), dict) else {}
+                    missing_bars = []
+                    for b in window:
+                        bdt = b.get("date")
+                        if not bdt:
+                            continue
+                        has_a10 = isinstance(b.get("l2Amt"), list) and len(b["l2Amt"]) == 10
+                        has_flow = (bdt in f5_ex) if (bdt in recent_20_dates) else ((bdt in f30_ex) or (bdt in f5_ex))
+                        if not (has_a10 and has_flow):
+                            missing_bars.append(b)
                     if not missing_bars:
                         continue
                     contract = resolve_contract(api, code)
                     if not contract:
                         continue
                     modified = False
+                    code_added = 0
                     # 由最新往回補，確保近期先滿
                     for b in reversed(missing_bars):
                         stop_reason = should_stop(api, fetched_sd)
@@ -630,18 +646,25 @@ def main():
                             if modified:
                                 save_stock(sp, sdata)
                                 updated_files += 1
+                                p_stocks += 1
+                                p_codes.append(f"{code}(+{code_added}日)")
                             print(f"[停止於 {label}] {stop_reason}")
+                            if p_codes:
+                                print(f"[本輪補齊清單] {', '.join(p_codes[:40])}{' ...' if len(p_codes) > 40 else ''}")
                             return
                         dt = b["date"]
                         try:
                             ticks = api.ticks(contract=contract, date=dt)
+                            is_recent_20 = dt in recent_20_dates
                             is_recent_5 = dt in {x.get("date") for x in bars[-5:]}
                             res = classify_ticks(ticks, include_candles=False, include_flow=is_recent_5, day_close=float(b.get("close") or 0), day_vol_lots=float(b.get("volume") or 0))
                             if res:
                                 write_l2_fields(b, res)
+                                write_l2_minute_flows(sdata, dt, res, is_recent_20=is_recent_20)
                                 if is_recent_5:
                                     write_shioaji_intraday_flow(sdata, dt, res, keep_days=5)
                                 modified = True
+                                code_added += 1
                                 fetched_sd += 1
                                 p_ok += 1
                                 total_ticks += res["ticks"]
@@ -652,7 +675,10 @@ def main():
                         save_stock(sp, sdata)
                         updated_files += 1
                         p_stocks += 1
+                        p_codes.append(f"{code}(+{code_added}日)")
                 print(f"[{label} 完成] 補寫 {p_stocks} 檔、共 {p_ok} 股日")
+                if p_codes:
+                    print(f"[本輪補齊清單] {', '.join(p_codes[:40])}{' ...' if len(p_codes) > 40 else ''}")
 
             # Step 1: 上市/上櫃普通股補滿 60 天
             run_backfill_phase("Step 1: 上市櫃普通股 60日", common_codes, 60)
