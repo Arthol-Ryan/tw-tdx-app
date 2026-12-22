@@ -19,9 +19,13 @@ on:
         required: false
         default: '3006,8112,5410,2316,8261,2472,2610,8028'
       days:
-        description: '回補交易日數（codes 模式使用，例如 730）'
+        description: '回補交易日數（codes 模式使用，例如 200；若填 start_date 則以 start_date 為準）'
         required: false
         default: '200'
+      start_date:
+        description: '起始日期 YYYY-MM-DD（codes 模式使用，例如 2026-01-01）'
+        required: false
+        default: '2026-01-01'
       force:
         description: '強制重抓已有 l2Ratio 的日期（1=強制，0=略過）'
         required: false
@@ -72,6 +76,8 @@ jobs:
           SHIOAJI_MODE: ${{ github.event.inputs.mode || 'codes' }}
           SHIOAJI_CODES: ${{ github.event.inputs.codes || '3006,8112,5410,2316,8261,2472,2610,8028' }}
           SHIOAJI_DAYS: ${{ github.event.inputs.days || '200' }}
+          SHIOAJI_START_DATE: ${{ github.event.inputs.start_date || '2026-01-01' }}
+          SHIOAJI_SAVE_MIN_FLOW: '1'
           SHIOAJI_FORCE: ${{ github.event.inputs.force || '0' }}
           SHIOAJI_HISTORY_TARGET: '200'
           SHIOAJI_MAX_MINUTES: '95'
@@ -147,6 +153,21 @@ jobs:
                       for old_d in sorted(sf_dst.keys())[:-5]:
                           sf_dst.pop(old_d, None)
                   d_data["shioajiIntradayFlow"] = sf_dst
+
+              # Merge l2Flow5m (keep latest 20 dates) & l2Flow30m
+              for fld in ("l2Flow5m", "l2Flow30m"):
+                  fv_src = s_data.get(fld)
+                  if isinstance(fv_src, dict) and fv_src:
+                      fv_dst = d_data.get(fld)
+                      if not isinstance(fv_dst, dict):
+                          fv_dst = {}
+                      fv_dst.update(fv_src)
+                      d_data[fld] = fv_dst
+              if isinstance(d_data.get("l2Flow5m"), dict) and len(d_data["l2Flow5m"]) > 20:
+                  f30_m = d_data.get("l2Flow30m") if isinstance(d_data.get("l2Flow30m"), dict) else {}
+                  for old_d in sorted(d_data["l2Flow5m"].keys())[:-20]:
+                      d_data["l2Flow5m"].pop(old_d, None)
+                  d_data["l2Flow30m"] = f30_m
 
               dst.write_text(json.dumps(d_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
               merged_files += 1
