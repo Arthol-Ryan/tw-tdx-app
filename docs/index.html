@@ -12789,7 +12789,10 @@
         // On manual refresh or non-fs K-line tab, also refresh quote snapshot
         const needQuote = force || currentTf !== 'fs';
         const apiSym = cur === 'TAIEX' ? 'IX0001' : (cur === 'TPEX' ? 'IX0043' : cur);
-        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}`)];
+        const sPre = stockDB[cur];
+        const need5mFlag = (!sPre || !Array.isArray(sPre.bars5m) || sPre.bars5m.length < 20) ? '1' : '0';
+        const mktParam = (sPre && sPre.market) ? `&market=${encodeURIComponent(sPre.market)}` : '';
+        const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}&need5m=${need5mFlag}${mktParam}`)];
         if (needQuote) tasks.push(safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(cur)}`));
         const [iData, qData] = await Promise.all(tasks);
         const s = stockDB[cur];
@@ -12802,6 +12805,13 @@
           });
         }
         if (iData) {
+          if (s && Array.isArray(iData.bars5m) && iData.bars5m.length >= 6) {
+            if (!Array.isArray(s.bars5m) || s.bars5m.length < 20) {
+              s.bars5m = iData.bars5m;
+              s.cache = {};
+              needRedraw = true;
+            }
+          }
           if (s && iData.quote && applyLiveQuoteToStock(s, iData.quote, twToday)) {
             needRedraw = true;
           }
