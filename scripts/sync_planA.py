@@ -935,47 +935,91 @@ def fetch_bulk_margin(session: requests.Session, lookback_days: int = 2) -> dict
         print(f"[資券] 已載入 {len(out)} 檔融資融券（TWSE: {twse_dates}、TPEx: {tpex_dates}）。")
     return out
 
-def fetch_bulk_daytrade(session: requests.Session) -> dict[str, dict[str, Any]]:
-    """免費官方 OpenAPI 抓取全市場最新一日現股當沖成交張數與金額（台幣元）。"""
-    out: dict[str, dict[str, Any]] = {}
-    # 1. TWSE 上市 TWTB4U
-    try:
-        r = session.get("https://openapi.twse.com.tw/v1/exchangeReport/TWTB4U", timeout=20)
-        if r.ok:
-            rows = r.json()
-            for row in (rows if isinstance(rows, list) else []):
-                code = str(row.get("Code") or row.get("證券代號") or "").strip()
+def fetch_bulk_daytrade(session: requests.Session) -> dict[str, dict[str, dict[str, Any]]]:
+    """以指定日期 RWD 介面抓取近 3 個交易日全市場現股當沖，精準對應 dailyBars[].date。"""
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    today = datetime.now(TW_TZ).date()
+    cand_dates = []
+    cur = today
+    while len(cand_dates) < 5:
+        if cur.weekday() < 5:
+            cand_dates.append(cur)
+        cur -= timedelta(days=1)
+
+    twse_dates = []
+    for d in cand_dates:
+        if len(twse_dates) >= 3:
+            break
+        ds = d.strftime("%Y%m%d")
+        iso = d.strftime("%Y-%m-%d")
+        try:
+            r = session.get(
+                f"https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U?date={ds}&selectType=All&response=json",
+                timeout=20,
+            )
+            if not r.ok:
+                continue
+            j = r.json()
+            if j.get("stat") != "OK":
+                continue
+            tables = j.get("tables") or []
+            rows = (tables[1].get("data") if len(tables) > 1 else None) or []
+            if not rows:
+                continue
+            twse_dates.append(iso)
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 6:
+                    continue
+                code = str(row[0] or "").strip()
                 if not re.fullmatch(r"\d{4}", code):
                     continue
-                shares = _parse_num(row.get("DayTradingVolume") or row.get("當日沖銷交易成交股數"))
-                buy_amt = _parse_num(row.get("DayTradingBuyAmount") or row.get("當日沖銷交易買進成交金額"))
-                sell_amt = _parse_num(row.get("DayTradingSellAmount") or row.get("當日沖銷交易賣出成交金額"))
+                shares = _parse_num(row[3])
+                buy_amt = _parse_num(row[4])
+                sell_amt = _parse_num(row[5])
                 dt_lots = round(shares / 1000.0, 2)
                 dt_amt = int(round((buy_amt + sell_amt) / 2.0)) if (buy_amt + sell_amt) > 0 else 0
                 if dt_lots > 0 or dt_amt > 0:
-                    out[code] = {"dayTradeVol": dt_lots, "dayTradeAmt": dt_amt}
-    except Exception as exc:
-        print(f"[警告] TWSE 當沖抓取失敗：{exc}")
-    # 2. TPEx 上櫃現股當沖
-    try:
-        r = session.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_day_trade", timeout=20)
-        if r.ok:
-            rows = r.json()
-            for row in (rows if isinstance(rows, list) else []):
-                code = str(row.get("SecuritiesCompanyCode") or row.get("證券代號") or "").strip()
+                    out.setdefault(code, {})[iso] = {"dayTradeVol": dt_lots, "dayTradeAmt": dt_amt}
+        except Exception as exc:
+            print(f"[警告] TWSE 當沖 ({iso}) 抓取失敗：{exc}")
+
+    tpex_dates = []
+    for d in cand_dates:
+        if len(tpex_dates) >= 3:
+            break
+        ds = d.strftime("%Y/%m/%d")
+        iso = d.strftime("%Y-%m-%d")
+        try:
+            r = session.get(
+                f"https://www.tpex.org.tw/www/zh-tw/intraday/stat?date={ds}&type=Daily&response=json",
+                timeout=20,
+            )
+            if not r.ok:
+                continue
+            j = r.json()
+            tables = j.get("tables") or []
+            rows = (tables[1].get("data") if len(tables) > 1 else None) or []
+            if not rows:
+                continue
+            tpex_dates.append(iso)
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 6:
+                    continue
+                code = str(row[0] or "").strip()
                 if not re.fullmatch(r"\d{4}", code):
                     continue
-                shares = _parse_num(row.get("DayTradingShares") or row.get("當日沖銷交易成交股數"))
-                buy_amt = _parse_num(row.get("DayTradingBuyAmount") or row.get("當日沖銷交易買進成交金額"))
-                sell_amt = _parse_num(row.get("DayTradingSellAmount") or row.get("當日沖銷交易賣出成交金額"))
+                shares = _parse_num(row[3])
+                buy_amt = _parse_num(row[4])
+                sell_amt = _parse_num(row[5])
                 dt_lots = round(shares / 1000.0, 2)
                 dt_amt = int(round((buy_amt + sell_amt) / 2.0)) if (buy_amt + sell_amt) > 0 else 0
                 if dt_lots > 0 or dt_amt > 0:
-                    out[code] = {"dayTradeVol": dt_lots, "dayTradeAmt": dt_amt}
-    except Exception as exc:
-        print(f"[警告] TPEx 當沖抓取失敗：{exc}")
+                    out.setdefault(code, {})[iso] = {"dayTradeVol": dt_lots, "dayTradeAmt": dt_amt}
+        except Exception as exc:
+            print(f"[警告] TPEx 當沖 ({iso}) 抓取失敗：{exc}")
+
     if out:
-        print(f"[當沖] 已載入 {len(out)} 檔現股當沖統計。")
+        print(f"[當沖] 已載入 {len(out)} 檔現股當沖（TWSE: {twse_dates}、TPEx: {tpex_dates}）。")
     return out
 
 
@@ -1222,16 +1266,21 @@ def main() -> None:
                     bdate = b.get("date")
                     if bdate in mg_by_date:
                         b.update(mg_by_date[bdate])
-            dt_info = daytrade_map.get(code)
-            if dt_info:
-                dt_vol = float(dt_info.get("dayTradeVol") or 0)
-                dt_amt = int(dt_info.get("dayTradeAmt") or 0)
-                tot_vol = float(bars[-1].get("volume") or 0)
-                if dt_amt <= 0 and dt_vol > 0 and float(bars[-1].get("close") or 0) > 0:
-                    dt_amt = int(round(dt_vol * float(bars[-1]["close"]) * 1000.0))
-                bars[-1]["dayTradeVol"] = round(dt_vol, 2)
-                bars[-1]["dayTradeAmt"] = dt_amt
-                bars[-1]["dayTradeRatio"] = round(min(100.0, (dt_vol / tot_vol) * 100.0), 2) if tot_vol > 0 else 0.0
+            dt_by_date = daytrade_map.get(code)
+            if isinstance(dt_by_date, dict):
+                for b in reversed(bars[-10:]):
+                    bdate = b.get("date")
+                    dt_info = dt_by_date.get(bdate)
+                    if not isinstance(dt_info, dict):
+                        continue
+                    dt_vol = float(dt_info.get("dayTradeVol") or 0)
+                    dt_amt = int(dt_info.get("dayTradeAmt") or 0)
+                    tot_vol = float(b.get("volume") or 0)
+                    if dt_amt <= 0 and dt_vol > 0 and float(b.get("close") or 0) > 0:
+                        dt_amt = int(round(dt_vol * float(b["close"]) * 1000.0))
+                    b["dayTradeVol"] = round(dt_vol, 2)
+                    b["dayTradeAmt"] = dt_amt
+                    b["dayTradeRatio"] = round(min(100.0, (dt_vol / tot_vol) * 100.0), 2) if tot_vol > 0 else 0.0
             tdcc = tdcc_map.get(code)
             if tdcc:
                 tdcc_bins = tdcc["bins"] if isinstance(tdcc, dict) else tdcc
