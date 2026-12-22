@@ -266,7 +266,11 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
             iso_date = f"{raw_d[:4]}-{raw_d[4:6]}-{raw_d[6:8]}" if len(raw_d) == 8 else ""
             tbl = (r_tp.get("tables") or [{}])[0]
             if iso_date and tbl:
+                fields = [str(f) for f in (tbl.get("fields") or [])]
+                vol_idx = next((i for i, f in enumerate(fields) if "成交股數" in f), 8)
                 for row in tbl.get("data") or []:
+                    if not isinstance(row, list) or len(row) <= vol_idx:
+                        continue
                     code = str(row[0]).strip()
                     if not re.fullmatch(r"(?:\d{4}|00\d{2,4}[A-Z]?)", code):
                         continue
@@ -276,7 +280,7 @@ def fetch_bulk_daily_quotes(session: requests.Session) -> dict[str, dict[str, An
                     o = to_float(row[4], c) or c
                     h = to_float(row[5], c) or c
                     l = to_float(row[6], c) or c
-                    vol = int(round(to_float(row[7]) / 1000.0))
+                    vol = int(round(to_float(row[vol_idx]) / 1000.0))
                     out[code] = {
                         "date": iso_date,
                         "open": o,
