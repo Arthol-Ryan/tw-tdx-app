@@ -3704,12 +3704,21 @@
       return { ty, ma20, bigTy, bigLabel, isHeavyStock, winCnt, validDays, bigValidDays, isWeighted: true, curBigNet, curBigNetAmt };
     }
 
-    function computeTianyanChipSeries(allBars) {
+    function getStockTotalLots(stock) {
+      const capStr = String((stock && stock.capital) || '').replace(/,/g, '').trim();
+      const capM = capStr.match(/([0-9.]+)/);
+      const capNum = capM ? parseFloat(capM[1]) : 0;
+      const capYi = capNum > 0 ? (capStr.includes('億') ? capNum : (capStr.includes('萬') ? capNum / 10000 : capNum)) : 0;
+      return capYi > 0 ? capYi * 10000 : 0; // 1億股本 = 10,000張
+    }
+
+    function computeTianyanChipSeries(stock, allBars) {
       const n = (allBars || []).length;
-      const ratios = new Array(n).fill(null);
+      const level = new Array(n).fill(null);
+      const ma20 = new Array(n).fill(null);
       let validDays = 0;
 
-      // 權值/高價股判斷（與加權天眼一致：收盤 >= 500 或近20期均額 >= 20億 -> 主力取 >=300萬，一般股取 >=100萬）
+      // 權值/高價股判斷（收盤 >= 500 或近20期均額 >= 20億 -> 主力取 >=300萬，一般股取 >=100萬）
       let recentTurnSum = 0, recentTurnCnt = 0;
       for (let i = Math.max(0, n - 20); i < n; i++) {
         const rb = allBars[i] || {};
@@ -3721,55 +3730,110 @@
       const latestClose = n > 0 ? Number((allBars[n - 1] || {}).close || 0) : 0;
       const avgTurn20 = recentTurnCnt > 0 ? (recentTurnSum / recentTurnCnt) : 0;
       const isHeavyStock = (latestClose >= 500 || avgTurn20 >= 2e9);
+      const totalLots = getStockTotalLots(stock);
 
+      // 換手率動力學衰減引擎：POS_ALL = DMA((ZL_NET / AMOUNT) * 100, HS)
+      let posPrev = 0;
       for (let i = 0; i < n; i++) {
         const b = allBars[i] || {};
+        const c = Number(b.close || 0);
+        const vol = Number(b.volume || 0);
+        let denom = 0, zlBuy = 0, zlSell = 0, hasL2 = false;
         if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
           const a = b.l2Amt;
-          let denom = 0;
           for (let k = 0; k < 10; k++) denom += Number(a[k] || 0);
           if (!(denom > 0) && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) denom = b.l2DenomAmt;
-          if (denom > 0) {
-            const bigNet = isHeavyStock
-              ? ((Number(a[0] || 0) + Number(a[1] || 0)) - (Number(a[5] || 0) + Number(a[6] || 0)))
-              : ((Number(a[0] || 0) + Number(a[1] || 0) + Number(a[2] || 0)) - (Number(a[5] || 0) + Number(a[6] || 0) + Number(a[7] || 0)));
-            const smallNet = Number(a[4] || 0) - Number(a[9] || 0); // <30萬 散戶淨額
-            ratios[i] = (bigNet - smallNet) / denom;
-            validDays++;
-          }
+          zlBuy = isHeavyStock
+            ? (Number(a[0] || 0) + Number(a[1] || 0))
+            : (Number(a[0] || 0) + Number(a[1] || 0) + Number(a[2] || 0));
+          zlSell = isHeavyStock
+            ? (Number(a[5] || 0) + Number(a[6] || 0))
+            : (Number(a[5] || 0) + Number(a[6] || 0) + Number(a[7] || 0));
+          if (denom > 0 && (zlBuy + zlSell) > 0) hasL2 = true;
+        }
+        const freeCap = (totalLots > 0 && c > 0) ? (totalLots * 1000 * c) : 0;
+        let hsRaw = 0.01;
+        if (freeCap > 0 && denom > 0) hsRaw = denom / freeCap;
+        else if (totalLots > 0 && vol > 0) hsRaw = vol / totalLots;
+        const hs = Math.min(Math.max(hsRaw, 0.0001), 0.99);
+
+        if (hasL2) {
+          const zlR = ((zlBuy - zlSell) / denom) * 100;
+          posPrev = hs * zlR + (1 - hs) * posPrev;
+          level[i] = posPrev;
+          validDays++;
+        } else {
+          // 尚無 L2 資料前維持衰減至 0（與通達信 XOK=0 時 ZL_R=0 行為一致）
+          posPrev = (1 - hs) * posPrev;
         }
       }
 
-      // 60期滾動累加 + SMA(x, 5, 3) + 黃色 MA20
-      const roll60 = new Array(n).fill(null);
-      const winCntArr = new Array(n).fill(0);
-      let winSum = 0, winCnt = 0;
-      for (let i = 0; i < n; i++) {
-        if (ratios[i] !== null) { winSum += ratios[i]; winCnt++; }
-        if (i >= 60 && ratios[i - 60] !== null) { winSum -= ratios[i - 60]; winCnt--; }
-        winCntArr[i] = winCnt;
-        if (winCnt > 0) roll60[i] = winSum;
-      }
-
-      const level = new Array(n).fill(null);
-      let prevSma = null;
-      for (let i = 0; i < n; i++) {
-        const x = roll60[i];
-        if (x === null) continue;
-        prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
-        level[i] = prevSma;
-      }
-
-      const ma20 = new Array(n).fill(null);
       let mSum = 0, mCnt = 0;
       for (let i = 0; i < n; i++) {
         if (level[i] !== null) { mSum += level[i]; mCnt++; }
         if (i >= 20 && level[i - 20] !== null) { mSum -= level[i - 20]; mCnt--; }
-        if (mCnt >= 10) ma20[i] = mSum / mCnt;
+        if (mCnt >= 5) ma20[i] = mSum / mCnt;
       }
 
       const bigLabel = isHeavyStock ? '300萬' : '100萬';
-      return { level, ma20, winCnt: winCntArr, validDays, bigLabel };
+      return { level, ma20, validDays, bigLabel };
+    }
+
+    function computeInstBigSeries(stock, allBars, bigMin, smallMax) {
+      const n = (allBars || []).length;
+      const fused = new Array(n).fill(null);
+      const tdccBase = new Array(n).fill(null);
+      const instAdj = new Array(n).fill(0);
+      const ma20 = new Array(n).fill(null);
+      const totalLots = getStockTotalLots(stock);
+
+      let hasTdcc = false;
+      for (let i = 0; i < n; i++) {
+        const v = calcTdccPct((allBars[i] || {}).tdcc, bigMin, smallMax).big;
+        if (v != null && Number.isFinite(v)) { tdccBase[i] = v; hasTdcc = true; }
+      }
+
+      let validCount = 0;
+      if (hasTdcc) {
+        let lastAnchor = null;
+        let cumAdj = 0;
+        for (let i = 0; i < n; i++) {
+          const tb = tdccBase[i];
+          if (tb === null) continue;
+          const instLots = Number((allBars[i] || {}).inst || 0);
+          const instPct = totalLots > 0 ? (instLots / totalLots) * 100 : 0;
+          if (lastAnchor === null || Math.abs(tb - lastAnchor) > 1e-6) {
+            // 新一期集保大戶公布：直接對齊真實存量，歸零期間法人補正避免重複計算
+            lastAnchor = tb;
+            cumAdj = 0;
+          } else {
+            // 兩次集保之間（或最新集保之後）：累加每日三大法人買賣超佔股本%即時推估
+            cumAdj += instPct;
+          }
+          instAdj[i] = cumAdj;
+          fused[i] = Math.max(0, Math.min(100, lastAnchor + cumAdj));
+          validCount++;
+        }
+      } else if (totalLots > 0) {
+        // 若個股尚無集保資料，退回三大法人累計買賣超佔股本%
+        let cum = 0;
+        for (let i = 0; i < n; i++) {
+          const instLots = Number((allBars[i] || {}).inst || 0);
+          cum += (instLots / totalLots) * 100;
+          fused[i] = cum;
+          instAdj[i] = cum;
+          validCount++;
+        }
+      }
+
+      let mSum = 0, mCnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (fused[i] !== null) { mSum += fused[i]; mCnt++; }
+        if (i >= 20 && fused[i - 20] !== null) { mSum -= fused[i - 20]; mCnt--; }
+        if (mCnt >= 5) ma20[i] = mSum / mCnt;
+      }
+
+      return { fused, tdccBase, instAdj, ma20, validCount, hasTdcc, totalLots };
     }
 
     function executeTianyanScreener() {
@@ -4638,12 +4702,13 @@
               { id: 'BIG', name: '大戶持股%' },
               { id: 'SMALL', name: '散戶持股%' },
               { id: 'INST', name: '三大法人' },
+              { id: 'INST_BIG', name: '法人大戶合流 (集保+三大法人)' },
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
               { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
-              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (持倉水位+均20)' },
+              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (DMA持倉水位+均20)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -7222,6 +7287,75 @@
             });
             ctx.stroke();
           }
+        } else if (slotType === 'INST_BIG') {
+          if (currentTf && currentTf.endsWith('m')) {
+            drawSubHeader(top, '法人大戶合流', '日/週/月線專用指標');
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+            ctx.fillText('集保大戶持股與三大法人為日/週頻資料，請切至日/週/月線檢視', padL + 8, top + h / 2 + 3);
+          } else {
+            const ib = computeInstBigSeries(s, allBars, bigMin, smallMax);
+            if (!ib.validCount) {
+              drawSubHeader(top, '法人大戶合流', '尚無集保大戶或三大法人資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('週集保大戶持股% + 期間三大法人買賣超佔股本%補正 + MA20', padL + 8, top + h / 2 + 3);
+            } else {
+              const curV = ib.fused[gIdx];
+              const curM = ib.ma20[gIdx];
+              const curBase = ib.tdccBase[gIdx];
+              const curAdj = ib.instAdj[gIdx] || 0;
+              const adjStr = `${curAdj >= 0 ? '+' : ''}${curAdj.toFixed(2)}%`;
+              const subTxt = ib.hasTdcc
+                ? `合流:${curV !== null ? curV.toFixed(2) + '%' : '-'}${arrArrowTxt(ib.fused, gIdx)}  均20:${curM !== null ? curM.toFixed(2) + '%' : '-'}  (集保${curBase !== null ? curBase.toFixed(1) + '%' : '-'} 法人${adjStr})`
+                : `法人累:${curV !== null ? (curV >= 0 ? '+' : '') + curV.toFixed(2) + '%' : '-'}${arrArrowTxt(ib.fused, gIdx)}  均20:${curM !== null ? curM.toFixed(2) + '%' : '-'}`;
+              drawSubHeader(top, '法人大戶合流', subTxt);
+              const visV = ib.fused.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ib.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visV.concat(visM);
+              let tMax = Math.max(...visAll), tMin = Math.min(...visAll);
+              const padY = Math.max(0.5, (tMax - tMin) * 0.14);
+              tMax += padY; tMin -= padY;
+              if (ib.hasTdcc) tMin = Math.max(0, tMin);
+              const tSpan = (tMax - tMin) || 1;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              ctx.fillStyle = '#38bdf8'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(1) + '%', W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(1) + '%', W - padR + 3, top + h);
+              // 淡色階梯參考線（原始集保大戶%），對照法人日頻補正
+              if (ib.hasTdcc) {
+                ctx.strokeStyle = 'rgba(148,163,184,0.32)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath();
+                let bSt = false;
+                for (let i = 0; i < bars.length; i++) {
+                  const v = ib.tdccBase[startIdx + i];
+                  if (v === null) continue;
+                  const x = xB(i), y = yT(v);
+                  if (!bSt) { ctx.moveTo(x, y); bSt = true; } else ctx.lineTo(x, y);
+                }
+                ctx.stroke(); ctx.setLineDash([]);
+              }
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.25; ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ib.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+              // 天藍色 法人大戶合流主線
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ib.fused[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
@@ -7243,21 +7377,20 @@
             });
           })() : allBars;
           if (slotType === 'TIANYAN_CHIP') {
-            // 天眼籌碼（持倉水位）：(主力大單淨額 - 散戶<30萬淨額) / 成交額，60期滾動累加 + SMA(5,3) + 黃色MA20
-            const ch = computeTianyanChipSeries(_tyBars);
+            // 天眼籌碼（DMA持倉水位）：主力大單淨佔比(%) 以真實換手率做 DMA 衰減 + 黃色MA20
+            const ch = computeTianyanChipSeries(s, _tyBars);
             const curLv = ch.level[gIdx];
             const curM20 = ch.ma20[gIdx];
-            const w60 = Math.min(60, ch.winCnt[gIdx] || 0);
             if (ch.validDays === 0) {
-              drawSubHeader(top, '天眼籌碼', '尚無10格L2金額資料（需大單與<30萬小單）');
+              drawSubHeader(top, '天眼籌碼', '尚無10格L2大單金額資料');
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-              ctx.fillText('(主力大單淨額 − 散戶<30萬淨額) / 成交額 · 60期滾動累加 + MA20', padL + 8, top + h / 2 + 3);
+              ctx.fillText('DMA(主力大單淨額/成交額×100, 換手率) + 黃色MA20', padL + 8, top + h / 2 + 3);
             } else {
               const _liveChipTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
               drawSubHeader(
                 top,
                 '天眼籌碼',
-                `持倉水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${w60}/60${_tyUnit}·${ch.bigLabel}-30萬)${_liveChipTag}`
+                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (DMA·${ch.bigLabel}+)${_liveChipTag}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -8334,6 +8467,75 @@
             });
             ctx.stroke();
           }
+        } else if (slotType === 'INST_BIG') {
+          if (currentTf && currentTf.endsWith('m')) {
+            drawSubHeader(top, '法人大戶合流', '日/週/月線專用指標');
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+            ctx.fillText('集保大戶持股與三大法人為日/週頻資料，請切至日/週/月線檢視', padL + 8, top + h / 2 + 3);
+          } else {
+            const ib = computeInstBigSeries(s, allBars, bigMin, smallMax);
+            if (!ib.validCount) {
+              drawSubHeader(top, '法人大戶合流', '尚無集保大戶或三大法人資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('週集保大戶持股% + 期間三大法人買賣超佔股本%補正 + MA20', padL + 8, top + h / 2 + 3);
+            } else {
+              const curV = ib.fused[gIdx];
+              const curM = ib.ma20[gIdx];
+              const curBase = ib.tdccBase[gIdx];
+              const curAdj = ib.instAdj[gIdx] || 0;
+              const adjStr = `${curAdj >= 0 ? '+' : ''}${curAdj.toFixed(2)}%`;
+              const subTxt = ib.hasTdcc
+                ? `合流:${curV !== null ? curV.toFixed(2) + '%' : '-'}${arrArrowTxt(ib.fused, gIdx)}  均20:${curM !== null ? curM.toFixed(2) + '%' : '-'}  (集保${curBase !== null ? curBase.toFixed(1) + '%' : '-'} 法人${adjStr})`
+                : `法人累:${curV !== null ? (curV >= 0 ? '+' : '') + curV.toFixed(2) + '%' : '-'}${arrArrowTxt(ib.fused, gIdx)}  均20:${curM !== null ? curM.toFixed(2) + '%' : '-'}`;
+              drawSubHeader(top, '法人大戶合流', subTxt);
+              const visV = ib.fused.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ib.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visV.concat(visM);
+              let tMax = Math.max(...visAll), tMin = Math.min(...visAll);
+              const padY = Math.max(0.5, (tMax - tMin) * 0.14);
+              tMax += padY; tMin -= padY;
+              if (ib.hasTdcc) tMin = Math.max(0, tMin);
+              const tSpan = (tMax - tMin) || 1;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              ctx.fillStyle = '#38bdf8'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(1) + '%', W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(1) + '%', W - padR + 3, top + h);
+              // 淡色階梯參考線（原始集保大戶%），對照法人日頻補正
+              if (ib.hasTdcc) {
+                ctx.strokeStyle = 'rgba(148,163,184,0.32)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath();
+                let bSt = false;
+                for (let i = 0; i < bars.length; i++) {
+                  const v = ib.tdccBase[startIdx + i];
+                  if (v === null) continue;
+                  const x = xB(i), y = yT(v);
+                  if (!bSt) { ctx.moveTo(x, y); bSt = true; } else ctx.lineTo(x, y);
+                }
+                ctx.stroke(); ctx.setLineDash([]);
+              }
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.25; ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ib.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+              // 天藍色 法人大戶合流主線
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ib.fused[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
@@ -8355,21 +8557,20 @@
             });
           })() : allBars;
           if (slotType === 'TIANYAN_CHIP') {
-            // 天眼籌碼（持倉水位）：(主力大單淨額 - 散戶<30萬淨額) / 成交額，60期滾動累加 + SMA(5,3) + 黃色MA20
-            const ch = computeTianyanChipSeries(_tyBars);
+            // 天眼籌碼（DMA持倉水位）：主力大單淨佔比(%) 以真實換手率做 DMA 衰減 + 黃色MA20
+            const ch = computeTianyanChipSeries(s, _tyBars);
             const curLv = ch.level[gIdx];
             const curM20 = ch.ma20[gIdx];
-            const w60 = Math.min(60, ch.winCnt[gIdx] || 0);
             if (ch.validDays === 0) {
-              drawSubHeader(top, '天眼籌碼', '尚無10格L2金額資料（需大單與<30萬小單）');
+              drawSubHeader(top, '天眼籌碼', '尚無10格L2大單金額資料');
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-              ctx.fillText('(主力大單淨額 − 散戶<30萬淨額) / 成交額 · 60期滾動累加 + MA20', padL + 8, top + h / 2 + 3);
+              ctx.fillText('DMA(主力大單淨額/成交額×100, 換手率) + 黃色MA20', padL + 8, top + h / 2 + 3);
             } else {
               const _liveChipTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
               drawSubHeader(
                 top,
                 '天眼籌碼',
-                `持倉水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${w60}/60${_tyUnit}·${ch.bigLabel}-30萬)${_liveChipTag}`
+                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (DMA·${ch.bigLabel}+)${_liveChipTag}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
