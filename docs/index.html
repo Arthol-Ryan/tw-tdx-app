@@ -5363,13 +5363,28 @@
         return pc;
       };
 
+      // 日期正規化（把 bars5m 的 MM-DD 對齊 dailyBars 的 YYYY-MM-DD，避免多日分時重複或亂序）
+      const normIsoDate = dStr => {
+        const s = String(dStr || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        if (/^\d{2}-\d{2}$/.test(s)) {
+          for (let i = daily.length - 1; i >= 0; i--) {
+            if (daily[i] && String(daily[i].date || '').endsWith('-' + s)) return daily[i].date;
+          }
+          const y = String((lastDay && lastDay.date) || '2026-01-01').slice(0, 4);
+          return `${y}-${s}`;
+        }
+        return s;
+      };
+
       // 合併多來源分時資料：intraday1m（最優先）＋ bars5m（補齊近 5 日）＋ dailyBars（若仍不足則合成補滿指定日數）
-      const daySeriesMap = new Map(); // dt -> { src: '1m'|'5m'|'syn', rows: [{tStr, price, vol}] }
+      const daySeriesMap = new Map(); // dt(YYYY-MM-DD) -> { src: '1m'|'5m'|'syn', rows: [{tStr, price, vol}] }
       if (Array.isArray(stock.bars5m) && stock.bars5m.length >= 6) {
         const splitDt = s => { const ps = String(s || '').trim().split(/\s+/); return [ps[0] || '', ps[1] || '09:00']; };
         const byDay5 = new Map();
         stock.bars5m.forEach(b => {
-          const [dPart, tPart] = splitDt(b.date);
+          const [rawD, tPart] = splitDt(b.date);
+          const dPart = normIsoDate(rawD);
           if (!dPart) return;
           if (!byDay5.has(dPart)) byDay5.set(dPart, []);
           byDay5.get(dPart).push({ tStr: tPart.slice(0, 5) || '09:00', price: Number(b.close), vol: Math.max(0, Number(b.volume || 0)) });
@@ -5514,7 +5529,7 @@
               price: p, vol: v, avg: cumV > 0 ? (cumPV / cumV) : (cumP / (i + 1))
             });
           }
-          dayMeta.push({ date: dBar.date, startIdx: sIdx, endIdx: points.length - 1 });
+          dayMeta.push({ date: dBar.date, startIdx: sIdx, endIdx: points.length - 1, prevClose: findPrevCloseForDate(dBar.date, dBar.open) });
         });
       }
 
@@ -5630,6 +5645,10 @@
       } else {
         let hi = -Infinity, lo = Infinity;
         pts.forEach(pt => { hi = Math.max(hi, pt.price, pt.avg); lo = Math.min(lo, pt.price, pt.avg); });
+        fs.dayMeta.forEach(dm => {
+          const pc = Number(dm.prevClose || 0);
+          if (pc > 0) { hi = Math.max(hi, pc); lo = Math.min(lo, pc); }
+        });
         const sp = Math.max((hi - lo) * 0.08, fs.prevClose * 0.005, 0.05);
         yMax = hi + sp; yMin = lo - sp;
       }
@@ -5682,14 +5701,26 @@
         }
       }
 
-      // 基準價虛線
-      if (yMid >= padT && yMid <= padT + mainH) {
-        mCtx.save();
-        mCtx.strokeStyle = 'rgba(148,163,184,0.55)';
-        mCtx.setLineDash([4, 3]);
-        mCtx.beginPath(); mCtx.moveTo(padL, yMid); mCtx.lineTo(totalW - padR, yMid); mCtx.stroke();
-        mCtx.restore();
+      // 基準價虛線（單日為整條昨收線；多日模式依每日各自的昨收價分段繪製）
+      mCtx.save();
+      mCtx.strokeStyle = 'rgba(148,163,184,0.55)';
+      mCtx.setLineDash([4, 3]);
+      if (!isMulti) {
+        if (yMid >= padT && yMid <= padT + mainH) {
+          mCtx.beginPath(); mCtx.moveTo(padL, yMid); mCtx.lineTo(totalW - padR, yMid); mCtx.stroke();
+        }
+      } else {
+        fs.dayMeta.forEach((dm, dIdx) => {
+          const dmPrev = Number(dm.prevClose || fs.prevClose || 0);
+          const yDm = yP(dmPrev);
+          if (yDm >= padT && yDm <= padT + mainH) {
+            const segL = dIdx === 0 ? padL : xOf(dm.startIdx);
+            const segR = dIdx === fs.dayMeta.length - 1 ? (totalW - padR) : xOf(fs.dayMeta[dIdx + 1].startIdx);
+            mCtx.beginPath(); mCtx.moveTo(segL, yDm); mCtx.lineTo(segR, yDm); mCtx.stroke();
+          }
+        });
       }
+      mCtx.restore();
 
       // 左上標籤 + 右上 Y 軸快捷切換鈕
       const tagTxt = isMulti ? `${fs.daysCount}日分時` : '分時圖';
@@ -5710,43 +5741,56 @@
       mCtx.fillText(ymTxt, ymX + 5, 14);
       window._indHitboxes.push({ x: ymX, y: 1, w: ymW + 4, h: 19, target: 'fs_ymode' });
 
-      // 分時漲跌面積漸變填色（0軸以上淡紅漸變、0軸以下淡綠漸變）
+      // 分時漲跌面積漸變填色（0軸以上淡紅漸變、0軸以下淡綠漸變；多日模式依每日昨收各自對齊）
       if (pts.length >= 2) {
-        const yZero = Math.max(padT, Math.min(padT + mainH, yMid));
-        const traceAreaPath = () => {
-          mCtx.beginPath();
-          mCtx.moveTo(xOf(0), yZero);
-          for (let i = 0; i < pts.length; i++) {
-            mCtx.lineTo(xOf(i), yP(pts[i].price));
+        const fillSegment = (sIdx, eIdx, basePrice, segL, segR) => {
+          if (eIdx <= sIdx) return;
+          const yZero = Math.max(padT, Math.min(padT + mainH, yP(basePrice)));
+          const traceSeg = () => {
+            mCtx.beginPath();
+            mCtx.moveTo(xOf(sIdx), yZero);
+            for (let i = sIdx; i <= eIdx; i++) {
+              mCtx.lineTo(xOf(i), yP(pts[i].price));
+            }
+            mCtx.lineTo(xOf(eIdx), yZero);
+            mCtx.closePath();
+          };
+          const clipW = Math.max(1, segR - segL);
+          if (yZero > padT) {
+            mCtx.save();
+            mCtx.beginPath();
+            mCtx.rect(segL, padT, clipW, yZero - padT);
+            mCtx.clip();
+            const upGrad = mCtx.createLinearGradient(0, padT, 0, yZero);
+            upGrad.addColorStop(0, 'rgba(242, 54, 69, 0.34)');
+            upGrad.addColorStop(1, 'rgba(242, 54, 69, 0.03)');
+            traceSeg();
+            mCtx.fillStyle = upGrad;
+            mCtx.fill();
+            mCtx.restore();
           }
-          mCtx.lineTo(xOf(pts.length - 1), yZero);
-          mCtx.closePath();
+          if (yZero < padT + mainH) {
+            mCtx.save();
+            mCtx.beginPath();
+            mCtx.rect(segL, yZero, clipW, padT + mainH - yZero);
+            mCtx.clip();
+            const dnGrad = mCtx.createLinearGradient(0, yZero, 0, padT + mainH);
+            dnGrad.addColorStop(0, 'rgba(0, 212, 126, 0.03)');
+            dnGrad.addColorStop(1, 'rgba(0, 212, 126, 0.34)');
+            traceSeg();
+            mCtx.fillStyle = dnGrad;
+            mCtx.fill();
+            mCtx.restore();
+          }
         };
-        if (yZero > padT) {
-          mCtx.save();
-          mCtx.beginPath();
-          mCtx.rect(padL, padT, plotW, yZero - padT);
-          mCtx.clip();
-          const upGrad = mCtx.createLinearGradient(0, padT, 0, yZero);
-          upGrad.addColorStop(0, 'rgba(242, 54, 69, 0.34)');
-          upGrad.addColorStop(1, 'rgba(242, 54, 69, 0.03)');
-          traceAreaPath();
-          mCtx.fillStyle = upGrad;
-          mCtx.fill();
-          mCtx.restore();
-        }
-        if (yZero < padT + mainH) {
-          mCtx.save();
-          mCtx.beginPath();
-          mCtx.rect(padL, yZero, plotW, padT + mainH - yZero);
-          mCtx.clip();
-          const dnGrad = mCtx.createLinearGradient(0, yZero, 0, padT + mainH);
-          dnGrad.addColorStop(0, 'rgba(0, 212, 126, 0.03)');
-          dnGrad.addColorStop(1, 'rgba(0, 212, 126, 0.34)');
-          traceAreaPath();
-          mCtx.fillStyle = dnGrad;
-          mCtx.fill();
-          mCtx.restore();
+        if (!isMulti) {
+          fillSegment(0, pts.length - 1, fs.prevClose, padL, totalW - padR);
+        } else {
+          fs.dayMeta.forEach((dm, dIdx) => {
+            const segL = dIdx === 0 ? padL : xOf(dm.startIdx);
+            const segR = dIdx === fs.dayMeta.length - 1 ? (totalW - padR) : xOf(fs.dayMeta[dIdx + 1].startIdx);
+            fillSegment(dm.startIdx, dm.endIdx, Number(dm.prevClose || fs.prevClose || 0), segL, segR);
+          });
         }
       }
 
@@ -5777,8 +5821,22 @@
       mCtx.font = '10px monospace';
       mCtx.textAlign = 'left';
       mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
-      if (yMid >= padT + 14 && yMid <= padT + mainH - 12) {
-        mCtx.fillStyle = '#cbd5e1'; mCtx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
+      if (!isMulti) {
+        if (yMid >= padT + 14 && yMid <= padT + mainH - 12) {
+          mCtx.fillStyle = '#cbd5e1'; mCtx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
+        }
+      } else {
+        mCtx.font = '8.5px monospace';
+        mCtx.fillStyle = 'rgba(203,213,225,0.85)';
+        fs.dayMeta.forEach((dm, dIdx) => {
+          const dmPrev = Number(dm.prevClose || fs.prevClose || 0);
+          const yDm = yP(dmPrev);
+          if (yDm >= padT + 13 && yDm <= padT + mainH - 10) {
+            const segL = dIdx === 0 ? padL : xOf(dm.startIdx);
+            mCtx.fillText(dmPrev.toFixed(pDec), segL + 2, yDm - 2);
+          }
+        });
+        mCtx.font = '10px monospace';
       }
       mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
       mCtx.textAlign = 'right';
