@@ -71,10 +71,10 @@ jobs:
         env:
           SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
           SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
-          SHIOAJI_MODE: ${{ github.event.inputs.mode || 'codes' }}
+          SHIOAJI_MODE: ${{ github.event.inputs.mode || 'daily_progressive' }}
           SHIOAJI_CODES: ${{ github.event.inputs.codes || '3006,8112,5410,2316,8261,2472,2610,8028' }}
-          SHIOAJI_DAYS: ${{ github.event.inputs.days || '200' }}
-          SHIOAJI_START_DATE: ${{ github.event.inputs.start_date || '2026-01-01' }}
+          SHIOAJI_DAYS: ${{ github.event.inputs.days || '60' }}
+          SHIOAJI_START_DATE: ${{ github.event.inputs.start_date || '' }}
           SHIOAJI_SAVE_MIN_FLOW: '1'
           SHIOAJI_FORCE: ${{ github.event.inputs.force || '0' }}
           SHIOAJI_HISTORY_TARGET: '200'
