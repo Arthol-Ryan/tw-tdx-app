@@ -2995,7 +2995,45 @@
         if (deltas.size) byDate.set(dt, { src, deltas });
       };
 
+      // 判斷權值/高價股（與日K加權天眼藍線規則一致：>=300萬 或 一般股 >=100萬）
+      const latestBar = (Array.isArray(stock.dailyBars) && stock.dailyBars.length) ? stock.dailyBars[stock.dailyBars.length - 1] : {};
+      const isHeavyMin = Number(latestBar.close || 0) >= 500;
+      const load10Tier = (dt, rows, src) => {
+        if (!dt || !Array.isArray(rows) || !rows.length || byDate.has(dt)) return;
+        const deltas = new Map();
+        for (const row of rows) {
+          if (!Array.isArray(row) || row.length < 11) continue;
+          const hm = String(row[0] || '').slice(0, 5);
+          const ps = hm.split(':');
+          if (ps.length < 2) continue;
+          const mOfDay = (parseInt(ps[0], 10) || 0) * 60 + (parseInt(ps[1], 10) || 0);
+          if (mOfDay < 540 || mOfDay > 815) continue;
+          // 10格純金額（千元整數 -> 台幣元）: [主買500+,300-500,100-300,30-100,<30, 主賣500+,300-500,100-300,30-100,<30]
+          const bSum = (Number(row[1]||0)+Number(row[2]||0)+Number(row[3]||0)+Number(row[4]||0)+Number(row[5]||0)) * 1000;
+          const sSum = (Number(row[6]||0)+Number(row[7]||0)+Number(row[8]||0)+Number(row[9]||0)+Number(row[10]||0)) * 1000;
+          const bigNet = isHeavyMin
+            ? ((Number(row[1]||0)+Number(row[2]||0)) - (Number(row[6]||0)+Number(row[7]||0))) * 1000
+            : ((Number(row[1]||0)+Number(row[2]||0)+Number(row[3]||0)) - (Number(row[6]||0)+Number(row[7]||0)+Number(row[8]||0))) * 1000;
+          deltas.set(mOfDay, [bSum - sSum, bigNet]);
+        }
+        if (deltas.size) byDate.set(dt, { src, deltas });
+      };
+
       let sjDays = 0, fgDays = 0;
+      if (stock.l2Flow5m && typeof stock.l2Flow5m === 'object') {
+        Object.keys(stock.l2Flow5m).sort().forEach(dt => {
+          const before = byDate.size;
+          load10Tier(dt, stock.l2Flow5m[dt], 'sj');
+          if (byDate.size > before) sjDays++;
+        });
+      }
+      if (stock.l2Flow30m && typeof stock.l2Flow30m === 'object') {
+        Object.keys(stock.l2Flow30m).sort().forEach(dt => {
+          const before = byDate.size;
+          load10Tier(dt, stock.l2Flow30m[dt], 'sj');
+          if (byDate.size > before) sjDays++;
+        });
+      }
       if (stock.shioajiIntradayFlow && typeof stock.shioajiIntradayFlow === 'object') {
         Object.keys(stock.shioajiIntradayFlow).sort().forEach(dt => {
           const before = byDate.size;
