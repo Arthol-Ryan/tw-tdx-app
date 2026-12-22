@@ -3704,6 +3704,74 @@
       return { ty, ma20, bigTy, bigLabel, isHeavyStock, winCnt, validDays, bigValidDays, isWeighted: true, curBigNet, curBigNetAmt };
     }
 
+    function computeTianyanChipSeries(allBars) {
+      const n = (allBars || []).length;
+      const ratios = new Array(n).fill(null);
+      let validDays = 0;
+
+      // 權值/高價股判斷（與加權天眼一致：收盤 >= 500 或近20期均額 >= 20億 -> 主力取 >=300萬，一般股取 >=100萬）
+      let recentTurnSum = 0, recentTurnCnt = 0;
+      for (let i = Math.max(0, n - 20); i < n; i++) {
+        const rb = allBars[i] || {};
+        const tAmt = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
+          ? rb.l2DenomAmt
+          : (Number(rb.close || 0) * Number(rb.volume || 0) * 1000);
+        if (tAmt > 0) { recentTurnSum += tAmt; recentTurnCnt++; }
+      }
+      const latestClose = n > 0 ? Number((allBars[n - 1] || {}).close || 0) : 0;
+      const avgTurn20 = recentTurnCnt > 0 ? (recentTurnSum / recentTurnCnt) : 0;
+      const isHeavyStock = (latestClose >= 500 || avgTurn20 >= 2e9);
+
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
+          const a = b.l2Amt;
+          let denom = 0;
+          for (let k = 0; k < 10; k++) denom += Number(a[k] || 0);
+          if (!(denom > 0) && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) denom = b.l2DenomAmt;
+          if (denom > 0) {
+            const bigNet = isHeavyStock
+              ? ((Number(a[0] || 0) + Number(a[1] || 0)) - (Number(a[5] || 0) + Number(a[6] || 0)))
+              : ((Number(a[0] || 0) + Number(a[1] || 0) + Number(a[2] || 0)) - (Number(a[5] || 0) + Number(a[6] || 0) + Number(a[7] || 0)));
+            const smallNet = Number(a[4] || 0) - Number(a[9] || 0); // <30萬 散戶淨額
+            ratios[i] = (bigNet - smallNet) / denom;
+            validDays++;
+          }
+        }
+      }
+
+      // 60期滾動累加 + SMA(x, 5, 3) + 黃色 MA20
+      const roll60 = new Array(n).fill(null);
+      const winCntArr = new Array(n).fill(0);
+      let winSum = 0, winCnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (ratios[i] !== null) { winSum += ratios[i]; winCnt++; }
+        if (i >= 60 && ratios[i - 60] !== null) { winSum -= ratios[i - 60]; winCnt--; }
+        winCntArr[i] = winCnt;
+        if (winCnt > 0) roll60[i] = winSum;
+      }
+
+      const level = new Array(n).fill(null);
+      let prevSma = null;
+      for (let i = 0; i < n; i++) {
+        const x = roll60[i];
+        if (x === null) continue;
+        prevSma = prevSma === null ? x : (3 * x + 2 * prevSma) / 5;
+        level[i] = prevSma;
+      }
+
+      const ma20 = new Array(n).fill(null);
+      let mSum = 0, mCnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (level[i] !== null) { mSum += level[i]; mCnt++; }
+        if (i >= 20 && level[i - 20] !== null) { mSum -= level[i - 20]; mCnt--; }
+        if (mCnt >= 10) ma20[i] = mSum / mCnt;
+      }
+
+      const bigLabel = isHeavyStock ? '300萬' : '100萬';
+      return { level, ma20, winCnt: winCntArr, validDays, bigLabel };
+    }
+
     function executeTianyanScreener() {
       const mode = (document.getElementById('tyScrMode') || {}).value || 'all';
       const minDays = Number((document.getElementById('tyScrMinDays') || {}).value || 55);
@@ -4575,6 +4643,7 @@
               { id: 'SM_RATIO', name: '資券比 (%)' },
               { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
+              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (持倉水位+均20)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -7153,7 +7222,7 @@
             });
             ctx.stroke();
           }
-        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
           const _tyBars = _isMinTf ? (() => {
@@ -7173,7 +7242,59 @@
               };
             });
           })() : allBars;
-          if (slotType === 'TIANYAN_RAW') {
+          if (slotType === 'TIANYAN_CHIP') {
+            // 天眼籌碼（持倉水位）：(主力大單淨額 - 散戶<30萬淨額) / 成交額，60期滾動累加 + SMA(5,3) + 黃色MA20
+            const ch = computeTianyanChipSeries(_tyBars);
+            const curLv = ch.level[gIdx];
+            const curM20 = ch.ma20[gIdx];
+            const w60 = Math.min(60, ch.winCnt[gIdx] || 0);
+            if (ch.validDays === 0) {
+              drawSubHeader(top, '天眼籌碼', '尚無10格L2金額資料（需大單與<30萬小單）');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('(主力大單淨額 − 散戶<30萬淨額) / 成交額 · 60期滾動累加 + MA20', padL + 8, top + h / 2 + 3);
+            } else {
+              const _liveChipTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(
+                top,
+                '天眼籌碼',
+                `持倉水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${w60}/60${_tyUnit}·${ch.bigLabel}-30萬)${_liveChipTag}`
+              );
+              const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visLv.concat(visM);
+              const tMax = Math.max(0.05, ...visAll), tMin = Math.min(-0.05, ...visAll), tSpan = (tMax - tMin) || 0.1;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.25; ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+              // 紫色持倉水位
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          } else if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
             const ratios = _tyBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
@@ -8213,7 +8334,7 @@
             });
             ctx.stroke();
           }
-        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW') {
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
           const _tyBars = _isMinTf ? (() => {
@@ -8233,7 +8354,59 @@
               };
             });
           })() : allBars;
-          if (slotType === 'TIANYAN_RAW') {
+          if (slotType === 'TIANYAN_CHIP') {
+            // 天眼籌碼（持倉水位）：(主力大單淨額 - 散戶<30萬淨額) / 成交額，60期滾動累加 + SMA(5,3) + 黃色MA20
+            const ch = computeTianyanChipSeries(_tyBars);
+            const curLv = ch.level[gIdx];
+            const curM20 = ch.ma20[gIdx];
+            const w60 = Math.min(60, ch.winCnt[gIdx] || 0);
+            if (ch.validDays === 0) {
+              drawSubHeader(top, '天眼籌碼', '尚無10格L2金額資料（需大單與<30萬小單）');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('(主力大單淨額 − 散戶<30萬淨額) / 成交額 · 60期滾動累加 + MA20', padL + 8, top + h / 2 + 3);
+            } else {
+              const _liveChipTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
+              drawSubHeader(
+                top,
+                '天眼籌碼',
+                `持倉水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${w60}/60${_tyUnit}·${ch.bigLabel}-30萬)${_liveChipTag}`
+              );
+              const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visLv.concat(visM);
+              const tMax = Math.max(0.05, ...visAll), tMin = Math.min(-0.05, ...visAll), tSpan = (tMax - tMin) || 0.1;
+              const yT = v => top + ((tMax - v) / tSpan) * h;
+              const yZ = yT(0);
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(2), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(2), W - padR + 3, top + h);
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.25; ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+              // 紫色持倉水位
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          } else if (slotType === 'TIANYAN_RAW') {
             // 天眼原版（big白先 4 張圖）：60日滾動直接累加 + SMA(滾動值, 5, 3)
             const ratios = _tyBars.map(b => (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) ? (b.l2NetAmt / b.l2DenomAmt) : ((typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) ? b.l2Ratio : null));
             const validDays = ratios.filter(v => v !== null).length;
