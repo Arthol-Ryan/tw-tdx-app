@@ -353,10 +353,10 @@ async function fetchTwseQuotes(rawSymbols) {
 }
 
 
-async function fetchYahoo5m(rawSym, marketHint, kv) {
+async function fetchYahooBars(rawSym, marketHint, kv, interval, range, kvPrefix, ttlSec) {
   const clean = String(rawSym || "").trim().toUpperCase();
   if (!clean) return [];
-  const kvKey = `yf5m_v1:${clean}`;
+  const kvKey = `${kvPrefix}:${clean}`;
   if (kv) {
     try {
       const cached = await kv.get(kvKey);
@@ -378,7 +378,7 @@ async function fetchYahoo5m(rawSym, marketHint, kv) {
   for (const yfSym of candidates) {
     try {
       const resp = await fetch(
-        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=5m&range=5d`,
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`,
         { headers: { "User-Agent": "Mozilla/5.0" } }
       );
       if (!resp.ok) continue;
@@ -403,13 +403,21 @@ async function fetchYahoo5m(rawSym, marketHint, kv) {
       }
       if (bars.length >= 6) {
         if (kv) {
-          try { await kv.put(kvKey, JSON.stringify(bars), { expirationTtl: 1800 }); } catch (e) {}
+          try { await kv.put(kvKey, JSON.stringify(bars), { expirationTtl: ttlSec }); } catch (e) {}
         }
         return bars;
       }
     } catch (e) {}
   }
   return [];
+}
+
+async function fetchYahoo5m(rawSym, marketHint, kv) {
+  return fetchYahooBars(rawSym, marketHint, kv, "5m", "60d", "yf5m60_v1", 3600);
+}
+
+async function fetchYahoo60m(rawSym, marketHint, kv) {
+  return fetchYahooBars(rawSym, marketHint, kv, "60m", "2y", "yf60m2y_v1", 14400);
 }
 
 export default {
@@ -424,7 +432,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_fallback_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -540,8 +548,20 @@ export default {
       const rawSym = (url.searchParams.get("symbol") || "").trim();
       if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
       const mktHint = url.searchParams.get("market") || "";
-      const bars5m = await fetchYahoo5m(rawSym, mktHint, kv);
-      return jsonResp({ source: "yahoo_5m", symbol: rawSym, bars5m, ts: Date.now() }, 200, headers);
+      const need60m = url.searchParams.get("need60m") === "1";
+      const [bars5m, bars60m] = await Promise.all([
+        fetchYahoo5m(rawSym, mktHint, kv),
+        need60m ? fetchYahoo60m(rawSym, mktHint, kv) : Promise.resolve([])
+      ]);
+      return jsonResp({ source: "yahoo_60d_2y", symbol: rawSym, bars5m, bars60m, ts: Date.now() }, 200, headers);
+    }
+
+    if (path === "/history60m") {
+      const rawSym = (url.searchParams.get("symbol") || "").trim();
+      if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
+      const mktHint = url.searchParams.get("market") || "";
+      const bars60m = await fetchYahoo60m(rawSym, mktHint, kv);
+      return jsonResp({ source: "yahoo_60m_2y", symbol: rawSym, bars60m, ts: Date.now() }, 200, headers);
     }
 
     if (path === "/intraday") {
@@ -568,7 +588,10 @@ export default {
         const flowRes = await fetchIncrementalIntradayFlow(sym, apiKey, kv, date);
         const need5m = url.searchParams.get("need5m") === "1" || candles.length === 0;
         const mktHint = url.searchParams.get("market") || "";
-        const bars5m = need5m ? await fetchYahoo5m(rawSym, mktHint, kv) : [];
+        const [bars5m, bars60m] = await Promise.all([
+          need5m ? fetchYahoo5m(rawSym, mktHint, kv) : Promise.resolve([]),
+          need60m ? fetchYahoo60m(rawSym, mktHint, kv) : Promise.resolve([])
+        ]);
         return jsonResp({
           source: "fugle",
           symbol: sym,
