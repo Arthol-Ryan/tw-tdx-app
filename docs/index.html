@@ -7057,7 +7057,7 @@
                 if (dv === null) continue;
                 const x = xB(i), yv = yF(dv);
                 ctx.fillStyle = dv >= 0 ? 'rgba(242,54,69,0.72)' : 'rgba(0,210,211,0.72)';
-                ctx.fillRect(x - bw / 2, Math.min(yZ, yv), Math.max(1.5, bw), Math.max(1, Math.abs(yv - yZ)));
+                ctx.fillRect(x - cw / 2, Math.min(yZ, yv), Math.max(1.5, cw), Math.max(1, Math.abs(yv - yZ)));
               }
               ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
               let started = false, lastX = 0, lastY = 0;
@@ -8149,7 +8149,7 @@
                 if (dv === null) continue;
                 const x = xB(i), yv = yF(dv);
                 ctx.fillStyle = dv >= 0 ? 'rgba(242,54,69,0.72)' : 'rgba(0,210,211,0.72)';
-                ctx.fillRect(x - bw / 2, Math.min(yZ, yv), Math.max(1.5, bw), Math.max(1, Math.abs(yv - yZ)));
+                ctx.fillRect(x - cw / 2, Math.min(yZ, yv), Math.max(1.5, cw), Math.max(1, Math.abs(yv - yZ)));
               }
               ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
               let started = false, lastX = 0, lastY = 0;
