@@ -80,6 +80,53 @@
     .search-dropdown.open { display: block; }
     .sd-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 0.82rem; }
     .sd-item:hover { background: var(--surface2); }
+    .sd-left { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .sd-code { font-weight: 700; color: #e6edf3; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .sd-name { color: #e6edf3; overflow: hidden; text-overflow: ellipsis; }
+    .sd-mkt { font-size: 0.72rem; color: var(--muted); flex-shrink: 0; }
+    .sd-price { font-variant-numeric: tabular-nums; color: #e6edf3; font-weight: 600; font-size: 0.82rem; }
+    .sd-empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+
+    /* Standalone Stock Search Modal */
+    .top-search .search-input { cursor: pointer; }
+    .search-modal-backdrop {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      display: none; align-items: flex-start; justify-content: center;
+      padding: max(10px, env(safe-area-inset-top)) 10px 10px;
+    }
+    .search-modal-backdrop.open { display: flex; }
+    .search-modal-card {
+      width: 100%; max-width: 520px;
+      background: #0d1117; border: 1px solid var(--accent); border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.88);
+      display: flex; flex-direction: column; overflow: hidden;
+      max-height: min(68dvh, 520px);
+    }
+    .search-modal-head {
+      display: flex; align-items: center; gap: 6px; padding: 10px;
+      background: #11161d; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .search-modal-input-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+    .search-modal-input-wrap .search-input { width: 100%; padding: 8px 28px 8px 10px; font-size: 16px; }
+    .search-modal-clear {
+      position: absolute; right: 6px; background: transparent; border: none;
+      color: var(--muted); font-size: 16px; line-height: 1; padding: 4px; cursor: pointer; display: none;
+    }
+    .search-modal-clear.show { display: inline-flex; align-items: center; justify-content: center; }
+    .search-modal-close {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 7px 10px; font-size: 0.78rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .search-modal-meta {
+      padding: 5px 12px; font-size: 0.72rem; color: var(--muted);
+      background: #0b0f14; border-bottom: 1px solid var(--border); flex-shrink: 0;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .search-modal-list { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+    .search-modal-list .sd-item { padding: 10px 12px; font-size: 0.88rem; }
+    .search-modal-list .sd-item:active { background: var(--surface2); }
 
     /* Quote Grid */
     .quote-grid {
@@ -1782,7 +1829,7 @@
           </button>
         </div>
         <div class="top-search">
-          <input class="search-input" id="stockSearchInput" type="search" placeholder="🔍 股號/股名" autocomplete="off" />
+          <input class="search-input" id="stockSearchInput" type="text" readonly inputmode="none" placeholder="🔍 股號/股名" autocomplete="off" aria-label="開啟搜尋視窗" />
           <select class="mkt-select" id="marketFilter">
             <option value="ALL">全</option>
             <option value="市">市</option>
@@ -10764,37 +10811,94 @@
     // =====================================================
     // 8. 事件綁定與啟動
     // =====================================================
-    function renderSearchDropdown() {
-      const inp = document.getElementById('stockSearchInput');
-      const mktSel = document.getElementById('marketFilter');
-      const dd = document.getElementById('searchDropdown');
-      if (!inp || !dd) return;
-      const q = (inp.value || '').trim().toUpperCase();
-      const mkt = mktSel ? mktSel.value : 'ALL';
-      if (!q && mkt === 'ALL') {
-        const list = Object.values(stockDB).slice(0, 30);
-        dd.innerHTML = list.map(s => {
-          const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
-          const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
-        }).join('') || '<div class="sd-empty">尚無個股資料</div>';
+    function updateSearchModalHeight() {
+      const card = document.getElementById('stockSearchModalCard');
+      if (!card) return;
+      if (window.visualViewport && window.visualViewport.height) {
+        const avail = Math.max(220, Math.floor(window.visualViewport.height - 24));
+        card.style.maxHeight = Math.min(avail, 560) + 'px';
       } else {
-        const list = Object.values(stockDB).filter(s => {
+        card.style.maxHeight = '';
+      }
+    }
+
+    function openSearchModal() {
+      const modal = document.getElementById('stockSearchModal');
+      const hdrInp = document.getElementById('stockSearchInput');
+      const modalInp = document.getElementById('stockSearchModalInput');
+      const hdrMkt = document.getElementById('marketFilter');
+      const modalMkt = document.getElementById('stockSearchModalMkt');
+      if (!modal || !modalInp) return;
+      if (modalMkt && hdrMkt) modalMkt.value = hdrMkt.value;
+      if (hdrInp && hdrInp.value && !modalInp.value) modalInp.value = hdrInp.value;
+      const dd = document.getElementById('searchDropdown');
+      if (dd) dd.classList.remove('open');
+      modal.classList.add('open');
+      updateSearchModalHeight();
+      renderSearchDropdown();
+      modalInp.focus();
+      try { modalInp.setSelectionRange(modalInp.value.length, modalInp.value.length); } catch (_) {}
+    }
+
+    function closeSearchModal() {
+      const modal = document.getElementById('stockSearchModal');
+      const modalInp = document.getElementById('stockSearchModalInput');
+      const card = document.getElementById('stockSearchModalCard');
+      if (modal) modal.classList.remove('open');
+      if (modalInp) modalInp.blur();
+      if (card) card.style.maxHeight = '';
+      const dd = document.getElementById('searchDropdown');
+      if (dd) dd.classList.remove('open');
+    }
+
+    function renderSearchDropdown() {
+      const modal = document.getElementById('stockSearchModal');
+      const modalInp = document.getElementById('stockSearchModalInput');
+      const hdrInp = document.getElementById('stockSearchInput');
+      const modalMkt = document.getElementById('stockSearchModalMkt');
+      const hdrMkt = document.getElementById('marketFilter');
+      const listEl = document.getElementById('searchModalList') || document.getElementById('searchDropdown');
+      const metaEl = document.getElementById('stockSearchModalMeta');
+      const clrBtn = document.getElementById('stockSearchModalClear');
+      if (!listEl) return;
+      const rawVal = (modal && modal.classList.contains('open') && modalInp)
+        ? modalInp.value
+        : ((modalInp && modalInp.value) || (hdrInp && hdrInp.value) || '');
+      const q = (rawVal || '').trim().toUpperCase();
+      const mkt = modalMkt ? modalMkt.value : (hdrMkt ? hdrMkt.value : 'ALL');
+      if (clrBtn) clrBtn.classList.toggle('show', rawVal.length > 0);
+      if (hdrInp && hdrInp.value !== rawVal) hdrInp.value = rawVal;
+
+      let list;
+      let totalMatched = 0;
+      if (!q && mkt === 'ALL') {
+        const all = Object.values(stockDB);
+        totalMatched = all.length;
+        list = all.slice(0, 30);
+        if (metaEl) metaEl.innerHTML = `<span>預設顯示前 ${list.length} 檔（共 ${totalMatched} 檔）</span><span>點擊切換個股</span>`;
+      } else {
+        const matched = Object.values(stockDB).filter(s => {
           if (mkt !== 'ALL' && (s.market || '市') !== mkt) return false;
           if (!q) return true;
           return String(s.code || '').toUpperCase().includes(q)
             || String(s.name || '').toUpperCase().includes(q)
             || String(s.sector || '').toUpperCase().includes(q);
-        }).slice(0, 50);
-        dd.innerHTML = list.length
-          ? list.map(s => {
-              const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
-              const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-          return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
-            }).join('')
-          : '<div class="sd-empty">查無符合的個股</div>';
+        });
+        totalMatched = matched.length;
+        list = matched.slice(0, 60);
+        if (metaEl) metaEl.innerHTML = `<span>符合 ${totalMatched} 檔${totalMatched > 60 ? '（顯示前 60 檔）' : ''}</span><span>${mkt === 'ALL' ? '全市場' : (mkt === '市' ? '上市' : '上櫃')}</span>`;
       }
-      dd.querySelectorAll('.sd-item').forEach(item => {
+
+      const emptyMsg = (!q && mkt === 'ALL') ? '尚無個股資料' : '查無符合的個股';
+      listEl.innerHTML = list.length
+        ? list.map(s => {
+            const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
+            const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
+            return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
+          }).join('')
+        : `<div class="sd-empty">${emptyMsg}</div>`;
+
+      listEl.querySelectorAll('.sd-item').forEach(item => {
         item.addEventListener('click', e => {
           if (e.target && e.target.dataset && e.target.dataset.addwl) {
             e.stopPropagation();
@@ -10802,13 +10906,14 @@
             return;
           }
           const code = item.dataset.code;
-          dd.classList.remove('open');
-          inp.value = '';
+          if (modalInp) modalInp.value = '';
+          if (hdrInp) hdrInp.value = '';
+          if (clrBtn) clrBtn.classList.remove('show');
+          closeSearchModal();
           selectStock(code);
           switchTab('panelChart');
         });
       });
-      dd.classList.add('open');
     }
 
     function bindEvents() {
@@ -10972,11 +11077,53 @@
 
 
 
-      // 搜尋
-      document.getElementById('stockSearchInput').addEventListener('input', renderSearchDropdown);
-      document.getElementById('stockSearchInput').addEventListener('focus', renderSearchDropdown);
-      document.getElementById('marketFilter').addEventListener('change', renderSearchDropdown);
-      document.addEventListener('click', e => { if (!e.target.closest('.top-search')) document.getElementById('searchDropdown').classList.remove('open'); });
+      // 搜尋（獨立彈出視窗）
+      const hdrSearchInp = document.getElementById('stockSearchInput');
+      const hdrMktSel = document.getElementById('marketFilter');
+      const searchModal = document.getElementById('stockSearchModal');
+      const modalSearchInp = document.getElementById('stockSearchModalInput');
+      const modalMktSel = document.getElementById('stockSearchModalMkt');
+      const modalCloseBtn = document.getElementById('stockSearchModalClose');
+      const modalClearBtn = document.getElementById('stockSearchModalClear');
+      if (hdrSearchInp) {
+        hdrSearchInp.addEventListener('click', e => { e.preventDefault(); openSearchModal(); });
+      }
+      if (hdrMktSel) {
+        hdrMktSel.addEventListener('change', () => {
+          if (modalMktSel) modalMktSel.value = hdrMktSel.value;
+          openSearchModal();
+        });
+      }
+      if (modalSearchInp) {
+        modalSearchInp.addEventListener('input', renderSearchDropdown);
+      }
+      if (modalMktSel) {
+        modalMktSel.addEventListener('change', () => {
+          if (hdrMktSel) hdrMktSel.value = modalMktSel.value;
+          renderSearchDropdown();
+          if (modalSearchInp) modalSearchInp.focus();
+        });
+      }
+      if (modalClearBtn) {
+        modalClearBtn.addEventListener('click', () => {
+          if (modalSearchInp) modalSearchInp.value = '';
+          if (hdrSearchInp) hdrSearchInp.value = '';
+          renderSearchDropdown();
+          if (modalSearchInp) modalSearchInp.focus();
+        });
+      }
+      if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeSearchModal);
+      if (searchModal) {
+        searchModal.addEventListener('click', e => { if (e.target === searchModal) closeSearchModal(); });
+      }
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && searchModal && searchModal.classList.contains('open')) closeSearchModal();
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+          if (searchModal && searchModal.classList.contains('open')) updateSearchModalHeight();
+        });
+      }
 
       // 資訊頁（籌碼 / 基本面 / 新聞）
       document.querySelectorAll('#panelInfo .tri-btn').forEach(b => {
@@ -13634,5 +13781,25 @@
   </script>
 
 
+
+  <!-- 獨立股票搜尋視窗 -->
+  <div class="search-modal-backdrop" id="stockSearchModal" role="dialog" aria-modal="true" aria-label="搜尋股票">
+    <div class="search-modal-card" id="stockSearchModalCard">
+      <div class="search-modal-head">
+        <div class="search-modal-input-wrap">
+          <input class="search-input" id="stockSearchModalInput" type="search" placeholder="輸入股號、股名或產業..." autocomplete="off" enterkeyhint="search" />
+          <button class="search-modal-clear" id="stockSearchModalClear" type="button" aria-label="清除搜尋文字">×</button>
+        </div>
+        <select class="mkt-select" id="stockSearchModalMkt" aria-label="市場篩選">
+          <option value="ALL">全</option>
+          <option value="市">市</option>
+          <option value="櫃">櫃</option>
+        </select>
+        <button class="search-modal-close" id="stockSearchModalClose" type="button">關閉</button>
+      </div>
+      <div class="search-modal-meta" id="stockSearchModalMeta"><span>輸入關鍵字搜尋全市場個股</span></div>
+      <div class="search-modal-list" id="searchModalList"></div>
+    </div>
+  </div>
 </body>
 </html>
