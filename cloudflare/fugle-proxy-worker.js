@@ -1,3 +1,4 @@
+// Auto-deploy trigger: 2026-12-23 (yahoo_5m_60d_60m_2y_v1)
 /**
  * Taiwan Stock Live Intraday Proxy + Cloud KV Sync + Incremental Intraday Flow (Cloudflare Worker + Fugle API)
  *
