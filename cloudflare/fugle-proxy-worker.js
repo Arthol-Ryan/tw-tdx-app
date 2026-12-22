@@ -352,6 +352,66 @@ async function fetchTwseQuotes(rawSymbols) {
   return out;
 }
 
+
+async function fetchYahoo5m(rawSym, marketHint, kv) {
+  const clean = String(rawSym || "").trim().toUpperCase();
+  if (!clean) return [];
+  const kvKey = `yf5m_v1:${clean}`;
+  if (kv) {
+    try {
+      const cached = await kv.get(kvKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length >= 6) return parsed;
+      }
+    } catch (e) {}
+  }
+  const idxMap = { TAIEX: "^TWII", IX0001: "^TWII", T00: "^TWII", "^TWII": "^TWII", TPEX: "^TWOII", IX0043: "^TWOII", O00: "^TWOII", "^TWOII": "^TWOII" };
+  let candidates;
+  if (idxMap[clean]) {
+    candidates = [idxMap[clean]];
+  } else if (clean.endsWith(".TW") || clean.endsWith(".TWO")) {
+    candidates = [clean];
+  } else {
+    candidates = (marketHint === "櫃" || marketHint === "OTC") ? [`${clean}.TWO`, `${clean}.TW`] : [`${clean}.TW`, `${clean}.TWO`];
+  }
+  for (const yfSym of candidates) {
+    try {
+      const resp = await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=5m&range=5d`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      );
+      if (!resp.ok) continue;
+      const d = await resp.json();
+      const res = d && d.chart && d.chart.result && d.chart.result[0];
+      if (!res || !Array.isArray(res.timestamp) || !res.timestamp.length) continue;
+      const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+      const opens = q.open || [], highs = q.high || [], lows = q.low || [], closes = q.close || [], vols = q.volume || [];
+      const bars = [];
+      for (let i = 0; i < res.timestamp.length; i++) {
+        const ts = Number(res.timestamp[i] || 0);
+        const c = Number(closes[i]);
+        if (!ts || !isFinite(c) || c <= 0) continue;
+        const tw = new Date(ts * 1000 + 8 * 3600000);
+        const dtStr = `${tw.getUTCFullYear()}-${String(tw.getUTCMonth() + 1).padStart(2, "0")}-${String(tw.getUTCDate()).padStart(2, "0")} ${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
+        const o = isFinite(Number(opens[i])) && Number(opens[i]) > 0 ? Number(opens[i]) : c;
+        const h = isFinite(Number(highs[i])) && Number(highs[i]) > 0 ? Number(highs[i]) : Math.max(o, c);
+        const l = isFinite(Number(lows[i])) && Number(lows[i]) > 0 ? Number(lows[i]) : Math.min(o, c);
+        const vShares = Math.max(0, Number(vols[i] || 0));
+        const vLots = vShares >= 1000 ? Math.round(vShares / 1000) : Math.round(vShares);
+        bars.push({ date: dtStr, open: +o.toFixed(2), high: +h.toFixed(2), low: +l.toFixed(2), close: +c.toFixed(2), volume: vLots });
+      }
+      if (bars.length >= 6) {
+        if (kv) {
+          try { await kv.put(kvKey, JSON.stringify(bars), { expirationTtl: 1800 }); } catch (e) {}
+        }
+        return bars;
+      }
+    } catch (e) {}
+  }
+  return [];
+}
+
 export default {
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
@@ -364,7 +424,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_fallback_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -476,6 +536,14 @@ export default {
       return jsonResp({ source: "fugle", symbol: rawSym, ...flowRes, ts: Date.now() }, 200, headers);
     }
 
+    if (path === "/history5m") {
+      const rawSym = (url.searchParams.get("symbol") || "").trim();
+      if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
+      const mktHint = url.searchParams.get("market") || "";
+      const bars5m = await fetchYahoo5m(rawSym, mktHint, kv);
+      return jsonResp({ source: "yahoo_5m", symbol: rawSym, bars5m, ts: Date.now() }, 200, headers);
+    }
+
     if (path === "/intraday") {
       const rawSym = (url.searchParams.get("symbol") || "").trim();
       if (!rawSym) return jsonResp({ error: "missing symbol" }, 400, headers);
@@ -498,11 +566,15 @@ export default {
         ]).filter(x => x[0] && x[1] > 0).sort((a, b) => a[0].localeCompare(b[0]));
 
         const flowRes = await fetchIncrementalIntradayFlow(sym, apiKey, kv, date);
+        const need5m = url.searchParams.get("need5m") === "1" || candles.length === 0;
+        const mktHint = url.searchParams.get("market") || "";
+        const bars5m = need5m ? await fetchYahoo5m(rawSym, mktHint, kv) : [];
         return jsonResp({
           source: "fugle",
           symbol: sym,
           date: (flowRes.intradayFlow && flowRes.intradayFlow.date) || date,
           candles,
+          bars5m,
           orderFlow: flowRes.orderFlow,
           intradayFlow: flowRes.intradayFlow,
           ts: Date.now()
