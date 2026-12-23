@@ -246,6 +246,9 @@ def main():
         "limitDownList": limit_down_list[:60],
         "sectors": sectors,
     }
+    if (up + down + flat) == 0:
+        print("[warn] fetched 0 stocks from TWSE MIS; preserving previous intraday_snapshot.json")
+        return
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
