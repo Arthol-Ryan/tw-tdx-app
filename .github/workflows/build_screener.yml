@@ -1,0 +1,42 @@
+name: Build Full-Market Screener & Events News
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-screener:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build screener.json, sync events_news.json & calibrate market.json
+        run: python3 scripts/build_screener.py
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/screener.json docs/data/events_news.json docs/data/market.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "data: update full-market screener, TWSE events news & market date"
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git rebase -X theirs origin/main || { git rebase --abort || true; sleep 3; continue; }
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
