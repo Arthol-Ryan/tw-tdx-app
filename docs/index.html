@@ -2577,6 +2577,9 @@
         <button class="dist-mkt-btn" data-sort="code" type="button">依股號</button>
       </div>
       <div class="dist-modal-list" id="secModalList"></div>
+      <div style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;">
+        <button class="btn" id="secModalOpenKlineBtn" type="button" style="font-size:0.78rem;padding:8px 6px;">📈 類股指數 K 線</button>
+      </div>
     </div>
   </div>
 
@@ -5291,8 +5294,8 @@
       const sec = normalizeSectorName(sectorName);
       const groups = getSubGroupsForSector(sec);
       if (!groups.length) {
-        // 若該大類尚未細分，直接開原本的類股指數頁面
-        openSectorPage(sec);
+        // 若該大類尚未細分，先開啟成分股清單彈窗，底部再點進類股指數 K 線
+        openSectorListModal(sec, 'ALL');
         return;
       }
       activeSubModalSector = sec;
@@ -5438,41 +5441,6 @@
           switchTab('panelChart');
         });
       });
-      // 自動背景補載尚未載入日 K 的自選股，讓所有自選股都顯示近 24 日小折線圖
-      if (!window._wlFetching) window._wlFetching = new Set();
-      const _needFetch = list.filter(c => {
-        const st = stockDB[c];
-        return st && (!Array.isArray(st.dailyBars) || st.dailyBars.length < 2) && !window._wlFetching.has(c);
-      });
-      if (_needFetch.length) {
-        _needFetch.forEach(c => window._wlFetching.add(c));
-        Promise.all(_needFetch.map(async c => {
-          try {
-            const rs = await fetch('./data/stocks/' + c + '.json?t=' + Date.now());
-            if (!rs.ok) return false;
-            const full = await rs.json();
-            const st = stockDB[c];
-            if (st && full && Array.isArray(full.dailyBars) && full.dailyBars.length) {
-              st.dailyBars = full.dailyBars;
-              if (full.bars5m && full.bars5m.length) st.bars5m = full.bars5m;
-              if (full.shioajiIntradayFlow && typeof full.shioajiIntradayFlow === 'object') st.shioajiIntradayFlow = full.shioajiIntradayFlow;
-              if (full.l2Flow5m && typeof full.l2Flow5m === 'object') st.l2Flow5m = full.l2Flow5m;
-              if (full.l2Flow30m && typeof full.l2Flow30m === 'object') st.l2Flow30m = full.l2Flow30m;
-              if (Array.isArray(full.tdccHistory)) st.tdccHistory = full.tdccHistory;
-              if (full.pe !== undefined) st.pe = full.pe;
-              if (full.pb !== undefined) st.pb = full.pb;
-              if (full.dy !== undefined) st.dy = full.dy;
-              if (full.capital && full.capital !== '-') st.capital = full.capital;
-              st._cloudPending = false;
-              st.cache = {};
-              return true;
-            }
-          } catch (e) {}
-          return false;
-        })).then(results => {
-          if (results.some(Boolean)) renderHomeWatchlist();
-        });
-      }
     }
 
     function openSectorListModal(sectorName, initialSub) {
@@ -5482,6 +5450,8 @@
       document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === 'up'));
       renderSectorModalBody();
       const modal = document.getElementById('sectorListModal');
+      const kBtn = document.getElementById('secModalOpenKlineBtn');
+      if (kBtn) kBtn.onclick = () => { if (modal) modal.classList.remove('open'); openSectorPage(activeSectorModalName); };
       if (modal) modal.classList.add('open');
     }
 
@@ -11213,14 +11183,17 @@
         Object.entries(_sm).forEach(([k, v]) => { if (v.count >= 2) _outSec[k] = { avgPct: v.sum / v.count, count: v.count }; });
         if (Object.keys(_outSec).length) window._liveSectorSnap = _outSec;
       }
-      if (window._liveSectorSnap && window._latestIntradaySnap && window._latestIntradaySnap.date === (typeof getTwTodayStr === 'function' ? getTwTodayStr() : '')) {
+      const _twTodayHm = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+      const _inTradeHm = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+      const _eodReadyHm = !!(typeof marketData !== 'undefined' && marketData && marketData.date && _twTodayHm && marketData.date >= _twTodayHm && !_inTradeHm);
+      if (!_eodReadyHm && window._liveSectorSnap && window._latestIntradaySnap && window._latestIntradaySnap.date === _twTodayHm) {
         allSecs = Object.entries(window._liveSectorSnap)
           .filter(([sec, info]) => sec && sec !== '其他' && sec !== '匯入' && info && Number(info.count || 0) >= 2 && info.avgPct != null)
           .map(([sec, info]) => ({ name: sec, avgPct: Number(info.avgPct), cnt: Number(info.count) }));
         if (allSecs.length) {
           const _rawT = String(window._latestIntradaySnap.time || '');
           const snapT = /^\d{2}:\d{2}/.test(_rawT) ? _rawT.slice(0, 5) : String(window._latestIntradaySnap.updatedAt || window._latestIntradaySnap.updated_at || '').slice(-8, -3);
-          hmBadgeTxt = `${window._latestIntradaySnap.date}${snapT ? ' ' + snapT : ''} 盤中即時`;
+          hmBadgeTxt = _inTradeHm ? `${window._latestIntradaySnap.date}${snapT ? ' ' + snapT : ''} 盤中即時` : `${window._latestIntradaySnap.date} 13:30 收盤快照`;
         }
       }
       if (!allSecs.length) {
@@ -13768,10 +13741,13 @@
       const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
       const br = (snap && snap.breadth) ? snap.breadth : {};
       const snapTot = Number(br.total || (Number(br.up || 0) + Number(br.down || 0) + Number(br.flat || 0)));
-      if (!snap || !snap.date || snapTot <= 0 || (snap.date !== twToday && eodDate && snap.date < eodDate)) {
+      const _inTradeNow = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+      const _eodReadyToday = !!(!_inTradeNow && eodDate && twToday && eodDate >= twToday);
+      if (_eodReadyToday || !snap || !snap.date || snapTot <= 0 || (snap.date !== twToday && eodDate && snap.date < eodDate)) {
+        const instKlReset = document.querySelector('#kpiInst .kl');
+        if (instKlReset) instKlReset.textContent = '主力淨額';
         if (tb && eodDate) {
-          const _inTrade = (typeof isTwTradingHours === 'function') && isTwTradingHours();
-          tb.textContent = (eodDate === twToday && _inTrade) ? `${eodDate} 盤中參考` : `${eodDate} 盤後`;
+          tb.textContent = (eodDate === twToday && _inTradeNow) ? `${eodDate} 盤中參考` : `${eodDate} 盤後`;
           tb.style.color = '#94a3b8';
           tb.style.background = 'rgba(148,163,184,0.12)';
           tb.style.borderColor = 'rgba(148,163,184,0.28)';
@@ -13812,7 +13788,7 @@
       const dLbl = document.getElementById('mktDateLbl');
       if (dLbl) dLbl.textContent = `${snap.date} ${snap.time || ''} 快照（漲停${br.limitUp ?? 0}／跌停${br.limitDown ?? 0}）`;
       if (tb) {
-        tb.textContent = `${snap.date} ${snap.time || ''} 盤中即時`;
+        tb.textContent = _inTradeNow ? `${snap.date} ${snap.time || ''} 盤中即時` : `${snap.date} 13:30 收盤快照`;
         tb.style.color = '#2dd4bf';
         tb.style.background = 'rgba(45,212,191,0.14)';
         tb.style.borderColor = 'rgba(45,212,191,0.34)';
@@ -13896,6 +13872,15 @@
       try {
         let snap = null;
         const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+        const _inTradeL = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+        const _eodDateL = (typeof marketData !== 'undefined' && marketData && marketData.date) ? String(marketData.date) : '';
+        if (!_inTradeL && _eodDateL && twToday && _eodDateL >= twToday) {
+          window._latestIntradaySnap = null;
+          window._liveSectorSnap = null;
+          if (typeof applyIntradaySnapshotToMainCard === 'function') applyIntradaySnapshotToMainCard();
+          if (typeof renderHomeSectorHeatmap === 'function') renderHomeSectorHeatmap();
+          return;
+        }
         // 1) Primary: Cloudflare Worker + Fugle full-market snapshot (~1s, 60s KV cached)
         try {
           const workerBase = (typeof DEFAULT_LIVE_WORKER_URL !== 'undefined' && DEFAULT_LIVE_WORKER_URL)
