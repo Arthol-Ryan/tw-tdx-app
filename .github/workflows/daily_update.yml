@@ -36,6 +36,8 @@ jobs:
         env:
           FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
         run: python scripts/sync_fugle_l2.py
+      - name: Precompute full-market screener & sync TWSE events news
+        run: python3 scripts/build_screener.py
       - name: 自動更新 GitHub Pages 資料庫
         run: |
           git config user.name "github-actions[bot]"
