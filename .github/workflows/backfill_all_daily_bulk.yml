@@ -7,6 +7,22 @@ on:
         description: "Number of recent trading days to backfill"
         required: false
         default: "62"
+      start_date:
+        description: "Optional start date (YYYY-MM-DD) for segmented backfill"
+        required: false
+        default: ""
+      end_date:
+        description: "Optional end date (YYYY-MM-DD) for segmented backfill"
+        required: false
+        default: ""
+      skip_moneydj:
+        description: "Skip MoneyDJ anchor fetch (use existing anchor & back-propagate)"
+        required: false
+        default: "false"
+      skip_daytrade:
+        description: "Skip day-trade fetch (already backfilled)"
+        required: false
+        default: "false"
 
 concurrency:
   group: stocks-data-writer
@@ -25,8 +41,23 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install --no-cache-dir requests urllib3
-      - name: Run all-market 60d bulk chips + MoneyDJ trust/dealer backfill
-        run: python3 scripts/backfill_all_daily_bulk.py --days "${{ github.event.inputs.days || '62' }}"
+      - name: Run all-market bulk chips backfill
+        run: |
+          ARGS="--days ${{ github.event.inputs.days || '62' }}"
+          if [ -n "${{ github.event.inputs.start_date }}" ]; then
+            ARGS="$ARGS --start-date ${{ github.event.inputs.start_date }}"
+          fi
+          if [ -n "${{ github.event.inputs.end_date }}" ]; then
+            ARGS="$ARGS --end-date ${{ github.event.inputs.end_date }}"
+          fi
+          if [ "${{ github.event.inputs.skip_moneydj }}" = "true" ]; then
+            ARGS="$ARGS --skip-moneydj"
+          fi
+          if [ "${{ github.event.inputs.skip_daytrade }}" = "true" ]; then
+            ARGS="$ARGS --skip-daytrade"
+          fi
+          echo "Running: python3 scripts/backfill_all_daily_bulk.py $ARGS"
+          python3 scripts/backfill_all_daily_bulk.py $ARGS
       - name: Commit & push
         run: |
           git config user.name "github-actions[bot]"
@@ -36,6 +67,7 @@ jobs:
             echo "No changes."
             exit 0
           fi
-          git commit -m "data: backfill all-market 60d chips, margin, daytrade & trust/dealer pct"
+          RANGE="${{ github.event.inputs.start_date || 'recent' }}_${{ github.event.inputs.end_date || github.event.inputs.days }}"
+          git commit -m "data: backfill all-market bulk chips (${RANGE})"
           git pull --rebase origin main || true
           git push
