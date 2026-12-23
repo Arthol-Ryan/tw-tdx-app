@@ -433,7 +433,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "fugle_market_snapshot_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -611,7 +611,6 @@ export default {
     }
 
         if (path === "/market_snapshot") {
-      if (!apiKey) return jsonResp({ ok: false, error: "missing_fugle_key" }, 500, headers);
       const force = url.searchParams.get("force") === "1";
       const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
       const twDate = twNow.toISOString().slice(0, 10);
@@ -621,7 +620,7 @@ export default {
       const dow = twNow.getUTCDay();
       const inTrade = dow >= 1 && dow <= 5 && hhmm >= 8 * 60 + 55 && hhmm <= 13 * 60 + 40;
       const ttlSec = inTrade ? 60 : 300;
-      const cacheKey = "market_snapshot_v1";
+      const cacheKey = "market_snapshot_v2";
       if (kv && !force) {
         try {
           const cached = await kv.get(cacheKey);
@@ -634,34 +633,65 @@ export default {
         } catch (_) {}
       }
       try {
-        const fetchMkt = async (mkt) => {
-          const r = await fetch(`https://api.fugle.tw/marketdata/v1.0/stock/snapshot/quotes/${mkt}`, {
-            headers: { "X-API-KEY": apiKey, "Accept": "application/json" }
-          });
-          const body = await r.json().catch(() => null);
-          return { ok: r.ok, status: r.status, mkt, body };
-        };
-        const [tseRes, otcRes] = await Promise.all([fetchMkt("TSE"), fetchMkt("OTC")]);
-        if (!tseRes.ok && !otcRes.ok) {
-          return jsonResp({
-            ok: false,
-            error: "fugle_snapshot_failed",
-            tseStatus: tseRes.status,
-            otcStatus: otcRes.status,
-            tseMsg: tseRes.body && (tseRes.body.message || tseRes.body.error),
-            otcMsg: otcRes.body && (otcRes.body.message || otcRes.body.error)
-          }, 502, headers);
+        // 1) Load stock universe codes (cached 12h in KV)
+        let codes = null;
+        if (kv) {
+          try {
+            const rawU = await kv.get("universe_codes_v1");
+            if (rawU) codes = JSON.parse(rawU);
+          } catch (_) {}
         }
-        const rows = [];
-        let snapDate = "";
-        for (const res of [tseRes, otcRes]) {
-          if (res.ok && res.body) {
-            if (!snapDate && res.body.date) snapDate = String(res.body.date);
-            if (Array.isArray(res.body.data)) {
-              for (const item of res.body.data) rows.push(item);
-            }
+        if (!Array.isArray(codes) || codes.length < 100) {
+          const idxResp = await fetch("https://arthol-ryan.github.io/tw-tdx-app/data/index.json", {
+            headers: { "Accept": "application/json" }
+          });
+          if (!idxResp.ok) return jsonResp({ ok: false, error: "index_fetch_failed", status: idxResp.status }, 502, headers);
+          const idxData = await idxResp.json();
+          const items = Array.isArray(idxData) ? idxData : (idxData.stocks || idxData.items || Object.values(idxData));
+          const seen = new Set();
+          codes = [];
+          for (const it of items) {
+            if (!it || typeof it !== "object") continue;
+            const c = String(it.code || it.symbol || "").trim();
+            if (!c || !/^[0-9]{4,6}[A-Z]?$/.test(c) || seen.has(c)) continue;
+            seen.add(c);
+            codes.push(c);
+          }
+          if (kv && codes.length >= 100) {
+            try { await kv.put("universe_codes_v1", JSON.stringify(codes), { expirationTtl: 43200 }); } catch (_) {}
           }
         }
+
+        // 2) Fetch official TSE+OTC index turnover + full-market batches from Cnyes in parallel (~15 subrequests, <1.5s)
+        const cnyesHeaders = { "Accept": "application/json", "User-Agent": "Mozilla/5.0" };
+        const BATCH = 180;
+        const chunks = [];
+        for (let i = 0; i < codes.length; i += BATCH) {
+          chunks.push(codes.slice(i, i + BATCH));
+        }
+
+        const idxPromise = fetch("https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWS:TSE01:INDEX,TWS:OTC01:INDEX", { headers: cnyesHeaders })
+          .then(r => r.ok ? r.json() : null).catch(() => null);
+
+        const batchPromises = chunks.map(ch => {
+          const syms = ch.map(c => `TWS:${c}:STOCK`).join(",");
+          return fetch(`https://ws.api.cnyes.com/ws/api/v1/quote/quotes/${syms}`, { headers: cnyesHeaders })
+            .then(r => r.ok ? r.json() : null).catch(() => null);
+        });
+
+        const [idxQuoteRes, ...batchResults] = await Promise.all([idxPromise, ...batchPromises]);
+
+        let idxTotalVal = 0;
+        let latestTsSec = 0;
+        if (idxQuoteRes && Array.isArray(idxQuoteRes.data)) {
+          for (const ix of idxQuoteRes.data) {
+            const v = Number(ix["200067"] || 0);
+            if (Number.isFinite(v) && v > 0) idxTotalVal += v;
+            const ts = Number(ix["200007"] || 0);
+            if (Number.isFinite(ts) && ts > latestTsSec) latestTsSec = ts;
+          }
+        }
+
         const buckets = [
           { lbl: "漲停", type: "u", cnt: 0 },
           { lbl: ">7%",  type: "u", cnt: 0 },
@@ -676,53 +706,68 @@ export default {
           { lbl: "跌停", type: "d", cnt: 0 }
         ];
         let up = 0, down = 0, flat = 0, limitUp = 0, limitDown = 0;
-        let totalTradeValue = 0;
+        let sumStockVal = 0;
         const limitUpList = [];
         const limitDownList = [];
         const quotes = {};
-        for (const it of rows) {
-          const code = String(it.symbol || "").trim();
-          if (!code) continue;
-          // Keep standard 4-digit stocks and ETFs (00xxxx); skip 6-digit warrants (03xxxx-08xxxx)
-          const isCommon = /^[0-9]{4}$/.test(code);
-          const isEtf = /^00[0-9]{2,4}[A-Z]?$/.test(code);
-          if (!isCommon && !isEtf) continue;
-          const price = Number(it.closePrice ?? it.lastPrice ?? it.tradePrice);
-          if (!Number.isFinite(price) || price <= 0) continue;
-          const pct = Number(it.changePercent);
-          if (!Number.isFinite(pct)) continue;
-          const tv = Number(it.tradeValue || 0);
-          if (Number.isFinite(tv) && tv > 0) totalTradeValue += tv;
-          quotes[code] = [Math.round(price * 100) / 100, Math.round(pct * 100) / 100];
-          let bi = 5;
-          if (pct >= 9.5) {
-            bi = 0; up++; limitUp++;
-            limitUpList.push({ code, name: String(it.name || code), price: Math.round(price * 100) / 100, changePercent: Math.round(pct * 100) / 100 });
-          } else if (pct >= 7) { bi = 1; up++; }
-          else if (pct >= 5) { bi = 2; up++; }
-          else if (pct >= 3) { bi = 3; up++; }
-          else if (pct > 0.001) { bi = 4; up++; }
-          else if (pct >= -0.001) { bi = 5; flat++; }
-          else if (pct > -3) { bi = 6; down++; }
-          else if (pct > -5) { bi = 7; down++; }
-          else if (pct > -7) { bi = 8; down++; }
-          else if (pct > -9.5) { bi = 9; down++; }
-          else {
-            bi = 10; down++; limitDown++;
-            limitDownList.push({ code, name: String(it.name || code), price: Math.round(price * 100) / 100, changePercent: Math.round(pct * 100) / 100 });
+
+        for (const res of batchResults) {
+          if (!res || !Array.isArray(res.data)) continue;
+          for (const it of res.data) {
+            if (!it) continue;
+            const code = String(it["200010"] || "").trim();
+            if (!code) continue;
+            const price = Number(it["6"]);
+            const prev = Number(it["21"]);
+            let pct = Number(it["56"]);
+            if (!Number.isFinite(price) || price <= 0) continue;
+            if (!Number.isFinite(pct) && Number.isFinite(prev) && prev > 0) {
+              pct = ((price - prev) / prev) * 100;
+            }
+            if (!Number.isFinite(pct)) continue;
+            const tv = Number(it["200067"] || 0);
+            if (Number.isFinite(tv) && tv > 0) sumStockVal += tv;
+            const ts = Number(it["200007"] || 0);
+            if (Number.isFinite(ts) && ts > latestTsSec) latestTsSec = ts;
+
+            const pRound = Math.round(price * 100) / 100;
+            const pctRound = Math.round(pct * 100) / 100;
+            quotes[code] = [pRound, pctRound];
+
+            let bi = 5;
+            if (pct >= 9.5) {
+              bi = 0; up++; limitUp++;
+              limitUpList.push({ code, name: String(it["200009"] || code), price: pRound, changePercent: pctRound });
+            } else if (pct >= 7) { bi = 1; up++; }
+            else if (pct >= 5) { bi = 2; up++; }
+            else if (pct >= 3) { bi = 3; up++; }
+            else if (pct > 0.001) { bi = 4; up++; }
+            else if (pct >= -0.001) { bi = 5; flat++; }
+            else if (pct > -3) { bi = 6; down++; }
+            else if (pct > -5) { bi = 7; down++; }
+            else if (pct > -7) { bi = 8; down++; }
+            else if (pct > -9.5) { bi = 9; down++; }
+            else {
+              bi = 10; down++; limitDown++;
+              limitDownList.push({ code, name: String(it["200009"] || code), price: pRound, changePercent: pctRound });
+            }
+            buckets[bi].cnt++;
           }
-          buckets[bi].cnt++;
         }
         limitUpList.sort((a, b) => b.changePercent - a.changePercent);
         limitDownList.sort((a, b) => a.changePercent - b.changePercent);
         const total = up + down + flat;
+        const snapDate = latestTsSec > 1700000000
+          ? new Date(latestTsSec * 1000 + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+          : twDate;
+        const totalValueYi = Math.round((idxTotalVal > 0 ? idxTotalVal : sumStockVal) / 1e8);
         const payload = {
-          ok: true,
-          date: snapDate || twDate,
+          ok: total > 0,
+          date: snapDate,
           time: twTime,
           updatedAt: twUpdatedAt,
-          source: "fugle_market_snapshot",
-          totalValueYi: Math.round(totalTradeValue / 1e8),
+          source: "cnyes_market_snapshot",
+          totalValueYi,
           breadth: { total, up, down, flat, limitUp, limitDown },
           buckets,
           limitUpList: limitUpList.slice(0, 120),
@@ -734,7 +779,7 @@ export default {
           try { await kv.put(cacheKey, outStr, { expirationTtl: ttlSec }); } catch (_) {}
         }
         return new Response(outStr, {
-          status: 200,
+          status: total > 0 ? 200 : 502,
           headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS" }
         });
       } catch (e) {
