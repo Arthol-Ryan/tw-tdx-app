@@ -179,7 +179,8 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             merge_backup
-            git add docs/data/orderflow.json docs/data/stocks/*.json
+            python3 scripts/build_screener.py --skip-news || true
+            git add docs/data/orderflow.json docs/data/stocks/*.json docs/data/screener.json
             if git diff --cached --quiet; then
               echo "No L2 changes to commit."
               exit 0
