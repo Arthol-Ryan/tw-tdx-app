@@ -1529,7 +1529,7 @@ def main() -> None:
         prev_total_to = round(twse_prev_to_yi + tpex_prev_to_yi, 2)
         market_payload = {
             "updated_at": datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S"),
-            "date": max([d for d in [twii_bars[-1]["date"] if twii_bars else "", sentiment_history[-1]["date"] if sentiment_history else ""] if d] or [""]),
+            "date": (lambda _now, _cands: max([d for d in _cands if d and (d < _now.strftime("%Y-%m-%d") or (_now.hour * 60 + _now.minute) >= 815)] or _cands or [""]))(datetime.now(TW_TZ), [twii_bars[-1]["date"] if twii_bars else "", tpex_bars[-1]["date"] if tpex_bars else "", sentiment_history[-1]["date"] if sentiment_history else ""]),
             "taiex": {"name": "加權指數", "close": taiex_close, "diff": taiex_diff, "pct": taiex_pct, "turnover_yi": twse_to_yi, "bars": twii_bars[-500:]},
             "tpex": {"name": "櫃買指數", "close": tpex_close, "diff": tpex_diff, "pct": tpex_pct, "turnover_yi": tpex_to_yi, "bars": tpex_bars[-500:]},
             "total_turnover_yi": total_to,
