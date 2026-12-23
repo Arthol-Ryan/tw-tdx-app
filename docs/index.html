@@ -5970,13 +5970,16 @@
         mCtx.beginPath(); mCtx.moveTo(padL, y); mCtx.lineTo(totalW - padR, y); mCtx.stroke();
       }
 
-      // 垂直格線／換日虛線（主圖與副圖同步）
+      // 垂直格線／換日虛線（單日 09:00-13:30 每半小時 1 格共 9 格，主圖與副圖同步）
       if (!isMulti) {
-        for (let g = 0; g <= 4; g++) {
-          const x = padL + (plotW / 4) * g;
+        for (let g = 0; g <= 9; g++) {
+          const x = padL + (plotW / 9) * g;
+          const isHour = (g === 0 || g === 9 || g % 2 === 0);
+          mCtx.strokeStyle = isHour ? 'rgba(139,148,158,0.18)' : 'rgba(139,148,158,0.11)';
+          mCtx.lineWidth = 1;
           mCtx.beginPath(); mCtx.moveTo(x, padT); mCtx.lineTo(x, padT + mainH); mCtx.stroke();
           if (useSubCanvas) {
-            sCtx.strokeStyle = 'rgba(139,148,158,0.14)';
+            sCtx.strokeStyle = isHour ? 'rgba(139,148,158,0.18)' : 'rgba(139,148,158,0.11)';
             sCtx.lineWidth = 1;
             sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, subTotalH); sCtx.stroke();
           }
@@ -6148,7 +6151,7 @@
       // 中間固定 X 軸時間／日期標籤列（永遠鎖在主圖與可捲動副圖之間）
       if (dateBarEl) {
         if (!isMulti) {
-          dateBarEl.innerHTML = ['09:00', '10:30', '11:15', '12:00', '13:30'].map(t => `<span>${t}</span>`).join('');
+          dateBarEl.innerHTML = ['09:00', '10:30', '12:00', '13:30'].map(t => `<span>${t}</span>`).join('');
         } else {
           const maxTicks = Math.min(5, fs.dayMeta.length);
           const lbls = [];
@@ -6689,7 +6692,7 @@
       const el = document.getElementById('klineXAxisDates');
       if (!el || !Array.isArray(visBars) || !visBars.length) return;
       if (typeof currentTf !== 'undefined' && currentTf === '1d_fs') {
-        el.innerHTML = '<span>09:00</span><span>10:30</span><span>11:15</span><span>12:00</span><span>13:30</span>';
+        el.innerHTML = '<span>09:00</span><span>10:30</span><span>12:00</span><span>13:30</span>';
         return;
       }
       const n = visBars.length;
@@ -7657,7 +7660,7 @@
       // 底部 X 軸時間／日期標籤
       ctx.fillStyle = '#8b949e'; ctx.font = '9.5px monospace';
       if (!isMulti) {
-        const fsTicks = [[0, '09:00', 'left'], [90, '10:30', 'center'], [135, '11:15', 'center'], [180, '12:00', 'center'], [270, '13:30', 'right']];
+        const fsTicks = [[0, '09:00', 'left'], [90, '10:30', 'center'], [180, '12:00', 'center'], [270, '13:30', 'right']];
         fsTicks.forEach(([slot, lbl, al]) => {
           ctx.textAlign = al;
           const tx = al === 'left' ? padL + 2 : (al === 'right' ? W - padR - 2 : padL + (slot / 270) * plotW);
@@ -7872,7 +7875,7 @@
       const el = document.getElementById('klineXAxisDates');
       if (!el || !Array.isArray(visBars) || !visBars.length) return;
       if (typeof currentTf !== 'undefined' && currentTf === '1d_fs') {
-        el.innerHTML = '<span>09:00</span><span>10:30</span><span>11:15</span><span>12:00</span><span>13:30</span>';
+        el.innerHTML = '<span>09:00</span><span>10:30</span><span>12:00</span><span>13:30</span>';
         return;
       }
       const n = visBars.length;
