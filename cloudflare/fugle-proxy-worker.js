@@ -433,7 +433,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "fugle_market_snapshot_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -610,7 +610,139 @@ export default {
       }
     }
 
-    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
+        if (path === "/market_snapshot") {
+      if (!apiKey) return jsonResp({ ok: false, error: "missing_fugle_key" }, 500, headers);
+      const force = url.searchParams.get("force") === "1";
+      const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      const twDate = twNow.toISOString().slice(0, 10);
+      const twTime = twNow.toISOString().slice(11, 16);
+      const twUpdatedAt = twNow.toISOString().slice(0, 19).replace("T", " ");
+      const hhmm = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+      const dow = twNow.getUTCDay();
+      const inTrade = dow >= 1 && dow <= 5 && hhmm >= 8 * 60 + 55 && hhmm <= 13 * 60 + 40;
+      const ttlSec = inTrade ? 60 : 300;
+      const cacheKey = "market_snapshot_v1";
+      if (kv && !force) {
+        try {
+          const cached = await kv.get(cacheKey);
+          if (cached) {
+            return new Response(cached, {
+              status: 200,
+              headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT" }
+            });
+          }
+        } catch (_) {}
+      }
+      try {
+        const fetchMkt = async (mkt) => {
+          const r = await fetch(`https://api.fugle.tw/marketdata/v1.0/stock/snapshot/quotes/${mkt}`, {
+            headers: { "X-API-KEY": apiKey, "Accept": "application/json" }
+          });
+          const body = await r.json().catch(() => null);
+          return { ok: r.ok, status: r.status, mkt, body };
+        };
+        const [tseRes, otcRes] = await Promise.all([fetchMkt("TSE"), fetchMkt("OTC")]);
+        if (!tseRes.ok && !otcRes.ok) {
+          return jsonResp({
+            ok: false,
+            error: "fugle_snapshot_failed",
+            tseStatus: tseRes.status,
+            otcStatus: otcRes.status,
+            tseMsg: tseRes.body && (tseRes.body.message || tseRes.body.error),
+            otcMsg: otcRes.body && (otcRes.body.message || otcRes.body.error)
+          }, 502, headers);
+        }
+        const rows = [];
+        let snapDate = "";
+        for (const res of [tseRes, otcRes]) {
+          if (res.ok && res.body) {
+            if (!snapDate && res.body.date) snapDate = String(res.body.date);
+            if (Array.isArray(res.body.data)) {
+              for (const item of res.body.data) rows.push(item);
+            }
+          }
+        }
+        const buckets = [
+          { lbl: "漲停", type: "u", cnt: 0 },
+          { lbl: ">7%",  type: "u", cnt: 0 },
+          { lbl: "5-7",  type: "u", cnt: 0 },
+          { lbl: "3-5",  type: "u", cnt: 0 },
+          { lbl: "0-3",  type: "u", cnt: 0 },
+          { lbl: "平",   type: "f", cnt: 0 },
+          { lbl: "0-3",  type: "d", cnt: 0 },
+          { lbl: "3-5",  type: "d", cnt: 0 },
+          { lbl: "5-7",  type: "d", cnt: 0 },
+          { lbl: ">7%",  type: "d", cnt: 0 },
+          { lbl: "跌停", type: "d", cnt: 0 }
+        ];
+        let up = 0, down = 0, flat = 0, limitUp = 0, limitDown = 0;
+        let totalTradeValue = 0;
+        const limitUpList = [];
+        const limitDownList = [];
+        const quotes = {};
+        for (const it of rows) {
+          const code = String(it.symbol || "").trim();
+          if (!code) continue;
+          // Keep standard 4-digit stocks and ETFs (00xxxx); skip 6-digit warrants (03xxxx-08xxxx)
+          const isCommon = /^[0-9]{4}$/.test(code);
+          const isEtf = /^00[0-9]{2,4}[A-Z]?$/.test(code);
+          if (!isCommon && !isEtf) continue;
+          const price = Number(it.closePrice ?? it.lastPrice ?? it.tradePrice);
+          if (!Number.isFinite(price) || price <= 0) continue;
+          const pct = Number(it.changePercent);
+          if (!Number.isFinite(pct)) continue;
+          const tv = Number(it.tradeValue || 0);
+          if (Number.isFinite(tv) && tv > 0) totalTradeValue += tv;
+          quotes[code] = [Math.round(price * 100) / 100, Math.round(pct * 100) / 100];
+          let bi = 5;
+          if (pct >= 9.5) {
+            bi = 0; up++; limitUp++;
+            limitUpList.push({ code, name: String(it.name || code), price: Math.round(price * 100) / 100, changePercent: Math.round(pct * 100) / 100 });
+          } else if (pct >= 7) { bi = 1; up++; }
+          else if (pct >= 5) { bi = 2; up++; }
+          else if (pct >= 3) { bi = 3; up++; }
+          else if (pct > 0.001) { bi = 4; up++; }
+          else if (pct >= -0.001) { bi = 5; flat++; }
+          else if (pct > -3) { bi = 6; down++; }
+          else if (pct > -5) { bi = 7; down++; }
+          else if (pct > -7) { bi = 8; down++; }
+          else if (pct > -9.5) { bi = 9; down++; }
+          else {
+            bi = 10; down++; limitDown++;
+            limitDownList.push({ code, name: String(it.name || code), price: Math.round(price * 100) / 100, changePercent: Math.round(pct * 100) / 100 });
+          }
+          buckets[bi].cnt++;
+        }
+        limitUpList.sort((a, b) => b.changePercent - a.changePercent);
+        limitDownList.sort((a, b) => a.changePercent - b.changePercent);
+        const total = up + down + flat;
+        const payload = {
+          ok: true,
+          date: snapDate || twDate,
+          time: twTime,
+          updatedAt: twUpdatedAt,
+          source: "fugle_market_snapshot",
+          totalValueYi: Math.round(totalTradeValue / 1e8),
+          breadth: { total, up, down, flat, limitUp, limitDown },
+          buckets,
+          limitUpList: limitUpList.slice(0, 120),
+          limitDownList: limitDownList.slice(0, 120),
+          quotes
+        };
+        const outStr = JSON.stringify(payload);
+        if (kv && total > 0) {
+          try { await kv.put(cacheKey, outStr, { expirationTtl: ttlSec }); } catch (_) {}
+        }
+        return new Response(outStr, {
+          status: 200,
+          headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS" }
+        });
+      } catch (e) {
+        return jsonResp({ ok: false, error: "market_snapshot_exception", message: String(e) }, 502, headers);
+      }
+    }
+
+    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/market_snapshot", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
   },
 
   async scheduled(event, env, ctx) {
