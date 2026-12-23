@@ -5509,8 +5509,11 @@
       const bars = getBarsForTimeframe(s, '1d', isAdjusted);
       const last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
       const prev = bars.length > 1 ? bars[bars.length - 2] : last;
-      const diff = last.close - prev.close;
-      const pct = prev.close ? (diff / prev.close * 100) : 0;
+      const prevCloseVal = (s._livePrevClose > 0 && s._livePrevCloseDate && last.date === s._livePrevCloseDate)
+        ? s._livePrevClose
+        : prev.close;
+      const diff = last.close - prevCloseVal;
+      const pct = prevCloseVal ? (diff / prevCloseVal * 100) : 0;
       const cls = diff >= 0 ? 'up' : 'down';
       const volAvg5 = bars.slice(-6, -1).reduce((a, b) => a + (b.volume || 0), 0) / Math.max(1, Math.min(5, bars.length - 1));
       const volRatio = volAvg5 > 0 ? (last.volume / volAvg5) : 1;
@@ -5649,6 +5652,10 @@
       let dayMeta = []; // [{ date, startIdx, endIdx }]
 
       const findPrevCloseForDate = (dtStr, refPrice) => {
+        if (stock._livePrevClose > 0 && stock._livePrevCloseDate && dtStr &&
+            (dtStr === stock._livePrevCloseDate || dtStr.endsWith('-' + stock._livePrevCloseDate.slice(5)))) {
+          return stock._livePrevClose;
+        }
         let dIdx = -1;
         for (let i = daily.length - 1; i >= 0; i--) {
           if (daily[i].date === dtStr || daily[i].date.endsWith('-' + dtStr) || daily[i].date.endsWith(dtStr)) {
@@ -10675,6 +10682,72 @@
       ctx.stroke();
     }
 
+    function drawIntradayMiniSparkline(canvasId, candles, prevClose, isUp, isFlat = false) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const W = Math.floor(rect.width), H = Math.floor(rect.height);
+      if (W < 30 || H < 16) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (!Array.isArray(candles) || candles.length < 1) return;
+
+      const slotOf = (tStr) => {
+        const ps = String(tStr || '09:00').split(':');
+        const hh = parseInt(ps[0], 10), mm = parseInt(ps[1], 10);
+        if (!isFinite(hh) || !isFinite(mm)) return 0;
+        return Math.max(0, Math.min(270, (hh - 9) * 60 + mm));
+      };
+      const pts = candles
+        .map(c => ({ x: (slotOf(c[0]) / 270) * W, v: Number(c[1] || 0) }))
+        .filter(p => p.v > 0);
+      if (!pts.length) return;
+
+      const base = (Number(prevClose) > 0) ? Number(prevClose) : pts[0].v;
+      let hi = base, lo = base;
+      pts.forEach(p => { if (p.v > hi) hi = p.v; if (p.v < lo) lo = p.v; });
+      const span = Math.max(hi - lo, base * 0.002, 0.5);
+      hi += span * 0.1; lo -= span * 0.1;
+      const padT = 3, padB = 3;
+      const yOf = v => padT + (hi - v) / (hi - lo || 1) * (H - padT - padB);
+      const yBase = yOf(base);
+
+      // 昨收基準虛線（全寬）
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, yBase); ctx.lineTo(W, yBase); ctx.stroke();
+      ctx.restore();
+
+      const strokeCol = isFlat ? '#94a3b8' : (isUp ? '#f23645' : '#22c55e');
+      if (pts.length >= 2) {
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, isFlat ? 'rgba(148,163,184,0.22)' : (isUp ? 'rgba(242,54,69,0.28)' : 'rgba(34,197,94,0.28)'));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.beginPath();
+        pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, yOf(p.v)); else ctx.lineTo(p.x, yOf(p.v)); });
+        ctx.lineTo(pts[pts.length - 1].x, yBase);
+        ctx.lineTo(pts[0].x, yBase);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, yOf(p.v)); else ctx.lineTo(p.x, yOf(p.v)); });
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      // 最新點光點
+      const lp = pts[pts.length - 1];
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath(); ctx.arc(lp.x, yOf(lp.v), 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
     function renderIndexCards() {
       const renderOne = (cardId, valId, chgId, sparkId, obj) => {
         const card = document.getElementById(cardId);
@@ -13230,7 +13303,15 @@
       if (q.changePercent != null) s.change_pct = Number(q.changePercent);
       s._isLive = true;
       s._liveSource = q.source || 'live';
-      s._lastLiveQuote = { date: twToday, price: px, open: op, high: hi, low: lo, volume: vol, changePercent: q.changePercent, source: s._liveSource };
+      const lpc = Number(q.prevClose || 0);
+      if (lpc > 0 && isFinite(lpc)) {
+        if (s._livePrevClose !== lpc || s._livePrevCloseDate !== twToday) {
+          s._livePrevClose = lpc;
+          s._livePrevCloseDate = twToday;
+          s.cache = {};
+        }
+      }
+      s._lastLiveQuote = { date: twToday, price: px, prevClose: lpc > 0 ? lpc : undefined, open: op, high: hi, low: lo, volume: vol, changePercent: q.changePercent, source: s._liveSource };
       if (Array.isArray(s.dailyBars) && s.dailyBars.length) {
         const last = s.dailyBars[s.dailyBars.length - 1];
         if (last.date === twToday) {
@@ -13495,13 +13576,19 @@
           chgEl.innerHTML = `<span>${sgn}${chgNum.toFixed(2)}</span><span>${sgn}${pctNum.toFixed(2)}%</span>`;
           chgEl.style.color = col;
         }
-        const mdObj = marketData && (isTaiex ? marketData.taiex : marketData.tpex);
-        const sObj = stockDB[id];
-        const barsForSpark = (mdObj && Array.isArray(mdObj.bars) && mdObj.bars.length >= 2)
-          ? mdObj.bars
-          : ((sObj && Array.isArray(sObj.dailyBars) && sObj.dailyBars.length >= 2) ? sObj.dailyBars : []);
-        if (typeof drawMiniSparkline === 'function' && barsForSpark.length >= 2) {
-          drawMiniSparkline(sparkId, barsForSpark, isUp, isFlat);
+        const liveCandles = window._liveIdxCandles && window._liveIdxCandles[id];
+        const livePc = Number(q.prevClose || 0);
+        if (typeof drawIntradayMiniSparkline === 'function' && Array.isArray(liveCandles) && liveCandles.length >= 1) {
+          drawIntradayMiniSparkline(sparkId, liveCandles, livePc, isUp, isFlat);
+        } else {
+          const mdObj = marketData && (isTaiex ? marketData.taiex : marketData.tpex);
+          const sObj = stockDB[id];
+          const barsForSpark = (mdObj && Array.isArray(mdObj.bars) && mdObj.bars.length >= 2)
+            ? mdObj.bars
+            : ((sObj && Array.isArray(sObj.dailyBars) && sObj.dailyBars.length >= 2) ? sObj.dailyBars : []);
+          if (typeof drawMiniSparkline === 'function' && barsForSpark.length >= 2) {
+            drawMiniSparkline(sparkId, barsForSpark, isUp, isFlat);
+          }
         }
       });
     }
@@ -13526,7 +13613,20 @@
       const openNow = isTwTradingHours();
       liveHomeIdxInFlight = true;
       try {
-        const data = await safeFetchJson(`${base}/twse?symbols=tse_t00.tw,otc_o00.tw`);
+        const [data, iTaiex, iTpex] = await Promise.all([
+          safeFetchJson(`${base}/twse?symbols=tse_t00.tw,otc_o00.tw`),
+          safeFetchJson(`${base}/intraday?symbol=IX0001`),
+          safeFetchJson(`${base}/intraday?symbol=IX0043`)
+        ]);
+        window._liveIdxCandles = window._liveIdxCandles || {};
+        if (iTaiex && Array.isArray(iTaiex.candles) && iTaiex.candles.length) {
+          window._liveIdxCandles.TAIEX = iTaiex.candles;
+          if (stockDB.TAIEX && iTaiex.date) mergeIntraday1m(stockDB.TAIEX, iTaiex.date, iTaiex.candles);
+        }
+        if (iTpex && Array.isArray(iTpex.candles) && iTpex.candles.length) {
+          window._liveIdxCandles.TPEX = iTpex.candles;
+          if (stockDB.TPEX && iTpex.date) mergeIntraday1m(stockDB.TPEX, iTpex.date, iTpex.candles);
+        }
         if (!data || !Array.isArray(data.quotes) || !data.quotes.length) return;
         const mapCode = { t00: 'TAIEX', o00: 'TPEX' };
         window._liveIdxQuotes = window._liveIdxQuotes || {};
@@ -13568,7 +13668,8 @@
       const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
       if (!snap || !snap.date || (snap.date !== twToday && eodDate && snap.date < eodDate)) {
         if (tb && eodDate) {
-          tb.textContent = `${eodDate} 盤後`;
+          const _inTrade = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+          tb.textContent = (eodDate === twToday && _inTrade) ? `${eodDate} 盤中參考` : `${eodDate} 盤後`;
           tb.style.color = '#94a3b8';
           tb.style.background = 'rgba(148,163,184,0.12)';
           tb.style.borderColor = 'rgba(148,163,184,0.28)';
