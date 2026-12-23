@@ -10243,23 +10243,44 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
-      const taiexBars = (marketData && marketData.taiex && marketData.taiex.bars) ? marketData.taiex.bars.slice(-45) : [];
+      const taiexBars = (marketData && marketData.taiex && marketData.taiex.bars) ? marketData.taiex.bars.slice(-45).map(b => ({ ...b })) : [];
       if (taiexBars.length < 2) {
         ctx.fillStyle = '#8b949e'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('市場情緒資料載入中…', W / 2, H / 2);
         return;
       }
 
-      // Compute current live up% from stockDB
-      const stocks = Object.values(stockDB).filter(s => !s.isIndex);
-      let upNow = 0, totNow = 0;
-      stocks.forEach(s => { const qt = getStockLatestQuote(s); if (qt.hasPct) { totNow++; if (qt.pct > 0.001) upNow++; } });
-      const liveUpPct = totNow > 0 ? (upNow / totNow * 100) : 50;
+      // Compute current live up% — prefer full-market intraday snapshot when available
+      const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+      const snap = window._latestIntradaySnap;
+      const snapBr = (snap && snap.breadth) ? snap.breadth : null;
+      const snapTot = snapBr ? Number(snapBr.total || (Number(snapBr.up || 0) + Number(snapBr.down || 0) + Number(snapBr.flat || 0))) : 0;
+      const hasLiveSnap = !!(snap && snap.date && snapTot > 0 && snap.date === twToday);
+      let liveUpPct = 50;
+      if (hasLiveSnap) {
+        liveUpPct = Number(snapBr.up || 0) / snapTot * 100;
+        const liveIdxQ = (typeof liveHomeIdxData !== 'undefined' && liveHomeIdxData && liveHomeIdxData.TAIEX) ? liveHomeIdxData.TAIEX : null;
+        const liveTaiexPrice = (liveIdxQ && Number(liveIdxQ.price) > 0)
+          ? Number(liveIdxQ.price)
+          : Number(taiexBars[taiexBars.length - 1].close);
+        const lastBar = taiexBars[taiexBars.length - 1];
+        if (lastBar.date === snap.date) {
+          lastBar.close = liveTaiexPrice;
+        } else if (snap.date > lastBar.date) {
+          taiexBars.push({ date: snap.date, open: liveTaiexPrice, high: liveTaiexPrice, low: liveTaiexPrice, close: liveTaiexPrice, isLive: true });
+        }
+      } else {
+        const stocks = Object.values(stockDB).filter(s => !s.isIndex);
+        let upNow = 0, totNow = 0;
+        stocks.forEach(s => { const qt = getStockLatestQuote(s); if (qt.hasPct) { totNow++; if (qt.pct > 0.001) upNow++; } });
+        liveUpPct = totNow > 0 ? (upNow / totNow * 100) : 50;
+      }
 
-      // Use real sentiment_history from market.json if available, otherwise derive smooth index-aligned breadth anchored to liveUpPct
+      // Use real sentiment_history from market.json if available, anchoring today's live bar to liveUpPct
       const sentMap = {};
       ((marketData && marketData.sentiment_history) || []).forEach(x => { sentMap[x.date] = Number(x.up_pct); });
       const sentSeries = taiexBars.map((b, i) => {
+        if (hasLiveSnap && b.date === snap.date) return liveUpPct;
         if (sentMap[b.date] !== undefined && isFinite(sentMap[b.date])) return sentMap[b.date];
         if (i === taiexBars.length - 1) return liveUpPct;
         const prev = i > 0 ? taiexBars[i - 1].close : b.open;
@@ -10311,6 +10332,16 @@
       ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8; ctx.beginPath();
       sentSeries.forEach((v, i) => { const x = xOf(i), y = ySent(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
       ctx.stroke();
+
+      // Highlight today's live intraday point
+      if (hasLiveSnap && sentSeries.length) {
+        const li = sentSeries.length - 1;
+        const lx = xOf(li), ly = ySent(sentSeries[li]);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.beginPath(); ctx.arc(lx, ly, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fill();
+      }
 
       // X-axis dates
       ctx.fillStyle = '#8b949e'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
@@ -11081,11 +11112,17 @@
         const cls = q.hasPct ? (q.pct > 0 ? 'tdx-up' : (q.pct < 0 ? 'tdx-dn' : '')) : '';
         const pTxt = q.close > 0 ? q.close.toFixed(2) : '-';
         const _diff = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close * q.pct / (100 + q.pct)) : null; const _diffTxt = _diff != null ? ((_diff >= 0 ? '+' : '') + _diff.toFixed(2)) : ''; const pctTxt = q.hasPct ? ((_diffTxt ? _diffTxt + ' ' : '') + '(' + (q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%)') : '-';
-        // 當日分時小折線圖：優先使用永豐真實 1 分 K (orderflow.json)，次之使用最新一日 bars5m
+        // 當日分時小折線圖：確保「折線日期」與「昨日收盤價 0 軸」一致，且虛線置中對稱
         let _spBars = [];
-        const _sjC = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[code] && window._realOrderFlow.stocks[code].candles;
+        let _spRefDate = '';
+        let _spPrevC = 0;
+        const _twTodayW = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
+        const _sjObj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[code];
+        const _sjC = _sjObj && _sjObj.candles;
         if (Array.isArray(_sjC) && _sjC.length >= 2) {
           _spBars = _sjC.map(c => Number(c[1] || 0)).filter(v => v > 0);
+          _spRefDate = String((_sjObj && _sjObj.date) || (window._realOrderFlow && window._realOrderFlow.date) || '').slice(0, 10);
+          if (_sjObj && Number(_sjObj.prevClose) > 0) _spPrevC = Number(_sjObj.prevClose);
         } else if (s && Array.isArray(s.bars5m) && s.bars5m.length >= 2) {
           const _lastD = String(s.bars5m[s.bars5m.length - 1].date || '').slice(0, 5);
           if (_lastD) {
@@ -11094,14 +11131,26 @@
         }
         let _spSvg = '';
         if (_spBars.length >= 2) {
-          const _prevC = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close / (1 + q.pct / 100)) : _spBars[0];
-          const _allV = _prevC > 0 ? _spBars.concat([_prevC]) : _spBars;
-          const _mn = Math.min(..._allV), _mx = Math.max(..._allV), _rng = (_mx - _mn) || (_prevC * 0.01) || 1;
-          const _yFn = v => (20 - ((v - _mn) / _rng) * 16).toFixed(1);
+          // 只有當折線確為今日盤中資料（或無日期限制）時才套用今日即時昨收；否則用折線自身的基準昨收避免 0 軸飄移
+          const _isTodayCurve = _spRefDate && _twTodayW && _spRefDate === _twTodayW;
+          let _prevC = _spPrevC;
+          if (_prevC <= 0) {
+            if (_isTodayCurve && q.hasPct && q.close > 0 && (100 + q.pct) !== 0) {
+              _prevC = q.close / (1 + q.pct / 100);
+            } else if (!_spRefDate && q.hasPct && q.close > 0 && (100 + q.pct) !== 0) {
+              _prevC = q.close / (1 + q.pct / 100);
+            } else if (s && Array.isArray(s.dailyBars) && _spRefDate) {
+              const _pIdx = s.dailyBars.findIndex(b => String(b.date || '').slice(0, 10) >= _spRefDate);
+              if (_pIdx > 0 && Number(s.dailyBars[_pIdx - 1].close) > 0) _prevC = Number(s.dailyBars[_pIdx - 1].close);
+            }
+          }
+          if (_prevC <= 0) _prevC = _spBars[0];
+          // 對稱 Y 軸：讓昨日收盤價（0 軸虛線）永遠位於迷你圖正中央 y = 11
+          const _maxDev = Math.max(..._spBars.map(v => Math.abs(v - _prevC)), _prevC * 0.004, 0.01);
+          const _yFn = v => (11 - ((v - _prevC) / _maxDev) * 8.5).toFixed(1);
           const _pts = _spBars.map((v, idx) => `${((idx / (_spBars.length - 1)) * 58).toFixed(1)},${_yFn(v)}`).join(' ');
-          const _py = _prevC > 0 ? _yFn(_prevC) : null;
-          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : (_spBars[_spBars.length - 1] >= _spBars[0] ? '#f23645' : '#00d2d3');
-          _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;">${_py !== null ? `<line x1="0" y1="${_py}" x2="58" y2="${_py}" stroke="rgba(148,163,184,0.38)" stroke-width="0.8" stroke-dasharray="2,2"/>` : ''}<polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : (_spBars[_spBars.length - 1] >= _prevC ? '#f23645' : '#00d2d3');
+          _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;"><line x1="0" y1="11" x2="58" y2="11" stroke="rgba(148,163,184,0.45)" stroke-width="0.8" stroke-dasharray="2,2"/><polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
         }
         return `<div class="wl-item" data-code="${code}">
           <div class="wl-left" style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;flex:1 1 auto;">
@@ -13914,6 +13963,7 @@
           if (Object.keys(liveSecs).length) window._liveSectorSnap = liveSecs;
         }
         if (typeof renderHomeSectorHeatmap === 'function') renderHomeSectorHeatmap();
+        if (typeof mktMode !== 'undefined' && mktMode === 'sentiment' && typeof drawMktSentimentChart === 'function') drawMktSentimentChart();
       } catch (e) {}
     }
 
