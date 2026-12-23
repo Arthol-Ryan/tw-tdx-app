@@ -287,7 +287,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="全市場 60 日官方批次籌碼/資券/當沖 + 嘉實投信自營持股% 回補")
     parser.add_argument("--days", type=int, default=62, help="回補最近 N 個交易日（預設 62）")
     parser.add_argument("--data-dir", default="docs/data/stocks")
+    parser.add_argument("--start-date", default="", help="指定起日 YYYY-MM-DD（可搭配 --end-date 分段回補）")
+    parser.add_argument("--end-date", default="", help="指定迄日 YYYY-MM-DD（可搭配 --start-date 分段回補）")
     parser.add_argument("--skip-moneydj", action="store_true")
+    parser.add_argument("--skip-daytrade", action="store_true")
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
@@ -297,7 +300,16 @@ def main() -> None:
     # 從 2330.json 取得最近 N 個真實台股交易日清單
     ref_path = data_dir / "2330.json"
     ref_bars = json.loads(ref_path.read_text(encoding="utf-8")).get("dailyBars") or []
-    target_dates = [str(b["date"])[:10] for b in ref_bars[-args.days:]]
+    all_ref_dates = [str(b["date"])[:10] for b in ref_bars]
+    if args.start_date or args.end_date:
+        s_d = (args.start_date or "0000-01-01").strip()
+        e_d = (args.end_date or "9999-12-31").strip()
+        target_dates = [d for d in all_ref_dates if s_d <= d <= e_d]
+    else:
+        target_dates = all_ref_dates[-args.days:]
+    if not target_dates:
+        print("目標日期區間無交易日，結束。")
+        return
     print(f"目標交易日：{target_dates[0]} ～ {target_dates[-1]}（共 {len(target_dates)} 日）")
 
     session = requests.Session()
@@ -325,9 +337,10 @@ def main() -> None:
         time.sleep(0.35)
 
         dt_m = {}
-        dt_m.update(fetch_twse_daytrade(session, ymd))
-        dt_m.update(fetch_tpex_daytrade(session, roc_d))
-        time.sleep(0.35)
+        if not args.skip_daytrade:
+            dt_m.update(fetch_twse_daytrade(session, ymd))
+            dt_m.update(fetch_tpex_daytrade(session, roc_d))
+            time.sleep(0.35)
 
         all_codes_day = set(inst_m) | set(qf_m) | set(mg_m) | set(dt_m)
         for c in all_codes_day:
@@ -425,6 +438,31 @@ def main() -> None:
                     if t_l is not None and d_l is not None:
                         b["trustPct"] = round(t_l / issued_lots * 100.0, 2)
                         b["dealerPct"] = round(d_l / issued_lots * 100.0, 2)
+                        changed = True
+        elif issued > 0 and c_days:
+            # Back-propagate trustPct/dealerPct backward from existing anchor bar (e.g. 2026-09-16)
+            issued_lots = issued / 1000.0
+            first_idx = -1
+            for i, b in enumerate(bars):
+                if b.get("trustPct") is not None and b.get("dealerPct") is not None:
+                    first_idx = i
+                    break
+            if first_idx > 0:
+                cur_t = float(bars[first_idx]["trustPct"]) / 100.0 * issued_lots
+                cur_d = float(bars[first_idx]["dealerPct"]) / 100.0 * issued_lots
+                for i in range(first_idx - 1, -1, -1):
+                    nxt = bars[i + 1]
+                    b = bars[i]
+                    d_str = str(b.get("date") or "")[:10]
+                    if d_str not in c_days and b.get("trust") is None and b.get("dealer") is None:
+                        break
+                    cur_t = max(0.0, cur_t - float(nxt.get("trust") or 0.0))
+                    cur_d = max(0.0, cur_d - float(nxt.get("dealer") or 0.0))
+                    if b.get("trustPct") is None:
+                        b["trustPct"] = round(cur_t / issued_lots * 100.0, 2)
+                        changed = True
+                    if b.get("dealerPct") is None:
+                        b["dealerPct"] = round(cur_d / issued_lots * 100.0, 2)
                         changed = True
 
         if changed:
