@@ -13,14 +13,15 @@ import argparse
 import datetime
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import urllib.parse
 import urllib.request
 
 INDEX_PATH = "docs/data/index.json"
 OUT_PATH = "docs/data/intraday_snapshot.json"
-UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-BATCH_SIZE = 50
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+BATCH_SIZE = 80
 
 
 def tw_now():
@@ -74,7 +75,7 @@ def fetch_batch(batch):
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="replace"))
         return payload.get("msgArray") or []
     except Exception:
@@ -115,10 +116,17 @@ def main():
         {"lbl": "跌停", "type": "d", "cnt": 0},
     ]
 
-    for i in range(0, len(universe), BATCH_SIZE):
-        batch = universe[i : i + BATCH_SIZE]
-        rows = fetch_batch(batch)
-        for row in rows:
+    batches = [universe[i : i + BATCH_SIZE] for i in range(0, len(universe), BATCH_SIZE)]
+    all_rows = []
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = [ex.submit(fetch_batch, b) for b in batches]
+        for fut in as_completed(futs):
+            try:
+                all_rows.extend(fut.result() or [])
+            except Exception:
+                pass
+    for _dummy in [0]:
+        for row in all_rows:
             code = str(row.get("c") or "").strip()
             if not code or code not in meta:
                 continue
@@ -203,8 +211,7 @@ def main():
             if sa["top"] is None or pct > sa["top"]["changePercent"]:
                 sa["top"] = {"code": code, "name": m["name"], "changePercent": round(pct, 2)}
 
-        if i + BATCH_SIZE < len(universe):
-            time.sleep(0.35)
+        pass
 
     limit_up_list.sort(key=lambda x: (-x["volume"], x["code"]))
     limit_down_list.sort(key=lambda x: (-x["volume"], x["code"]))
