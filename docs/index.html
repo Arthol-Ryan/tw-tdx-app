@@ -3847,54 +3847,70 @@
       return { fused, tdccBase, instAdj, ma20, validCount, hasTdcc, totalLots };
     }
 
+    async function ensurePrecomputedScreener() {
+      if (window._precomputedScreener) return window._precomputedScreener;
+      try {
+        const resp = await fetch(`data/screener.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (resp.ok) {
+          window._precomputedScreener = await resp.json();
+        }
+      } catch (e) {}
+      return window._precomputedScreener;
+    }
+
     function executeTianyanScreener() {
       const mode = (document.getElementById('tyScrMode') || {}).value || 'all';
       const minDays = Number((document.getElementById('tyScrMinDays') || {}).value || 55);
       const listEl = document.getElementById('screenerList');
       const sumEl = document.getElementById('tyScrSummary');
       if (!listEl) return;
-      const all = Object.values(stockDB).filter(x => x && !x.isIndex && !x.isSector && Array.isArray(x.dailyBars) && x.dailyBars.length >= 25);
+
+      const pre = window._precomputedScreener;
+      if (!pre || !Array.isArray(pre.tianyan)) {
+        if (sumEl) sumEl.innerHTML = '<span>載入全市場中…</span><span>—</span>';
+        ensurePrecomputedScreener().then(d => { if (d) executeTianyanScreener(); });
+        return;
+      }
+
+      const TAG_META = {
+        turn_up: ['零軸翻多', '#fbbf24'],
+        bull_div: ['低檔底背離', '#f472b6'],
+        trend_up: ['趨勢共振', '#f87171'],
+        bear_div: ['高檔頂背離', '#34d399']
+      };
       const hits = [];
       let scannedWithData = 0;
-      for (const s of all) {
-        const bars = s.dailyBars;
-        const n = bars.length;
-        const res = computeTianyanSeries(bars);
-        const wCnt = res.winCnt[n - 1] || 0;
-        if (wCnt < minDays) continue;
+
+      for (const row of pre.tianyan) {
+        if (!row || Number(row.wCnt || 0) < minDays) continue;
         scannedWithData++;
-        const t0 = res.ty[n - 1], t1 = res.ty[n - 2], t3 = res.ty[n - 4], t10 = res.ty[n - 11], t20 = res.ty[n - 21];
-        const m0 = res.ma20[n - 1], m1 = res.ma20[n - 2];
-        if (t0 === null || t1 === null) continue;
-        const c0 = Number(bars[n - 1].close || 0), c1 = Number(bars[n - 2].close || c0), c20 = Number(bars[Math.max(0, n - 21)].close || c0);
-        const pct = c1 > 0 ? ((c0 - c1) / c1 * 100) : 0;
-        const avgVol5 = bars.slice(-5).reduce((a, b) => a + Number(b.volume || 0), 0) / 5;
-        if (minDays >= 55 && avgVol5 < 200) continue; // 濾除極冷門殭屍股
-
-        // 4 種實戰型態判定
-        const turnUp = ((t1 <= 0 && t0 > 0) || (m0 !== null && m1 !== null && t1 <= m1 && t0 > m0)) && t0 > t1;
-        const bullDiv = (t20 !== null && t10 !== null && c0 <= c20 * 1.03 && t0 > t20 && t0 > t10 && t0 > t1);
-        const trendUp = (t0 > 0 && t3 !== null && t0 > t1 && t1 > t3 && m0 !== null && t0 >= m0);
-        const bearDiv = (t20 !== null && c0 >= c20 * 1.05 && t0 < t20 && t0 < t1);
-
-        let tag = '', tagCol = '#c084fc';
-        if (mode === 'turn_up' && turnUp) { tag = '零軸翻多'; tagCol = '#fbbf24'; }
-        else if (mode === 'bull_div' && bullDiv) { tag = '低檔底背離'; tagCol = '#f472b6'; }
-        else if (mode === 'trend_up' && trendUp) { tag = '趨勢共振'; tagCol = '#f87171'; }
-        else if (mode === 'bear_div' && bearDiv) { tag = '高檔頂背離'; tagCol = '#34d399'; }
-        else if (mode === 'all') {
-          if (turnUp) { tag = '零軸翻多'; tagCol = '#fbbf24'; }
-          else if (bullDiv) { tag = '低檔底背離'; tagCol = '#f472b6'; }
-          else if (trendUp) { tag = '趨勢共振'; tagCol = '#f87171'; }
-          else if (bearDiv) { tag = '高檔頂背離'; tagCol = '#34d399'; }
+        if (minDays >= 55 && Number(row.avgVol5 || 0) < 200) continue;
+        const modes = Array.isArray(row.modes) ? row.modes : [];
+        let matchedKey = '';
+        if (mode === 'all') {
+          matchedKey = ['turn_up', 'bull_div', 'trend_up', 'bear_div'].find(k => modes.includes(k)) || '';
+        } else if (modes.includes(mode)) {
+          matchedKey = mode;
         }
-        if (!tag) continue;
-        hits.push({ stock: s, c0, diff: c0 - c1, pct, ty: t0, wCnt, tag, tagCol, bigNet: res.curBigNet[n - 1] });
+        if (!matchedKey) continue;
+        const [tag, tagCol] = TAG_META[matchedKey] || ['', '#c084fc'];
+        hits.push({
+          stock: stockDB[row.code] || { code: row.code, name: row.name || '', market: row.market || '' },
+          c0: Number(row.c0 || 0),
+          diff: Number(row.diff || 0),
+          pct: Number(row.pct || 0),
+          ty: Number(row.ty || 0),
+          wCnt: Number(row.wCnt || 0),
+          tag,
+          tagCol,
+          bigNet: (row.bigNet !== null && row.bigNet !== undefined) ? Number(row.bigNet) : null
+        });
       }
+
       hits.sort((a, b) => b.ty - a.ty);
       if (sumEl) sumEl.innerHTML = `<span>掃描 ${scannedWithData} 檔</span><span>符合 ${hits.length} 檔</span>`;
       if (!hits.length) {
-        listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.8rem;">目前已載入且滿 ${minDays} 日天眼的個股中，暫無符合「${mode}」條件的標的。<br><span style="font-size:0.72rem;color:#64748b;">可調低天數門檻或先瀏覽自選股載入資料。</span></div>`;
+        listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.8rem;">全市場已補齊且滿 ${minDays} 日天眼的 ${scannedWithData} 檔個股中，暫無符合「${mode}」條件的標的。<br><span style="font-size:0.72rem;color:#64748b;">可調低天數門檻或改選其他型態（隨永豐每日回補自動擴大掃描範圍）。</span></div>`;
         return;
       }
       listEl.innerHTML = hits.map(h => {
@@ -3913,65 +3929,74 @@
           </div>
           <div style="text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;">
             <div class="${cls}" style="font-size:0.88rem;font-weight:800;">${h.c0.toFixed(2)}</div>
-            <div class="${cls}" style="font-size:0.68rem;">${dTxt} (${pTxt})</div>
+            <div class="${cls}" style="font-size:0.7rem;font-weight:700;">${dTxt} (${pTxt})</div>
           </div>
         </div>`;
       }).join('');
-      listEl.querySelectorAll('.scr-row').forEach(row => {
-        row.addEventListener('click', () => { selectStock(row.dataset.code); switchTab('panelChart'); });
+      listEl.querySelectorAll('.scr-row').forEach(el => {
+        el.addEventListener('click', () => {
+          const code = el.dataset.code;
+          if (!code) return;
+          selectStock(code);
+          switchTab('panelChart');
+        });
       });
     }
-
     function executeVegasScreener() {
       const schemeFilter = (document.getElementById('vegasScrScheme') || {}).value || 'all';
       const sigFilter = (document.getElementById('vegasScrSig') || {}).value || 'both';
       const lookback = Number((document.getElementById('vegasScrDays') || {}).value || 3);
       const schemesToRun = schemeFilter === 'all' ? ['v21', 'v4l', 'v4r'] : [schemeFilter];
-      const all = Object.values(stockDB).filter(x => x && !x.isIndex && !x.isSector);
+      const sumEl = document.getElementById('vegasScrSummary');
+      const listEl = document.getElementById('screenerList');
+      if (!listEl) return;
+
+      const pre = window._precomputedScreener;
+      if (!pre || !Array.isArray(pre.vegas)) {
+        if (sumEl) sumEl.innerHTML = '<span>載入全市場中…</span><span>—</span>';
+        ensurePrecomputedScreener().then(d => { if (d) executeVegasScreener(); });
+        return;
+      }
+
       const hits = [];
-
-      for (const s of all) {
-        const bars = getBarsForTimeframe(s, '1d', true);
-        if (!bars || bars.length < 40) continue;
-        const minIdx = Math.max(0, bars.length - lookback);
-        const last = bars[bars.length - 1];
-        const prev = bars[bars.length - 2] || last;
-        const pct = prev.close ? ((last.close - prev.close) / prev.close * 100) : 0;
-
+      for (const row of pre.vegas) {
+        if (!row || !Array.isArray(row.sigs)) continue;
         for (const sid of schemesToRun) {
-          const ev = computeVegasSignals(bars, sid);
-          const recent = ev.signals.filter(sig => sig.idx >= minIdx && (sigFilter === 'both' || sig.type === sigFilter));
-          if (recent.length) {
-            const latestSig = recent[recent.length - 1];
-            hits.push({
-              stock: s,
-              schemeId: sid,
-              schemeName: VEGAS_SCHEMES[sid].short,
-              sig: latestSig,
-              last,
-              pct
-            });
-          }
+          const matched = row.sigs.filter(sig =>
+            sig.scheme === sid &&
+            Number(sig.daysAgo) < lookback &&
+            (sigFilter === 'both' || sig.type === sigFilter)
+          );
+          if (!matched.length) continue;
+          matched.sort((a, b) => Number(a.daysAgo) - Number(b.daysAgo));
+          const latestSig = matched[0];
+          hits.push({
+            stock: { code: row.code, name: row.name || '', market: row.market || '' },
+            schemeId: sid,
+            schemeName: (VEGAS_SCHEMES[sid] && VEGAS_SCHEMES[sid].short) || sid.toUpperCase(),
+            sig: latestSig,
+            last: { close: Number(row.close || 0) },
+            diff: Number(row.diff || 0),
+            pct: Number(row.pct || 0)
+          });
         }
       }
 
       hits.sort((a, b) => {
-        if (b.sig.idx !== a.sig.idx) return b.sig.idx - a.sig.idx;
+        if (Number(a.sig.daysAgo) !== Number(b.sig.daysAgo)) return Number(a.sig.daysAgo) - Number(b.sig.daysAgo);
         if (a.sig.type !== b.sig.type) return a.sig.type === 'buy' ? -1 : 1;
         return b.pct - a.pct;
       });
 
       const cntEl = document.getElementById('navScreenCnt');
       if (cntEl) cntEl.textContent = hits.length;
-      const sumEl = document.getElementById('vegasScrSummary');
-      const sLabel = schemeFilter === 'all' ? '全部三方案' : VEGAS_SCHEMES[schemeFilter].name;
-      if (sumEl) sumEl.innerHTML = `<span>掃描 ${all.length} 檔</span><span>符合 ${new Set(hits.map(h => h.stock.code)).size} 檔</span>`;
+      const totalScanned = Number(pre.total_scanned || 0);
+      if (sumEl) sumEl.innerHTML = `<span>掃描 ${totalScanned} 檔</span><span>符合 ${new Set(hits.map(h => h.stock.code)).size} 檔</span>`;
 
-      const listEl = document.getElementById('screenerList');
-      if (!listEl) return;
-      listEl.innerHTML = hits.length ? hits.map(h => {
+      listEl.innerHTML = hits.length ? hits.slice(0, 120).map(h => {
         const isBuy = h.sig.type === 'buy';
         const pCls = h.pct >= 0 ? 'up' : 'down';
+        const dTxt = `${h.diff >= 0 ? '+' : ''}${h.diff.toFixed(2)}`;
         return `<div class="screen-card" data-code="${h.stock.code}" data-vscheme="${h.schemeId}">
           <div class="sc-top">
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
@@ -3983,8 +4008,8 @@
             <span class="badge ${isBuy ? 'buy' : 'sell'}">${isBuy ? '▲ 買進' : '▼ 賣出'}</span>
           </div>
           <div class="sc-meta">
-            <span class="${pCls}"><b>${h.last.close.toFixed(2)}</b> ${(() => { const c = Number(h.last.close || 0), d = (100 + h.pct) !== 0 ? (c * h.pct / (100 + h.pct)) : 0; return (d >= 0 ? '+' : '') + d.toFixed(2); })()} (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%)</span>
-            <span>訊號日 ${h.sig.date.slice(5)}</span>
+            <span class="${pCls}"><b>${h.last.close.toFixed(2)}</b> ${dTxt} (${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(2)}%)</span>
+            <span>訊號日 ${String(h.sig.date || '').slice(5)}</span>
             <span style="color:#cbd5e1;">${h.sig.reason}</span>
           </div>
         </div>`;
@@ -4004,7 +4029,6 @@
         });
       });
     }
-
     function computeBuiltins(bars) {
       const P = indParams;
       const n = bars.length, C = bars.map(b => b.close), H = bars.map(b => b.high), L = bars.map(b => b.low), V = bars.map(b => b.volume);
@@ -14114,6 +14138,7 @@
 
       setTimeout(kvPullWatchlist, 400);
       setTimeout(loadEventsNewsData, 500);
+      setTimeout(() => { if (typeof ensurePrecomputedScreener === 'function') ensurePrecomputedScreener().then(d => { if (d) { if (typeof executeVegasScreener === 'function') executeVegasScreener(); } }); }, 600);
     })();
   </script>
 
