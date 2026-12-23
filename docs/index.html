@@ -13438,13 +13438,20 @@
         const need60mFlag = (!sPre || !Array.isArray(sPre.bars60m) || sPre.bars60m.length < 20) ? '1' : '0';
         const mktParam = (sPre && sPre.market) ? `&market=${encodeURIComponent(sPre.market)}` : '';
         const tasks = [safeFetchJson(`${base}/intraday?symbol=${encodeURIComponent(apiSym)}&need5m=${need5mFlag}&need60m=${need60mFlag}${mktParam}`)];
-        if (needQuote) tasks.push(safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(cur)}`));
+        if (needQuote) {
+          const qUrl = (cur === 'TAIEX')
+            ? `${base}/twse?symbols=tse_t00.tw`
+            : ((cur === 'TPEX') ? `${base}/twse?symbols=otc_o00.tw` : `${base}/quote?symbols=${encodeURIComponent(cur)}`);
+          tasks.push(safeFetchJson(qUrl));
+        }
         const [iData, qData] = await Promise.all(tasks);
         const s = stockDB[cur];
         let needRedraw = false;
         if (qData && Array.isArray(qData.quotes)) {
+          const idxMap = { t00: 'TAIEX', o00: 'TPEX' };
           qData.quotes.forEach(q => {
-            if (stockDB[q.symbol] && applyLiveQuoteToStock(stockDB[q.symbol], q, twToday) && q.symbol === cur) {
+            const symKey = idxMap[String(q.symbol || '').toLowerCase()] || q.symbol;
+            if (stockDB[symKey] && applyLiveQuoteToStock(stockDB[symKey], q, twToday) && symKey === cur) {
               needRedraw = true;
             }
           });
@@ -13469,9 +13476,25 @@
           }
           if (s && iData.date && Array.isArray(iData.candles) && iData.candles.length) {
             mergeIntraday1m(s, iData.date, iData.candles);
-            const lastC = iData.candles[iData.candles.length - 1];
-            if (lastC && Number(lastC[1]) > 0 && !iData.quote) {
-              applyLiveQuoteToStock(s, { price: Number(lastC[1]), source: iData.source || 'fugle' }, twToday);
+            const validC = iData.candles.filter(x => x && Number(x[1]) > 0);
+            if (validC.length) {
+              const firstC = validC[0];
+              const lastC = validC[validC.length - 1];
+              let cHi = Number(firstC[1]), cLo = Number(firstC[1]);
+              for (const x of validC) {
+                const pv = Number(x[1]);
+                if (pv > cHi) cHi = pv;
+                if (pv < cLo) cLo = pv;
+              }
+              if (!iData.quote) {
+                applyLiveQuoteToStock(s, {
+                  price: Number(lastC[1]),
+                  open: Number(firstC[1]),
+                  high: cHi,
+                  low: cLo,
+                  source: iData.source || 'fugle'
+                }, iData.date || twToday);
+              }
             }
             if (iData.orderFlow) {
               s.orderFlow = s.orderFlow || {};
