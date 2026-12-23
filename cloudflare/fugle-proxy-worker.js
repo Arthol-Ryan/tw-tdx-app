@@ -324,33 +324,106 @@ async function fetchIncrementalIntradayFlow(sym, apiKey, kv, fallbackDate) {
   };
 }
 
+async function fetchCnyesQuotes(rawSymbols) {
+  const parts = String(rawSymbols || "").split(/[|,]/).map(s => s.trim()).filter(Boolean).slice(0, 60);
+  if (!parts.length) return { quotes: [], missing: [] };
+  const reqItems = [];
+  const cnyesToOutSym = {};
+  const seen = new Set();
+  for (const raw of parts) {
+    const clean = raw.replace(/^(tse|otc)_/i, "").replace(/\.tw$/i, "").trim();
+    if (!clean) continue;
+    const up = clean.toUpperCase();
+    let cnyesSym = "";
+    let outSym = clean;
+    if (up === "T00" || up === "TAIEX" || up === "IX0001") {
+      cnyesSym = "TWS:TSE01:INDEX";
+      outSym = "t00";
+    } else if (up === "O00" || up === "TPEX" || up === "IX0043") {
+      cnyesSym = "TWS:OTC01:INDEX";
+      outSym = "o00";
+    } else {
+      cnyesSym = `TWS:${up}:STOCK`;
+      outSym = up;
+    }
+    if (seen.has(cnyesSym)) continue;
+    seen.add(cnyesSym);
+    reqItems.push({ raw, cnyesSym, outSym });
+    cnyesToOutSym[cnyesSym] = outSym;
+  }
+  if (!reqItems.length) return { quotes: [], missing: [] };
+  const out = [];
+  const got = new Set();
+  try {
+    const cUrl = `https://ws.api.cnyes.com/ws/api/v1/quote/quotes/${reqItems.map(x => x.cnyesSym).join(",")}`;
+    const r = await fetch(cUrl, {
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0" }
+    });
+    if (r.ok) {
+      const data = await r.json();
+      for (const it of (data && Array.isArray(data.data) ? data.data : [])) {
+        if (!it) continue;
+        const cKey = String(it["0"] || "").trim();
+        const code = cnyesToOutSym[cKey] || String(it["200010"] || "").trim();
+        if (!code) continue;
+        const last = Number(it["6"]);
+        const prev = Number(it["21"] || 0);
+        if (!Number.isFinite(last) || last <= 0) continue;
+        const open = Number(it["19"]) > 0 ? Number(it["19"]) : last;
+        const high = Number(it["12"]) > 0 ? Number(it["12"]) : last;
+        const low = Number(it["13"]) > 0 ? Number(it["13"]) : last;
+        const chg = Number.isFinite(Number(it["11"])) ? Number(it["11"]) : +(last - prev).toFixed(2);
+        const pct = Number.isFinite(Number(it["56"])) ? Number(it["56"]) : (prev > 0 ? +(((last - prev) / prev) * 100).toFixed(2) : 0);
+        const vol = Math.round(Number(it["800001"] || 0)) || 0;
+        got.add(cKey);
+        out.push({
+          symbol: code, price: last, open, high, low, prevClose: prev,
+          change: +chg.toFixed(2), changePercent: +pct.toFixed(2), volume: vol, source: "cnyes"
+        });
+      }
+    }
+  } catch (e) {}
+  const missing = reqItems.filter(x => !got.has(x.cnyesSym)).map(x => x.raw);
+  return { quotes: out, missing };
+}
+
 async function fetchTwseQuotes(rawSymbols) {
-  const parts = rawSymbols.split(",").map(s => s.trim()).filter(Boolean).slice(0, 25);
+  // Primary: Cnyes batch quotes (~0.3s, reliable during peak hours, zero Fugle quota)
+  const { quotes, missing } = await fetchCnyesQuotes(rawSymbols);
+  if (!missing.length) return quotes;
+
+  // Fallback: TWSE/TPEx MIS only for any symbols Cnyes missed (with 5s timeout guard)
+  const parts = missing.slice(0, 25);
   const exCh = parts.map(p => (p.includes("_") ? p : `tse_${p}.tw|otc_${p}.tw`)).join("|");
   const url = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(exCh)}&json=1&delay=0`;
-  const r = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/fibest.jsp" }
-  });
-  if (!r.ok) return [];
-  const data = await r.json();
-  const out = [];
-  for (const row of (data.msgArray || [])) {
-    const code = String(row.c || "").trim();
-    if (!code) continue;
-    const prev = parseFloat(row.y || "0") || 0;
-    const last = parseFloat(row.z && row.z !== "-" ? row.z : (row.y || "0")) || prev;
-    const open = parseFloat(row.o && row.o !== "-" ? row.o : last) || last;
-    const high = parseFloat(row.h && row.h !== "-" ? row.h : last) || last;
-    const low = parseFloat(row.l && row.l !== "-" ? row.l : last) || last;
-    const vol = parseInt(row.v || "0", 10) || 0;
-    if (last <= 0) continue;
-    const pct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
-    out.push({
-      symbol: code, price: last, open, high, low, prevClose: prev,
-      change: +(last - prev).toFixed(2), changePercent: +pct.toFixed(2), volume: vol, source: "twse"
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/fibest.jsp" },
+      signal: ctrl.signal
     });
-  }
-  return out;
+    clearTimeout(timer);
+    if (!r.ok) return quotes;
+    const data = await r.json();
+    for (const row of (data.msgArray || [])) {
+      const code = String(row.c || "").trim();
+      if (!code) continue;
+      const prev = parseFloat(row.y || "0") || 0;
+      const last = parseFloat(row.z && row.z !== "-" ? row.z : (row.y || "0")) || prev;
+      const open = parseFloat(row.o && row.o !== "-" ? row.o : last) || last;
+      const high = parseFloat(row.h && row.h !== "-" ? row.h : last) || last;
+      const low = parseFloat(row.l && row.l !== "-" ? row.l : last) || last;
+      const vol = parseInt(row.v || "0", 10) || 0;
+      if (last <= 0) continue;
+      const pct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
+      quotes.push({
+        symbol: code, price: last, open, high, low, prevClose: prev,
+        change: +(last - prev).toFixed(2), changePercent: +pct.toFixed(2), volume: vol, source: "twse"
+      });
+    }
+  } catch (e) {}
+  return quotes;
 }
 
 
@@ -433,7 +506,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2", "cnyes_quotes_primary_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -498,7 +571,8 @@ export default {
       const syms = url.searchParams.get("symbols") || "";
       if (!syms) return jsonResp({ error: "missing symbols" }, 400, headers);
       const quotes = await fetchTwseQuotes(syms);
-      return jsonResp({ source: "twse", quotes, ts: Date.now() }, 200, headers);
+      const srcTag = quotes.length && quotes.every(q => q.source === "cnyes") ? "cnyes" : (quotes.some(q => q.source === "cnyes") ? "cnyes+twse" : "twse");
+      return jsonResp({ source: srcTag, quotes, ts: Date.now() }, 200, headers);
     }
 
     if (path === "/quote") {
