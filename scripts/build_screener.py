@@ -472,6 +472,11 @@ def fix_market_date(latest_stock_date: str) -> None:
     try:
         m = json.loads(mp.read_text(encoding="utf-8"))
         cur_d = str(m.get("date") or "")
+        now_tw = dt.datetime.now(TW_TZ)
+        today_tw = now_tw.strftime("%Y-%m-%d")
+        before_close = (now_tw.hour * 60 + now_tw.minute) < 815
+        if before_close and latest_stock_date >= today_tw:
+            return
         if latest_stock_date > cur_d:
             m["date"] = latest_stock_date
             m["updated_at"] = dt.datetime.now(TW_TZ).strftime("%Y-%m-%d %H:%M:%S")
