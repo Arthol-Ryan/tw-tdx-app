@@ -588,6 +588,7 @@ export default {
 
         const flowRes = await fetchIncrementalIntradayFlow(sym, apiKey, kv, date);
         const need5m = url.searchParams.get("need5m") === "1" || candles.length === 0;
+        const need60m = url.searchParams.get("need60m") === "1";
         const mktHint = url.searchParams.get("market") || "";
         const [bars5m, bars60m] = await Promise.all([
           need5m ? fetchYahoo5m(rawSym, mktHint, kv) : Promise.resolve([]),
@@ -599,6 +600,7 @@ export default {
           date: (flowRes.intradayFlow && flowRes.intradayFlow.date) || date,
           candles,
           bars5m,
+          bars60m,
           orderFlow: flowRes.orderFlow,
           intradayFlow: flowRes.intradayFlow,
           ts: Date.now()
