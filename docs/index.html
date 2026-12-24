@@ -3889,6 +3889,145 @@
       return { fused, tdccBase, instAdj, ma20, validCount, hasTdcc, totalLots };
     }
 
+    function computeTianyanComboSeries(stock, allBars, bigMin, smallMax, proMode = false) {
+      const n = (allBars || []).length;
+      const ib = computeInstBigSeries(stock, allBars, bigMin, smallMax);
+      const ch = computeTianyanChipSeries(stock, allBars, true);
+      const ty = computeTianyanSeries(allBars, true);
+
+      // 維加斯 EMA36（中線多空防線）
+      const ema36 = new Array(n).fill(null);
+      const k36 = 2 / 37;
+      let prevE36 = null;
+      for (let i = 0; i < n; i++) {
+        const c = Number((allBars[i] || {}).close || 0);
+        if (!(c > 0)) continue;
+        prevE36 = prevE36 === null ? c : (c * k36 + prevE36 * (1 - k36));
+        ema36[i] = prevE36;
+      }
+
+      // 加權指數大盤濾網（TAIEX EMA36，依日期對齊）
+      const taiexBullMap = {};
+      let hasTaiexFilter = false;
+      const tBars = (typeof marketData !== 'undefined' && marketData && marketData.taiex && Array.isArray(marketData.taiex.bars))
+        ? marketData.taiex.bars : [];
+      if (tBars.length >= 20) {
+        hasTaiexFilter = true;
+        let tPrev = null;
+        for (let i = 0; i < tBars.length; i++) {
+          const tc = Number((tBars[i] || {}).close || 0);
+          if (!(tc > 0)) continue;
+          tPrev = tPrev === null ? tc : (tc * k36 + tPrev * (1 - k36));
+          if (tBars[i].date) taiexBullMap[tBars[i].date] = (tc >= tPrev);
+        }
+      }
+
+      // 計算 L2 區間平均當沖率（>=48% 在 Pro 版自動啟用高當沖防洗模式）
+      let dtSum = 0, dtCnt = 0;
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
+          const v = Number(b.volume || 0), dtv = Number(b.dayTradeVol || 0);
+          if (v > 0 && dtv > 0) { dtSum += Math.min(1, dtv / v); dtCnt++; }
+        }
+      }
+      const avgDtPct = dtCnt > 0 ? +(dtSum / dtCnt * 100).toFixed(1) : 0;
+      const highDtShield = proMode && (avgDtPct >= 48);
+
+      // 狀態碼: 0=空手觀望, 1=潛伏收籌, 2=共振主升(全倉), 3=高檔警戒/半倉鎖利(50%倉)
+      // 事件碼: 'B'=買進共振(100%), 'H'=Pro頂背離先減半鎖利(剩50%), 'W'=標準版頂背離警戒, 'S'=全數清倉賣出
+      const state = new Array(n).fill(0);
+      const events = new Array(n).fill(null);
+      const posSize = new Array(n).fill(0);
+      const flags = new Array(n).fill(null);
+
+      let pos = 0; // 0, 0.5, 1.0
+      let lastExitIdx = -99;
+      let lastWarnIdx = -99;
+      let entryPrice = 0;
+      let lastKnownTaiexBull = true;
+
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        const c = Number(b.close || 0);
+        const dtStr = b.date || '';
+        if (hasTaiexFilter && dtStr && Object.prototype.hasOwnProperty.call(taiexBullMap, dtStr)) {
+          lastKnownTaiexBull = taiexBullMap[dtStr];
+        }
+        const mktBull = (!hasTaiexFilter) ? true : lastKnownTaiexBull;
+
+        const ibV = ib.fused[i], ibM = ib.ma20[i];
+        const chV = ch.level[i], chM = ch.ma20[i];
+        const tyV = ty.purple[i], tyM = ty.ma20[i];
+        const e36 = ema36[i];
+
+        const ibUp = (ibV !== null && ibM !== null && ibV > ibM);
+        const chUp = (chV !== null && chM !== null && chV > chM);
+        const tyUp = (tyV !== null && tyM !== null && tyV > tyM);
+        const e36Up = (e36 !== null && c > e36);
+        flags[i] = { ibUp, chUp, tyUp, e36Up, mktBull };
+
+        if (chV === null || chM === null || tyV === null || tyM === null || e36 === null) {
+          state[i] = ibUp ? 1 : 0;
+          posSize[i] = 0;
+          continue;
+        }
+
+        if (pos === 0) {
+          const hasIbOrFallback = ib.validCount > 0 ? ibUp : true;
+          const mktAllowBuy = proMode ? mktBull : true;
+          if (mktAllowBuy && hasIbOrFallback && chUp && tyUp && e36Up && (i - lastExitIdx >= 3)) {
+            pos = 1.0;
+            entryPrice = c;
+            events[i] = 'B';
+            state[i] = 2;
+          } else {
+            state[i] = ibUp ? 1 : 0;
+          }
+        } else {
+          const prevDoubleDead = (i > 0 && ch.level[i - 1] !== null && ch.ma20[i - 1] !== null &&
+            ty.purple[i - 1] !== null && ty.ma20[i - 1] !== null &&
+            ch.level[i - 1] < ch.ma20[i - 1] && ty.purple[i - 1] < ty.ma20[i - 1]);
+          const doubleDead2D = (!chUp && !tyUp && prevDoubleDead);
+          const trendBreak = (!chUp && !e36Up);
+
+          // Pro 版高當沖防洗模式（>=48%）：只以「籌碼退 + 同時破 EMA36」清倉，不被單日當沖洗掉
+          const shouldExit = highDtShield ? trendBreak : (doubleDead2D || trendBreak);
+
+          if (shouldExit) {
+            pos = 0;
+            lastExitIdx = i;
+            events[i] = 'S';
+            state[i] = 0;
+          } else {
+            // 高檔頂背離偵測：獲利 > 18%，股價逼近/創20日高(>=98%)，但水位低於近20日最高水位78%且轉折向下
+            if (entryPrice > 0 && c / entryPrice > 1.18 && (i - lastWarnIdx >= 6) && i >= 20) {
+              let hiP20 = 0, hiCh20 = -1e9;
+              for (let j = i - 19; j <= i; j++) {
+                const cj = Number((allBars[j] || {}).close || 0);
+                if (cj > hiP20) hiP20 = cj;
+                if (ch.level[j] !== null && ch.level[j] > hiCh20) hiCh20 = ch.level[j];
+              }
+              const chPrev = ch.level[i - 1];
+              if (hiP20 > 0 && c >= hiP20 * 0.98 && hiCh20 > 1.5 && chV < hiCh20 * 0.78 && chPrev !== null && chV < chPrev) {
+                if (proMode && pos > 0.5) {
+                  pos = 0.5;
+                  events[i] = 'H'; // Pro 版先減碼 50% 鎖利
+                } else {
+                  events[i] = 'W';
+                }
+                lastWarnIdx = i;
+              }
+            }
+            state[i] = (pos <= 0.5 || !chUp) ? 3 : 2;
+          }
+        }
+        posSize[i] = pos;
+      }
+
+      return { ib, ch, ty, ema36, state, events, posSize, flags, avgDtPct, highDtShield, hasTaiexFilter, validDays: ch.validDays };
+    }
+
     function isScreenerEtf(code, market, sector) {
       const c = String(code || '').trim().toUpperCase();
       const m = String(market || '').trim().toUpperCase();
@@ -4800,6 +4939,8 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
+              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (分批減碼·高當沖防洗·大盤濾網)' },
+              { id: 'TIANYAN_COMBO', name: '★ 天眼實戰合流 (標準版·B/S買賣)' },
               { id: 'TIANYAN', name: '加權天眼 (舊·總額加權+均20)' },
               { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (新·留倉加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
@@ -7488,6 +7629,122 @@
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           }
+        } else if (slotType === 'TIANYAN_COMBO' || slotType === 'TIANYAN_COMBO_PRO') {
+          const _isPro = (slotType === 'TIANYAN_COMBO_PRO');
+          const _cbTitle = _isPro ? '天眼合流Pro' : '天眼實戰合流';
+          if (currentTf && currentTf.endsWith('m')) {
+            drawSubHeader(top, _cbTitle, '日線波段實戰專用（含集保/法人/雙天眼）');
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+            ctx.fillText('請切至日線檢視 潛伏收籌(黃) / 共振主升(紅) / 高檔半倉警戒(橘) / B買½減S賣', padL + 8, top + h / 2 + 3);
+          } else {
+            const cb = computeTianyanComboSeries(s, allBars, bigMin, smallMax, _isPro);
+            const ch = cb.ch;
+            if (cb.validDays === 0) {
+              drawSubHeader(top, _cbTitle, '尚無10格L2大單金額資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('需 L2 天眼大單資料（大戶合流 + 新版天眼籌碼 + 天眼扣沖 + EMA36）', padL + 8, top + h / 2 + 3);
+            } else {
+              const st = cb.state[gIdx] || 0;
+              const pSz = cb.posSize[gIdx] || 0;
+              const fl = cb.flags[gIdx] || { ibUp: false, chUp: false, tyUp: false, e36Up: false, mktBull: true };
+              const stTxt = st === 2
+                ? '共振主升100%'
+                : (st === 3 ? (_isPro && pSz === 0.5 ? '半倉鎖利50%' : '高檔警戒') : (st === 1 ? '潛伏收籌' : '觀望空手'));
+              const curLv = ch.level[gIdx];
+              const mktTag = (_isPro && cb.hasTaiexFilter) ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
+              const dtWarn = _isPro
+                ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
+                : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');
+              drawSubHeader(
+                top,
+                _cbTitle,
+                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${mktTag}  水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
+              );
+              const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visLv.concat(visM);
+              const tMax = Math.max(0.1, ...visAll), tMin = Math.min(-0.1, ...visAll), tSpan = (tMax - tMin) || 0.2;
+              const yT = v => top + 4 + ((tMax - v) / tSpan) * Math.max(10, h - 8);
+              const yZ = yT(0);
+
+              // 四段狀態背景色帶
+              const stepW = bars.length > 1 ? Math.max(1.5, (xB(1) - xB(0))) : 4;
+              for (let i = 0; i < bars.length; i++) {
+                const sCode = cb.state[startIdx + i];
+                if (!sCode) continue;
+                ctx.fillStyle = sCode === 2
+                  ? 'rgba(239, 68, 68, 0.14)'
+                  : (sCode === 3 ? 'rgba(249, 115, 22, 0.16)' : 'rgba(250, 204, 21, 0.10)');
+                ctx.fillRect(xB(i) - stepW * 0.5, top, stepW + 0.5, h);
+              }
+
+              // 零軸
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(1), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(1), W - padR + 3, top + h);
+
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]); ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke(); ctx.setLineDash([]);
+
+              // 紫色天眼籌碼水位主線
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+
+              // 畫出 B(買進) / S(賣出) / ⚠(高檔背離) 實戰標記
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              for (let i = 0; i < bars.length; i++) {
+                const ev = cb.events[startIdx + i];
+                if (!ev) continue;
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (ev === 'B') {
+                  const by = Math.min(top + h - 8, y + 10);
+                  ctx.fillStyle = '#ef4444';
+                  ctx.beginPath(); ctx.roundRect(x - 6, by - 6, 12, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif';
+                  ctx.fillText('B', x, by + 0.5);
+                } else if (ev === 'S') {
+                  const sy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#10b981';
+                  ctx.beginPath(); ctx.roundRect(x - 6, sy - 6, 12, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif';
+                  ctx.fillText('S', x, sy + 0.5);
+                } else if (ev === 'H') {
+                  const hy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#f59e0b';
+                  ctx.beginPath(); ctx.roundRect(x - 7, hy - 6, 14, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px sans-serif';
+                  ctx.fillText('½', x, hy + 0.5);
+                } else if (ev === 'W') {
+                  const wy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 10px sans-serif';
+                  ctx.fillText('⚠', x, wy);
+                }
+              }
+              ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            }
+          }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_NETDT' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
@@ -8675,6 +8932,122 @@
               }
               ctx.stroke();
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+            }
+          }
+        } else if (slotType === 'TIANYAN_COMBO' || slotType === 'TIANYAN_COMBO_PRO') {
+          const _isPro = (slotType === 'TIANYAN_COMBO_PRO');
+          const _cbTitle = _isPro ? '天眼合流Pro' : '天眼實戰合流';
+          if (currentTf && currentTf.endsWith('m')) {
+            drawSubHeader(top, _cbTitle, '日線波段實戰專用（含集保/法人/雙天眼）');
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+            ctx.fillText('請切至日線檢視 潛伏收籌(黃) / 共振主升(紅) / 高檔半倉警戒(橘) / B買½減S賣', padL + 8, top + h / 2 + 3);
+          } else {
+            const cb = computeTianyanComboSeries(s, allBars, bigMin, smallMax, _isPro);
+            const ch = cb.ch;
+            if (cb.validDays === 0) {
+              drawSubHeader(top, _cbTitle, '尚無10格L2大單金額資料');
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+              ctx.fillText('需 L2 天眼大單資料（大戶合流 + 新版天眼籌碼 + 天眼扣沖 + EMA36）', padL + 8, top + h / 2 + 3);
+            } else {
+              const st = cb.state[gIdx] || 0;
+              const pSz = cb.posSize[gIdx] || 0;
+              const fl = cb.flags[gIdx] || { ibUp: false, chUp: false, tyUp: false, e36Up: false, mktBull: true };
+              const stTxt = st === 2
+                ? '共振主升100%'
+                : (st === 3 ? (_isPro && pSz === 0.5 ? '半倉鎖利50%' : '高檔警戒') : (st === 1 ? '潛伏收籌' : '觀望空手'));
+              const curLv = ch.level[gIdx];
+              const mktTag = (_isPro && cb.hasTaiexFilter) ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
+              const dtWarn = _isPro
+                ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
+                : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');
+              drawSubHeader(
+                top,
+                _cbTitle,
+                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${mktTag}  水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
+              );
+              const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
+              const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
+              const visAll = visLv.concat(visM);
+              const tMax = Math.max(0.1, ...visAll), tMin = Math.min(-0.1, ...visAll), tSpan = (tMax - tMin) || 0.2;
+              const yT = v => top + 4 + ((tMax - v) / tSpan) * Math.max(10, h - 8);
+              const yZ = yT(0);
+
+              // 四段狀態背景色帶
+              const stepW = bars.length > 1 ? Math.max(1.5, (xB(1) - xB(0))) : 4;
+              for (let i = 0; i < bars.length; i++) {
+                const sCode = cb.state[startIdx + i];
+                if (!sCode) continue;
+                ctx.fillStyle = sCode === 2
+                  ? 'rgba(239, 68, 68, 0.14)'
+                  : (sCode === 3 ? 'rgba(249, 115, 22, 0.16)' : 'rgba(250, 204, 21, 0.10)');
+                ctx.fillRect(xB(i) - stepW * 0.5, top, stepW + 0.5, h);
+              }
+
+              // 零軸
+              ctx.strokeStyle = 'rgba(139,148,158,0.35)'; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(padL, yZ); ctx.lineTo(W - padR, yZ); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#c084fc'; ctx.font = '9px monospace';
+              ctx.fillText(tMax.toFixed(1), W - padR + 3, top + 9);
+              ctx.fillText(tMin.toFixed(1), W - padR + 3, top + h);
+
+              // 黃色 MA20
+              ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]); ctx.beginPath();
+              let mSt = false;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.ma20[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!mSt) { ctx.moveTo(x, y); mSt = true; } else ctx.lineTo(x, y);
+              }
+              ctx.stroke(); ctx.setLineDash([]);
+
+              // 紫色天眼籌碼水位主線
+              ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8; ctx.beginPath();
+              let started = false, lastX = 0, lastY = 0;
+              for (let i = 0; i < bars.length; i++) {
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+                lastX = x; lastY = y;
+              }
+              ctx.stroke();
+              if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
+
+              // 畫出 B(買進) / S(賣出) / ⚠(高檔背離) 實戰標記
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              for (let i = 0; i < bars.length; i++) {
+                const ev = cb.events[startIdx + i];
+                if (!ev) continue;
+                const v = ch.level[startIdx + i];
+                if (v === null) continue;
+                const x = xB(i), y = yT(v);
+                if (ev === 'B') {
+                  const by = Math.min(top + h - 8, y + 10);
+                  ctx.fillStyle = '#ef4444';
+                  ctx.beginPath(); ctx.roundRect(x - 6, by - 6, 12, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif';
+                  ctx.fillText('B', x, by + 0.5);
+                } else if (ev === 'S') {
+                  const sy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#10b981';
+                  ctx.beginPath(); ctx.roundRect(x - 6, sy - 6, 12, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif';
+                  ctx.fillText('S', x, sy + 0.5);
+                } else if (ev === 'H') {
+                  const hy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#f59e0b';
+                  ctx.beginPath(); ctx.roundRect(x - 7, hy - 6, 14, 12, 3); ctx.fill();
+                  ctx.fillStyle = '#0f172a'; ctx.font = 'bold 8.5px sans-serif';
+                  ctx.fillText('½', x, hy + 0.5);
+                } else if (ev === 'W') {
+                  const wy = Math.max(top + 8, y - 10);
+                  ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 10px sans-serif';
+                  ctx.fillText('⚠', x, wy);
+                }
+              }
+              ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             }
           }
         } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_NETDT' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
