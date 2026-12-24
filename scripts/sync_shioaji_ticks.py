@@ -629,8 +629,8 @@ def main():
                         if not bdt:
                             continue
                         has_a10 = isinstance(b.get("l2Amt"), list) and len(b["l2Amt"]) == 10
-                        has_flow = (bdt in f5_ex) if (bdt in recent_20_dates) else ((bdt in f30_ex) or (bdt in f5_ex))
-                        if not (has_a10 and has_flow):
+                        # 歷史回補只檢核日K 10格 l2Amt 是否齊全（避免 include_flow=is_recent_5 造成第6~60日永遠缺 l2Flow30m 而無限重抓燒流量）
+                        if not has_a10:
                             missing_bars.append(b)
                     if not missing_bars:
                         continue
