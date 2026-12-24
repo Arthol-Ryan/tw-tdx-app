@@ -13715,21 +13715,21 @@
       if (liveWatchlistInFlight) return;
       if (!liveWorkerCfg.enabled || !liveWorkerCfg.url) return;
       const base = liveWorkerCfg.url.replace(/\/+$/, '');
-      const wl = (typeof getWatchlist === 'function' ? getWatchlist() : []).slice(0, 6);
+      const wl = (typeof getWatchlist === 'function' ? getWatchlist() : []).slice(0, 60);
       const cur = (currentCode && !currentCode.startsWith('SEC_') && currentCode !== 'TAIEX' && currentCode !== 'TPEX') ? currentCode : null;
-      const syms = Array.from(new Set([...(cur ? [cur] : []), ...wl])).slice(0, 6);
+      const syms = Array.from(new Set([...(cur ? [cur] : []), ...wl])).slice(0, 60);
       if (!syms.length) return;
       const twToday = getTwTodayStr();
       liveWatchlistInFlight = true;
       try {
-        const qData = await safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(syms.join(','))}`);
+        const qData = await safeFetchJson(`${base}/twse?symbols=${encodeURIComponent(syms.join(','))}`);
         if (qData && Array.isArray(qData.quotes)) {
           let curUpdated = false;
           qData.quotes.forEach(q => {
             const s = stockDB[q.symbol];
             if (s && applyLiveQuoteToStock(s, q, twToday) && q.symbol === cur) curUpdated = true;
           });
-          const srcLabel = qData.source === 'fugle' ? 'Fugle 即時' : (qData.source === 'twse_fallback' ? 'TWSE 備援（未偵測到 Fugle 金鑰）' : (qData.source || '即時'));
+          const srcLabel = qData.source === 'cnyes' ? '鉅亨即時' : (qData.source === 'fugle' ? 'Fugle 即時' : (qData.source === 'twse_fallback' ? 'TWSE 備援' : (qData.source || '即時')));
           const hms = new Date().toTimeString().slice(0, 8);
           setLiveStatusNote(`已連線（${srcLabel} · ${hms}）`, qData.source === 'twse_fallback');
           renderHeaderAndQuote();
