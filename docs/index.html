@@ -4624,16 +4624,16 @@
     let isAdjusted = true;
 
     // 主圖與可變數量副圖（1～5 個）各自獨立選擇狀態
-    const DEFAULT_SUB_SLOTS = ['VOL', 'MACD', 'KDJ', 'RSI', 'SKDJ'];
-    const SUB_COUNT_KEY = 'tw_tdx_sub_count_v1';
-    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v1';
+    const DEFAULT_SUB_SLOTS = ['VOL', 'MACD', 'SKDJ', 'TIANYAN', 'INST_BIG'];
+    const SUB_COUNT_KEY = 'tw_tdx_sub_count_v2';
+    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v2';
     let mainIndId = 'builtin_vegas';
     let subChartCount = (() => {
       try {
         const v = Number(localStorage.getItem(SUB_COUNT_KEY));
         if (v >= 1 && v <= 5) return Math.round(v);
       } catch (e) {}
-      return 3;
+      return 5;
     })();
     let subSlots = (() => {
       try {
@@ -4778,7 +4778,10 @@
             fsSubSlots[Number(target.replace('fs', ''))] = btn.dataset.ind;
             try { localStorage.setItem(FS_SUB_SLOTS_KEY, JSON.stringify(fsSubSlots)); } catch (err) {}
           }
-          else subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
+          else {
+            subSlots[Number(target.replace('sub', ''))] = btn.dataset.ind;
+            try { localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (err) {}
+          }
           dd.classList.remove('open');
           renderEmaStrip();
           drawChart();
@@ -7257,8 +7260,9 @@
           const isM = (slotType === 'MARGIN');
           const netK = isM ? 'marginNet' : 'shortNet';
           const balK = isM ? 'marginBal' : 'shortBal';
-          const curNet = Number(cur[netK] || 0);
-          const curBal = (typeof cur[balK] === 'number') ? cur[balK] : null;
+          const _hbRef = hb || {};
+          const curNet = Number(_hbRef[netK] || 0);
+          const curBal = (typeof _hbRef[balK] === 'number') ? _hbRef[balK] : null;
           drawSubHeader(
             top,
             isM ? '融資' : '融券',
@@ -7296,7 +7300,8 @@
             const mb = Number(b.marginBal || 0), sb = Number(b.shortBal || 0);
             return mb > 0 ? +(sb / mb * 100).toFixed(2) : null;
           });
-          const curMb = Number(cur.marginBal || 0), curSb = Number(cur.shortBal || 0);
+          const _hbRef = hb || {};
+          const curMb = Number(_hbRef.marginBal || 0), curSb = Number(_hbRef.shortBal || 0);
           const curR = curMb > 0 ? (curSb / curMb * 100) : null;
           drawSubHeader(
             top,
@@ -7304,7 +7309,10 @@
             `${curR !== null ? curR.toFixed(2) + '%' : '-'}  融券:${curSb.toLocaleString()}  融資:${curMb.toLocaleString()}`
           );
           const validR = rArr.filter(v => v !== null);
-          if (validR.length) {
+          if (!validR.length) {
+            ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif';
+            ctx.fillText('尚無資券比資料', padL + 8, top + Math.max(16, h * 0.55));
+          } else {
             const rMax = Math.max(1, ...validR) * 1.15;
             const rMin = Math.max(0, Math.min(...validR) * 0.85);
             const yR = v => top + (rMax - v) / ((rMax - rMin) || 1) * h;
@@ -8439,8 +8447,9 @@
           const isM = (slotType === 'MARGIN');
           const netK = isM ? 'marginNet' : 'shortNet';
           const balK = isM ? 'marginBal' : 'shortBal';
-          const curNet = Number(cur[netK] || 0);
-          const curBal = (typeof cur[balK] === 'number') ? cur[balK] : null;
+          const _hbRef = hb || {};
+          const curNet = Number(_hbRef[netK] || 0);
+          const curBal = (typeof _hbRef[balK] === 'number') ? _hbRef[balK] : null;
           drawSubHeader(
             top,
             isM ? '融資' : '融券',
@@ -8478,7 +8487,8 @@
             const mb = Number(b.marginBal || 0), sb = Number(b.shortBal || 0);
             return mb > 0 ? +(sb / mb * 100).toFixed(2) : null;
           });
-          const curMb = Number(cur.marginBal || 0), curSb = Number(cur.shortBal || 0);
+          const _hbRef = hb || {};
+          const curMb = Number(_hbRef.marginBal || 0), curSb = Number(_hbRef.shortBal || 0);
           const curR = curMb > 0 ? (curSb / curMb * 100) : null;
           drawSubHeader(
             top,
@@ -8486,7 +8496,10 @@
             `${curR !== null ? curR.toFixed(2) + '%' : '-'}  融券:${curSb.toLocaleString()}  融資:${curMb.toLocaleString()}`
           );
           const validR = rArr.filter(v => v !== null);
-          if (validR.length) {
+          if (!validR.length) {
+            ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif';
+            ctx.fillText('尚無資券比資料', padL + 8, top + Math.max(16, h * 0.55));
+          } else {
             const rMax = Math.max(1, ...validR) * 1.15;
             const rMin = Math.max(0, Math.min(...validR) * 0.85);
             const yR = v => top + (rMax - v) / ((rMax - rMin) || 1) * h;
@@ -8881,7 +8894,13 @@
         }
       };
 
-      for (let i = 0; i < subCnt; i++) renderSubSlot(subSlots[i] || DEFAULT_SUB_SLOTS[i] || 'VOL', subTops[i], subHs[i], i);
+      for (let i = 0; i < subCnt; i++) {
+        try {
+          renderSubSlot(subSlots[i] || DEFAULT_SUB_SLOTS[i] || 'VOL', subTops[i], subHs[i], i);
+        } catch (subErr) {
+          drawSubHeader(subTops[i], String(subSlots[i] || '副圖'), '暫無資料');
+        }
+      }
 
       if (hoverIdx >= 0 && hoverIdx < bars.length) {
         const x = xB(hoverIdx);
@@ -11624,9 +11643,9 @@
       const resetPBtn = document.getElementById('resetIndParamBtn');
       if (resetPBtn) resetPBtn.addEventListener('click', () => {
         indParams = Object.assign({}, DEFAULT_IND_PARAMS);
-        subChartCount = 3;
+        subChartCount = 5;
         subSlots = DEFAULT_SUB_SLOTS.slice();
-        try { localStorage.setItem(SUB_COUNT_KEY, '3'); localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (e) {}
+        try { localStorage.setItem(SUB_COUNT_KEY, '5'); localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (e) {}
         saveIndParams(); fillParamInputs(); drawChart(); if (typeof simState !== 'undefined' && simState.active) drawSimChart(); showToast('已恢復預設指標參數與 3 個副圖');
       });
       const savePBtn = document.getElementById('saveIndParamBtn');
@@ -13893,8 +13912,8 @@
       if (instKl) {
         const mdShort = eodDate ? eodDate.slice(5) : '';
         instKl.innerHTML = mdShort
-          ? `主力淨額 <span style="font-size:0.56rem;color:#fbbf24;font-weight:700;">(${mdShort}盤後)</span>`
-          : `主力淨額 <span style="font-size:0.56rem;color:#fbbf24;font-weight:700;">(昨盤後)</span>`;
+          ? `主力淨額<div style="font-size:0.56rem;color:#fbbf24;font-weight:700;line-height:1.2;margin-top:1px;white-space:nowrap;">(${mdShort}盤後)</div>`
+          : `主力淨額<div style="font-size:0.56rem;color:#fbbf24;font-weight:700;line-height:1.2;margin-top:1px;white-space:nowrap;">(昨盤後)</div>`;
       }
       // Update intraday total turnover when provided by Fugle full-market snapshot
       if (Number(snap.totalValueYi || 0) > 0) {
