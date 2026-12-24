@@ -3895,18 +3895,21 @@
       const ch = computeTianyanChipSeries(stock, allBars, true);
       const ty = computeTianyanSeries(allBars, true);
 
-      // 維加斯 EMA36（中線多空防線）
+      // 維加斯 EMA12 & EMA36（短中線多頭排列與多空防線）
+      const ema12 = new Array(n).fill(null);
       const ema36 = new Array(n).fill(null);
-      const k36 = 2 / 37;
-      let prevE36 = null;
+      const k12 = 2 / 13, k36 = 2 / 37;
+      let prevE12 = null, prevE36 = null;
       for (let i = 0; i < n; i++) {
         const c = Number((allBars[i] || {}).close || 0);
         if (!(c > 0)) continue;
+        prevE12 = prevE12 === null ? c : (c * k12 + prevE12 * (1 - k12));
         prevE36 = prevE36 === null ? c : (c * k36 + prevE36 * (1 - k36));
+        ema12[i] = prevE12;
         ema36[i] = prevE36;
       }
 
-      // 加權指數大盤濾網（TAIEX EMA36，依日期對齊）
+      // 加權指數大盤濾網（TAIEX EMA36，依日期對齊；標準波段版與 Pro 版皆啟用）
       const taiexBullMap = {};
       let hasTaiexFilter = false;
       const tBars = (typeof marketData !== 'undefined' && marketData && marketData.taiex && Array.isArray(marketData.taiex.bars))
@@ -3935,7 +3938,7 @@
       const highDtShield = proMode && (avgDtPct >= 48);
 
       // 狀態碼: 0=空手觀望, 1=潛伏收籌, 2=共振主升(全倉), 3=高檔警戒/半倉鎖利(50%倉)
-      // 事件碼: 'B'=買進共振(100%), 'H'=Pro頂背離先減半鎖利(剩50%), 'W'=標準版頂背離警戒, 'S'=全數清倉賣出
+      // 事件碼: 'B'=買進共振(100%), 'H'=Pro頂背離先減半鎖利(剩50%), 'W'=波段版頂背離警戒, 'S'=全數清倉賣出
       const state = new Array(n).fill(0);
       const events = new Array(n).fill(null);
       const posSize = new Array(n).fill(0);
@@ -3945,6 +3948,7 @@
       let lastExitIdx = -99;
       let lastWarnIdx = -99;
       let entryPrice = 0;
+      let peakPrice = 0;
       let lastKnownTaiexBull = true;
 
       for (let i = 0; i < n; i++) {
@@ -3959,13 +3963,14 @@
         const ibV = ib.fused[i], ibM = ib.ma20[i];
         const chV = ch.level[i], chM = ch.ma20[i];
         const tyV = ty.ty[i], tyM = ty.ma20[i];
-        const e36 = ema36[i];
+        const e12 = ema12[i], e36 = ema36[i];
 
         const ibUp = (ibV !== null && ibM !== null && ibV > ibM);
         const chUp = (chV !== null && chM !== null && chV > chM);
         const tyUp = (tyV !== null && tyM !== null && tyV > tyM);
         const e36Up = (e36 !== null && c > e36);
-        flags[i] = { ibUp, chUp, tyUp, e36Up, mktBull };
+        const bullAlign = (e12 !== null && e36 !== null && c > e12 && e12 > e36);
+        flags[i] = { ibUp, chUp, tyUp, e36Up, bullAlign, mktBull };
 
         if (chV === null || chM === null || tyV === null || tyM === null || e36 === null) {
           state[i] = ibUp ? 1 : 0;
@@ -3975,27 +3980,34 @@
 
         if (pos === 0) {
           const hasIbOrFallback = ib.validCount > 0 ? ibUp : true;
-          const mktAllowBuy = proMode ? mktBull : true;
-          if (mktAllowBuy && hasIbOrFallback && chUp && tyUp && e36Up && (i - lastExitIdx >= 3)) {
+          // 兩版皆啟用大盤濾網；波段版額外要求 EMA12>EMA36 多頭排列
+          const trendOk = proMode ? e36Up : bullAlign;
+          if (mktBull && hasIbOrFallback && chUp && tyUp && trendOk && (i - lastExitIdx >= 3)) {
             pos = 1.0;
             entryPrice = c;
+            peakPrice = c;
             events[i] = 'B';
             state[i] = 2;
           } else {
             state[i] = ibUp ? 1 : 0;
           }
         } else {
+          if (c > peakPrice) peakPrice = c;
+          const ddFromPeak = peakPrice > 0 ? (peakPrice - c) / peakPrice : 0;
           const prevDoubleDead = (i > 0 && ch.level[i - 1] !== null && ch.ma20[i - 1] !== null &&
             ty.ty[i - 1] !== null && ty.ma20[i - 1] !== null &&
             ch.level[i - 1] < ch.ma20[i - 1] && ty.ty[i - 1] < ty.ma20[i - 1]);
           const doubleDead2D = (!chUp && !tyUp && prevDoubleDead);
           const trendBreak = (!chUp && !e36Up);
 
-          // Pro 版高當沖防洗模式（>=48%）：只以「籌碼退 + 同時破 EMA36」清倉，不被單日當沖洗掉
-          const shouldExit = highDtShield ? trendBreak : (doubleDead2D || trendBreak);
+          // 硬止損與高檔移動停利（全市場 234 檔驗證最優參數：Pro 8%/12%，波段版 9%/14%）
+          const hardSL = entryPrice > 0 && c <= entryPrice * (proMode ? 0.92 : 0.91);
+          const trailTP = entryPrice > 0 && peakPrice >= entryPrice * 1.18 && ddFromPeak >= (proMode ? 0.12 : 0.14);
+          const chipExit = highDtShield ? trendBreak : (doubleDead2D || trendBreak);
 
-          if (shouldExit) {
+          if (hardSL || trailTP || chipExit) {
             pos = 0;
+            peakPrice = 0;
             lastExitIdx = i;
             events[i] = 'S';
             state[i] = 0;
@@ -4025,7 +4037,7 @@
         posSize[i] = pos;
       }
 
-      return { ib, ch, ty, ema36, state, events, posSize, flags, avgDtPct, highDtShield, hasTaiexFilter, validDays: ch.validDays };
+      return { ib, ch, ty, ema12, ema36, state, events, posSize, flags, avgDtPct, highDtShield, hasTaiexFilter, validDays: ch.validDays };
     }
 
     function isScreenerEtf(code, market, sector) {
@@ -4939,8 +4951,8 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
-              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (分批減碼·高當沖防洗·大盤濾網)' },
-              { id: 'TIANYAN_COMBO', name: '★ 天眼實戰合流 (標準版·B/S買賣)' },
+              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (8%止損·12%移停·分批·防洗·大盤)' },
+              { id: 'TIANYAN_COMBO', name: '★ 天眼波段合流 (多頭排列·大盤濾網·9%止損·14%移停)' },
               { id: 'TIANYAN', name: '加權天眼 (舊·總額加權+均20)' },
               { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (新·留倉加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
@@ -7658,7 +7670,7 @@
                 ? '共振主升100%'
                 : (st === 3 ? (_isPro && pSz === 0.5 ? '半倉鎖利50%' : '高檔警戒') : (st === 1 ? '潛伏收籌' : '觀望空手'));
               const curLv = ch.level[gIdx];
-              const mktTag = (_isPro && cb.hasTaiexFilter) ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
+              const mktTag = cb.hasTaiexFilter ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
               const dtWarn = _isPro
                 ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
                 : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');
@@ -8963,7 +8975,7 @@
                 ? '共振主升100%'
                 : (st === 3 ? (_isPro && pSz === 0.5 ? '半倉鎖利50%' : '高檔警戒') : (st === 1 ? '潛伏收籌' : '觀望空手'));
               const curLv = ch.level[gIdx];
-              const mktTag = (_isPro && cb.hasTaiexFilter) ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
+              const mktTag = cb.hasTaiexFilter ? (fl.mktBull ? ' 大盤✓' : ' 大盤✗禁買') : '';
               const dtWarn = _isPro
                 ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
                 : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');

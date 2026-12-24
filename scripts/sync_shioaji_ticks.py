@@ -14,6 +14,7 @@
     Step 3 (歷史回補): 全部 60 日滿後，依序往回補滿至 SHIOAJI_HISTORY_TARGET（預設 200 日）
 """
 import json
+import math
 import os
 import sys
 import time
@@ -394,6 +395,46 @@ def load_stock(stocks_dir: Path, code: str):
     return sp, data, bars
 
 
+
+def sort_codes_by_activity(stocks_dir: Path, codes: list[str], priority_set: set[str]) -> list[str]:
+    """依近期成交值、量能放大倍數與10日波動幅度排序：熱門/大動作股最優先，低量死魚股排最後。"""
+    scored = []
+    for idx_pos, code in enumerate(codes):
+        is_prio = 1 if code in priority_set else 0
+        sp = stocks_dir / f"{code}.json"
+        score = -100.0
+        if sp.exists():
+            try:
+                d = json.loads(sp.read_text(encoding="utf-8"))
+                bars = d.get("dailyBars") or []
+                if len(bars) >= 5:
+                    r20 = bars[-20:]
+                    r10 = bars[-10:]
+                    r5 = bars[-5:]
+                    turns10 = [float(b.get("close") or 0) * float(b.get("volume") or 0) * 1000.0 for b in r10]
+                    avg_turn10 = sum(turns10) / len(turns10)
+                    v5 = sum(float(b.get("volume") or 0) for b in r5) / len(r5)
+                    v20 = sum(float(b.get("volume") or 0) for b in r20) / len(r20)
+                    vol_ratio = min(5.0, v5 / v20) if v20 > 10 else 0.0
+                    c0 = float(r10[0].get("close") or 0)
+                    c1 = float(r10[-1].get("close") or 0)
+                    ret10 = abs(c1 / c0 - 1.0) * 100.0 if c0 > 0 else 0.0
+                    amps = [
+                        ((float(b.get("high") or 0) - float(b.get("low") or 0)) / float(b.get("close") or 1)) * 100.0
+                        for b in r10 if float(b.get("close") or 0) > 0
+                    ]
+                    avg_amp10 = sum(amps) / len(amps) if amps else 0.0
+                    turn_score = math.log10(max(avg_turn10, 1e5)) * 12.0
+                    move_score = min(35.0, ret10 * 1.2 + avg_amp10 * 3.0)
+                    surge_score = min(20.0, max(0.0, (vol_ratio - 1.0) * 10.0))
+                    dead_penalty = -40.0 if avg_turn10 < 2e7 else (-20.0 if avg_turn10 < 5e7 else 0.0)
+                    score = turn_score + move_score + surge_score + dead_penalty
+            except Exception:
+                pass
+        scored.append((is_prio, score, -idx_pos, code))
+    scored.sort(reverse=True)
+    return [x[3] for x in scored]
+
 def save_stock(sp: Path, data: dict):
     sp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
@@ -552,10 +593,13 @@ def main():
         else:
             # daily_progressive: Step 0 (all latest day) -> Step 1 (市/櫃 60d) -> Step 2 (ETF 60d) -> Step 3 (history target)
             universe = load_universe(data_dir)
-            common_codes = [s["code"] for s in universe if s.get("market") in ("市", "櫃")]
-            etf_codes = [s["code"] for s in universe if s.get("market") == "ETF"]
+            common_codes_raw = [s["code"] for s in universe if s.get("market") in ("市", "櫃")]
+            etf_codes_raw = [s["code"] for s in universe if s.get("market") == "ETF"]
+            common_codes = sort_codes_by_activity(stocks_dir, common_codes_raw, priority_set)
+            etf_codes = sort_codes_by_activity(stocks_dir, etf_codes_raw, priority_set)
             all_codes = common_codes + etf_codes
             print(f"[Shioaji daily_progressive] 上市櫃 {len(common_codes)} 檔 | ETF {len(etf_codes)} 檔 | 歷史目標 {hist_target} 日")
+            print(f"[熱門活躍排序 Top 15] {', '.join(common_codes[:15])}")
 
             # Step 0: 全市場當日最新交易日必更新
             print("\n--- Step 0: 全市場最新交易日 l2Ratio ---")
