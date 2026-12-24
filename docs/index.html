@@ -3958,7 +3958,7 @@
 
         const ibV = ib.fused[i], ibM = ib.ma20[i];
         const chV = ch.level[i], chM = ch.ma20[i];
-        const tyV = ty.purple[i], tyM = ty.ma20[i];
+        const tyV = ty.ty[i], tyM = ty.ma20[i];
         const e36 = ema36[i];
 
         const ibUp = (ibV !== null && ibM !== null && ibV > ibM);
@@ -3986,8 +3986,8 @@
           }
         } else {
           const prevDoubleDead = (i > 0 && ch.level[i - 1] !== null && ch.ma20[i - 1] !== null &&
-            ty.purple[i - 1] !== null && ty.ma20[i - 1] !== null &&
-            ch.level[i - 1] < ch.ma20[i - 1] && ty.purple[i - 1] < ty.ma20[i - 1]);
+            ty.ty[i - 1] !== null && ty.ma20[i - 1] !== null &&
+            ch.level[i - 1] < ch.ma20[i - 1] && ty.ty[i - 1] < ty.ma20[i - 1]);
           const doubleDead2D = (!chUp && !tyUp && prevDoubleDead);
           const trendBreak = (!chUp && !e36Up);
 
@@ -5632,7 +5632,14 @@
         subBar.style.display = 'none';
       }
       const filterSet = activeSubObj ? new Set(activeSubObj.codes || []) : null;
-      const rows = filterSet ? st.rows.filter(r => filterSet.has(String(r.stock.code))) : [...st.rows];
+      const rows = filterSet
+        ? Array.from(filterSet).map(c => stockDB[c]).filter(m => m && !m.isIndex && !m.isSector).map(m => {
+            const q = getStockLatestQuote(m);
+            const lastBar = (m.dailyBars && m.dailyBars.length) ? m.dailyBars[m.dailyBars.length - 1] : null;
+            const vol = lastBar ? Number(lastBar.volume || 0) : 0;
+            return { stock: m, close: q.close, pct: q.hasPct ? q.pct : 0, hasPct: q.hasPct, vol };
+          })
+        : [...st.rows];
       let dispAvg = st.avgPct, dispLU = st.limitUp, dispUp = st.up, dispDn = st.dn;
       if (filterSet) {
         let sm = 0, vc = 0; dispLU = 0; dispUp = 0; dispDn = 0;
