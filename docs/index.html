@@ -249,13 +249,15 @@
     .canvas-box { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; gap: 4px; }
     .canvas-main-wrap { position: relative; flex: 1; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
     .fs-of-panel {
-      display: none; width: 122px; flex-shrink: 0; height: 100%; overflow-y: auto;
+      display: none; width: 122px; flex-shrink: 0; height: calc(100% + 22px); margin-top: -22px; overflow-y: auto;
       background: #070a0f; border: 1px solid var(--border); border-radius: 6px;
-      padding: 6px 6px 8px; flex-direction: column; gap: 7px; font-variant-numeric: tabular-nums;
+      padding: 5px 6px 6px; flex-direction: column; gap: 5px; font-variant-numeric: tabular-nums;
+      position: relative; z-index: 3;
     }
     .fs-of-panel.show { display: flex; }
-    .of-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; font-weight: 800; color: #fff; border-bottom: 1px solid #1b222c; padding-bottom: 4px; }
-    .of-tag { font-size: 0.58rem; padding: 1px 4px; border-radius: 3px; background: #1e293b; color: #7dd3fc; font-weight: 600; }
+    .of-head { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 0.72rem; font-weight: 800; color: #fff; border-bottom: 1px solid #1b222c; padding-bottom: 5px; text-align: left; }
+    .of-head > span { white-space: nowrap; }
+    .of-tag { font-size: 0.58rem; padding: 1px 5px; border-radius: 3px; background: #1e293b; color: #7dd3fc; font-weight: 600; white-space: nowrap; }
     .of-kv { display: flex; justify-content: space-between; font-size: 0.69rem; line-height: 1.35; }
     .of-kv .l { color: var(--muted); }
     .of-kv .v { font-weight: 700; }
@@ -1846,7 +1848,6 @@
       <div class="tf-dd-wrap">
         <button class="tf-btn" id="fsDaysTrigger" type="button">多日▾</button>
         <div class="tf-dd-menu" id="fsDaysMenu">
-          <button class="tf-dd-item active" data-fsdays="1" type="button">當日 (1日)</button>
           <button class="tf-dd-item" data-fsdays="2" type="button">近 2 日</button>
           <button class="tf-dd-item" data-fsdays="3" type="button">近 3 日</button>
           <button class="tf-dd-item" data-fsdays="5" type="button">近 5 日</button>
@@ -2470,10 +2471,10 @@
                 <label>大戶門檻（張以上）</label>
                 <select id="bigThresh" style="width:100%;background:#000;border:1px solid var(--border);color:#fde68a;border-radius:5px;padding:6px 8px;font-size:0.84rem;">
                   <option value="200">200張</option>
-                  <option value="400">400張</option>
+                  <option value="400" selected>400張</option>
                   <option value="600">600張</option>
                   <option value="800">800張</option>
-                  <option value="1000" selected>1000張</option>
+                  <option value="1000">1000張</option>
                 </select>
               </div>
               <div class="param-f">
@@ -2695,7 +2696,7 @@
         <label style="display:inline-flex;align-items:center;gap:5px;">
           <span style="width:10px;height:2px;background:#fb7185;display:inline-block;"></span>大戶門檻
           <select id="tdccModalBigSel" style="background:#0f172a;color:#f1f5f9;border:1px solid #263248;border-radius:6px;padding:2px 6px;font-size:0.72rem;font-weight:600;">
-            <option value="200">≥200張</option><option value="400">≥400張</option><option value="600">≥600張</option><option value="800">≥800張</option><option value="1000">≥1000張</option>
+            <option value="200">≥200張</option><option value="400" selected>≥400張</option><option value="600">≥600張</option><option value="800">≥800張</option><option value="1000">≥1000張</option>
           </select>
         </label>
         <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(56,189,248,0.45);display:inline-block;"></span>總股東人數</span>
@@ -5458,7 +5459,6 @@
           switchTab('panelChart');
         });
       });
-      fetchWatchlistLiveSparklines(list);
     }
 
     function openSectorListModal(sectorName, initialSub) {
@@ -5880,15 +5880,14 @@
       if (dateBarEl) dateBarEl.style.display = 'flex';
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(180, availH - dateBarH);
-      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
-      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      // 副圖區自適應高度：1～5 張副圖皆自動縮放並完整顯示在當前畫面內
+      const mainRatio = fsSubCnt >= 5 ? 0.33 : (fsSubCnt === 4 ? 0.37 : 0.43);
+      const mainPaneH = Math.round(Math.max(128, Math.min(235, usableTotalH * mainRatio)));
       const subAvailH = Math.max(150, usableTotalH - mainPaneH);
-      const subGap = 18;
-      const visibleSlots = Math.min(3, fsSubCnt);
-      const eachSubH = Math.max(46, Math.floor((subAvailH - subGap * visibleSlots - 4) / visibleSlots));
-      const subTotalH = fsSubCnt <= 3
-        ? subAvailH
-        : Math.max(subAvailH, Math.round(fsSubCnt * (eachSubH + subGap) + 4));
+      const subGap = fsSubCnt >= 5 ? 16 : 18;
+      const eachSubH = Math.max(24, Math.floor((subAvailH - subGap * fsSubCnt - 4) / fsSubCnt));
+      const subTotalH = subAvailH;
+      if (subWrap) subWrap.scrollTop = 0;
 
       window._mainSplitY = mainPaneH;
       canvas.style.height = mainPaneH + 'px';
@@ -6577,7 +6576,7 @@
         of = acc;
       }
 
-      const _activeDate = String(fs.dayDate || ((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || '').slice(0, 10);
+      const _activeDate = String(((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || fs.dayDate || '').slice(0, 10);
       const _twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
       const _sjDate = String((window._realOrderFlow && window._realOrderFlow.date) || '').slice(0, 10);
       const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
@@ -6737,19 +6736,18 @@
       const availH = wrapRect.height;
       if (W < 40 || availH < 80) return;
 
-      const gap = 14;
+      const gap = subCnt >= 5 ? 13 : 14;
       const dateBarEl = document.getElementById('klineXAxisDates');
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(200, availH - dateBarH);
       const padL = 6, padR = 46, padT = 10, padB = 8;
-      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
-      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      // 副圖區自適應高度：1～5 張副圖皆自動縮放並完整顯示在當前畫面內
+      const mainRatio = subCnt >= 5 ? 0.33 : (subCnt === 4 ? 0.37 : 0.43);
+      const mainPaneH = Math.round(Math.max(128, Math.min(235, usableTotalH * mainRatio)));
       const subAvailH = Math.max(150, usableTotalH - mainPaneH);
-      const visibleSlots = Math.min(3, subCnt);
-      const eachSubH = Math.max(46, Math.floor((subAvailH - gap * visibleSlots - 4) / visibleSlots));
-      const subTotalH = subCnt <= 3
-        ? subAvailH
-        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 4));
+      const eachSubH = Math.max(24, Math.floor((subAvailH - gap * subCnt - 4) / subCnt));
+      const subTotalH = subAvailH;
+      if (subWrap) subWrap.scrollTop = 0;
       const mainH = mainPaneH - padT - 9;
       const H = mainPaneH + subTotalH;
       const usableH = H - padT - padB;
@@ -7760,7 +7758,7 @@
         of = acc;
       }
 
-      const _activeDate = String(fs.dayDate || ((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || '').slice(0, 10);
+      const _activeDate = String(((fs.dayMeta && fs.dayMeta.length) ? fs.dayMeta[fs.dayMeta.length - 1].date : '') || fs.dayDate || '').slice(0, 10);
       const _twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
       const _sjDate = String((window._realOrderFlow && window._realOrderFlow.date) || '').slice(0, 10);
       const _sj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[currentCode];
@@ -7920,19 +7918,18 @@
       const availH = wrapRect.height;
       if (W < 40 || availH < 80) return;
 
-      const gap = 14;
+      const gap = subCnt >= 5 ? 13 : 14;
       const dateBarEl = document.getElementById('klineXAxisDates');
       const dateBarH = dateBarEl ? Math.max(17, Math.round(dateBarEl.getBoundingClientRect().height || 17)) : 17;
       const usableTotalH = Math.max(200, availH - dateBarH);
       const padL = 6, padR = 46, padT = 10, padB = 8;
-      // 副圖框固定至少可顯示 3 張圖；1~2 張自動放大對稱填滿，4~5 張維持 3 張高度並獨立捲動
-      const mainPaneH = Math.round(Math.max(148, Math.min(235, usableTotalH * 0.43)));
+      // 副圖區自適應高度：1～5 張副圖皆自動縮放並完整顯示在當前畫面內
+      const mainRatio = subCnt >= 5 ? 0.33 : (subCnt === 4 ? 0.37 : 0.43);
+      const mainPaneH = Math.round(Math.max(128, Math.min(235, usableTotalH * mainRatio)));
       const subAvailH = Math.max(150, usableTotalH - mainPaneH);
-      const visibleSlots = Math.min(3, subCnt);
-      const eachSubH = Math.max(46, Math.floor((subAvailH - gap * visibleSlots - 4) / visibleSlots));
-      const subTotalH = subCnt <= 3
-        ? subAvailH
-        : Math.max(subAvailH, Math.round(subCnt * (eachSubH + gap) + 4));
+      const eachSubH = Math.max(24, Math.floor((subAvailH - gap * subCnt - 4) / subCnt));
+      const subTotalH = subAvailH;
+      if (subWrap) subWrap.scrollTop = 0;
       const mainH = mainPaneH - padT - 9;
       const H = mainPaneH + subTotalH;
       const usableH = H - padT - padB;
@@ -11225,6 +11222,7 @@
           switchTab('panelChart');
         });
       });
+      fetchWatchlistLiveSparklines(list);
     }
 
     function renderHomeSectorHeatmap() {
@@ -11904,53 +11902,112 @@
       }, { passive: false });
 
 
-      // 副圖區手勢：上下滑＝原生順暢捲動看第 4、5 個副圖；左右滑＝同步平移主圖與副圖；點擊標籤＝切換副圖指標
+      // 副圖區手勢（與主圖完全一致）：單指點擊/長按左右滑＝十字線查價；分時左右滑＝即時查價；K線左右滑＝平移、上下滑/雙指＝縮放；點擊標籤＝切換副圖指標
       const subCanvasEl = document.getElementById('klineSubCanvas');
       if (subCanvasEl && !subCanvasEl._boundSubGestures) {
         subCanvasEl._boundSubGestures = true;
-        let sgX = 0, sgY = 0, sgOff = 0, sgMode = null;
-        subCanvasEl.addEventListener('touchstart', e => {
-          if (e.touches.length !== 1) return;
-          sgX = e.touches[0].clientX; sgY = e.touches[0].clientY;
-          sgOff = viewEndOffset; sgMode = null;
-        }, { passive: true });
-        subCanvasEl.addEventListener('touchmove', e => {
-          if (e.touches.length !== 1) return;
-          const dx = e.touches[0].clientX - sgX, dy = e.touches[0].clientY - sgY;
-          if (!sgMode && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-            sgMode = (currentTf !== 'fs' && Math.abs(dx) > Math.abs(dy) * 1.15) ? 'pan' : 'scroll';
-          }
-          if (sgMode === 'pan') {
-            e.preventDefault();
-            hoverIdx = -1;
-            const s = stockDB[currentCode];
-            const allBars = getBarsForTimeframe(s, currentTf, isAdjusted);
-            const plotW = Math.max(100, subCanvasEl.getBoundingClientRect().width - 50);
-            const barPx = plotW / Math.max(10, visibleCount);
-            const shift = Math.round(dx / Math.max(2, barPx));
-            const maxOff = Math.max(0, allBars.length - visibleCount);
-            viewEndOffset = Math.max(0, Math.min(maxOff, sgOff + shift));
-            drawChart();
-          }
-        }, { passive: false });
-        subCanvasEl.addEventListener('click', e => {
+        let sgX = 0, sgY = 0, sgMode = null, sgMoved = false, sgLongTimer = null, sgPinchDist = 0, sgJustTapped = false;
+        const checkSubIndHit = (clientX, clientY) => {
           const rect = subCanvasEl.getBoundingClientRect();
-          const lx = e.clientX - rect.left;
-          const ly = (e.clientY - rect.top) + (window._mainSplitY || 0);
+          const lx = clientX - rect.left;
+          const ly = (clientY - rect.top) + (window._mainSplitY || 0);
           const subScroll = document.getElementById('subChartsScrollWrap');
           const scrolled = subScroll ? subScroll.scrollTop : 0;
           const dateBar = document.getElementById('klineXAxisDates');
           const dateH = dateBar ? Math.max(0, dateBar.getBoundingClientRect().height) : 0;
           for (const hb of (window._indHitboxes || [])) {
             if (lx >= hb.x && lx <= hb.x + hb.w + 8 && ly >= hb.y - 4 && ly <= hb.y + hb.h + 6) {
-              e.stopPropagation();
               const boxEl = document.getElementById('klineCanvasBox');
               const boxH = boxEl ? boxEl.getBoundingClientRect().height : 400;
               const clampedY = Math.min(Math.max(4, boxH - 220), Math.max(4, hb.y + dateH - scrolled));
               openIndicatorModal(hb.target, { ...hb, y: clampedY });
-              return;
+              return true;
             }
           }
+          return false;
+        };
+        subCanvasEl.addEventListener('touchstart', e => {
+          if (sgLongTimer) { clearTimeout(sgLongTimer); sgLongTimer = null; }
+          if (e.touches.length === 2) {
+            sgMode = 'pinch'; sgMoved = true;
+            const t0 = e.touches[0], t1 = e.touches[1];
+            sgPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+            gStartVis = visibleCount;
+            return;
+          }
+          if (e.touches.length === 1) {
+            const t = e.touches[0];
+            sgMode = null; sgMoved = false;
+            sgX = t.clientX; sgY = t.clientY;
+            gStartOff = viewEndOffset; gStartVis = visibleCount;
+            sgLongTimer = setTimeout(() => {
+              if (!sgMoved) {
+                sgMode = 'crosshair';
+                handlePointer(t.clientX);
+              }
+            }, 240);
+          }
+        }, { passive: true });
+        subCanvasEl.addEventListener('touchmove', e => {
+          if (e.touches.length === 2 && sgMode === 'pinch') {
+            e.preventDefault();
+            const t0 = e.touches[0], t1 = e.touches[1];
+            const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+            visibleCount = Math.max(20, Math.min(500, Math.round(gStartVis * (sgPinchDist / dist))));
+            clampOffset(); drawChart();
+            return;
+          }
+          if (e.touches.length !== 1) return;
+          const t = e.touches[0];
+          const dx = t.clientX - sgX, dy = t.clientY - sgY;
+          if (sgMode === 'crosshair') {
+            e.preventDefault();
+            handlePointer(t.clientX);
+            return;
+          }
+          if (currentTf === 'fs') {
+            if (Math.abs(dx) > 4) {
+              e.preventDefault();
+              sgMoved = true;
+              if (sgLongTimer) { clearTimeout(sgLongTimer); sgLongTimer = null; }
+              sgMode = 'crosshair';
+              handlePointer(t.clientX);
+            }
+            return;
+          }
+          if (!sgMoved && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+            sgMoved = true;
+            if (sgLongTimer) { clearTimeout(sgLongTimer); sgLongTimer = null; }
+            if (Math.abs(dx) >= Math.abs(dy)) {
+              gMode = 'pan'; sgMode = 'pan';
+            } else {
+              gMode = 'zoom'; sgMode = 'zoom';
+            }
+          }
+          if (sgMode === 'pan' || sgMode === 'zoom') {
+            e.preventDefault();
+            hoverIdx = -1;
+            applyDrag(dx, dy);
+          }
+        }, { passive: false });
+        subCanvasEl.addEventListener('touchend', e => {
+          if (sgLongTimer) { clearTimeout(sgLongTimer); sgLongTimer = null; }
+          if (!sgMoved && sgMode === null) {
+            sgJustTapped = true;
+            setTimeout(() => { sgJustTapped = false; }, 350);
+            if (checkSubIndHit(sgX, sgY)) { if (e.touches.length === 0) { sgMode = null; gMode = null; } return; }
+            if (hoverIdx >= 0) { hoverIdx = -1; drawChart(); }
+            else { handlePointer(sgX); }
+          }
+          if (e.touches.length === 0) { sgMode = null; gMode = null; }
+        }, { passive: true });
+        subCanvasEl.addEventListener('touchcancel', () => {
+          if (sgLongTimer) { clearTimeout(sgLongTimer); sgLongTimer = null; }
+          sgMode = null; gMode = null;
+        }, { passive: true });
+        subCanvasEl.addEventListener('click', e => {
+          if (sgJustTapped || sgMoved) return;
+          if (checkSubIndHit(e.clientX, e.clientY)) e.stopPropagation();
         });
       }
 
@@ -11993,7 +12050,7 @@
       });
       window.addEventListener('mousemove', e => {
         if (!mDown) {
-          if (e.target === canvas) handlePointer(e.clientX);
+          if (e.target === canvas || e.target === subCanvasEl) handlePointer(e.clientX);
           return;
         }
         const dx = e.clientX - gStartX, dy = e.clientY - gStartY;
