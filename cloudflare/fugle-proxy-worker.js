@@ -506,7 +506,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2", "cnyes_quotes_primary_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2", "cnyes_quotes_primary_v1", "cnyes_sparklines_v1"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
@@ -684,7 +684,83 @@ export default {
       }
     }
 
-        if (path === "/market_snapshot") {
+        if (path === "/sparklines") {
+      const rawSyms = (url.searchParams.get("symbols") || "").split(/[|,]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      const codes = [...new Set(rawSyms)].slice(0, 30);
+      if (!codes.length) return jsonResp({ ok: false, error: "missing symbols" }, 400, headers);
+      const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      const twDate = twNow.toISOString().slice(0, 10);
+      const hhmm = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+      const dow = twNow.getUTCDay();
+      const inTrade = dow >= 1 && dow <= 5 && hhmm >= 8 * 60 + 55 && hhmm <= 13 * 60 + 40;
+      const ttlSec = inTrade ? 60 : 300;
+      const cacheKey = `sparks_v1:${twDate}:${codes.join(",")}`;
+      if (kv && url.searchParams.get("force") !== "1") {
+        try {
+          const cached = await kv.get(cacheKey);
+          if (cached) {
+            return new Response(cached, {
+              status: 200,
+              headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "X-Cache": "HIT" }
+            });
+          }
+        } catch (_) {}
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const fromSec = nowSec - 86400 * 4;
+      const cnyesHeaders = { "Accept": "application/json", "User-Agent": "Mozilla/5.0" };
+      const results = await Promise.all(codes.map(async code => {
+        try {
+          const cSym = (code === "TAIEX" || code === "T00") ? "TWS:TSE01:INDEX"
+            : ((code === "TPEX" || code === "O00") ? "TWS:OTC01:INDEX" : `TWS:${code}:STOCK`);
+          const r = await fetch(`https://ws.api.cnyes.com/ws/api/v1/charting/history?symbol=${encodeURIComponent(cSym)}&resolution=1&from=${fromSec}&to=${nowSec}`, { headers: cnyesHeaders });
+          if (!r.ok) return [code, null];
+          const j = await r.json();
+          const d = j && j.data;
+          if (!d || !Array.isArray(d.t) || !Array.isArray(d.c) || !d.t.length) return [code, null];
+          // Find the latest trading date present in timestamps (Asia/Taipei)
+          let latestDate = "";
+          const pairs = [];
+          for (let i = 0; i < d.t.length; i++) {
+            const ts = Number(d.t[i]), c = Number(d.c[i]);
+            if (!Number.isFinite(ts) || !Number.isFinite(c) || c <= 0) continue;
+            const dt = new Date(ts * 1000 + 8 * 3600000);
+            const ds = dt.toISOString().slice(0, 10);
+            if (ds > latestDate) latestDate = ds;
+            const m = dt.getUTCHours() * 60 + dt.getUTCMinutes() - 540; // minutes since 09:00
+            pairs.push([ds, Math.max(0, Math.min(270, m)), Math.round(c * 100) / 100]);
+          }
+          if (!latestDate) return [code, null];
+          const dayPts = pairs.filter(p => p[0] === latestDate).sort((a, b) => a[1] - b[1]);
+          // Downsample slightly if > 90 points to keep payload tiny while preserving shape
+          const step = dayPts.length > 90 ? Math.ceil(dayPts.length / 90) : 1;
+          const pts = [];
+          for (let i = 0; i < dayPts.length; i += step) pts.push([dayPts[i][1], dayPts[i][2]]);
+          if (dayPts.length && pts[pts.length - 1][0] !== dayPts[dayPts.length - 1][1]) {
+            const last = dayPts[dayPts.length - 1];
+            pts.push([last[1], last[2]]);
+          }
+          const prevClose = Number((d.quote && d.quote["21"]) || 0);
+          return [code, { date: latestDate, prevClose: prevClose > 0 ? prevClose : 0, pts }];
+        } catch (_) {
+          return [code, null];
+        }
+      }));
+      const sparklines = {};
+      for (const [code, val] of results) {
+        if (val && val.pts && val.pts.length) sparklines[code] = val;
+      }
+      const outStr = JSON.stringify({ ok: true, date: twDate, sparklines, ts: Date.now() });
+      if (kv && Object.keys(sparklines).length) {
+        try { await kv.put(cacheKey, outStr, { expirationTtl: ttlSec }); } catch (_) {}
+      }
+      return new Response(outStr, {
+        status: 200,
+        headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "X-Cache": "MISS" }
+      });
+    }
+
+    if (path === "/market_snapshot") {
       const force = url.searchParams.get("force") === "1";
       const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
       const twDate = twNow.toISOString().slice(0, 10);
@@ -861,7 +937,7 @@ export default {
       }
     }
 
-    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/market_snapshot", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
+    return jsonResp({ error: "not_found", endpoints: ["/health", "/quote", "/intraday", "/intraday_flow", "/twse", "/market_snapshot", "/sparklines", "/kv/watchlist", "/kv/sim_leaderboard"] }, 404, headers);
   },
 
   async scheduled(event, env, ctx) {
