@@ -1617,7 +1617,7 @@
     }
     .wl-left { min-width: 0; flex: 1 1 auto; }
     .wl-spark { flex: 0 0 60px; display: flex; align-items: center; justify-content: center; }
-    .wl-right { flex: 0 0 auto; min-width: 78px; }
+    .wl-right { flex: 0 0 118px; width: 118px; text-align: right; }
     #subChartsScrollWrap {
       border: 1px solid #242f3f !important;
       border-radius: 8px !important;
@@ -3850,6 +3850,19 @@
       return { fused, tdccBase, instAdj, ma20, validCount, hasTdcc, totalLots };
     }
 
+    function isScreenerEtf(code, market, sector) {
+      const c = String(code || '').trim().toUpperCase();
+      const m = String(market || '').trim().toUpperCase();
+      const sc = String(sector || '').trim().toUpperCase();
+      return c.startsWith('00') || m === 'ETF' || m.includes('ETF') || sc === 'ETF';
+    }
+    function calcAvgDailyVol20(bars) {
+      if (!Array.isArray(bars) || !bars.length) return 0;
+      const win = bars.slice(-20);
+      const sum = win.reduce((acc, b) => acc + Number((b && b.volume) || 0), 0);
+      return sum / win.length;
+    }
+
     async function ensurePrecomputedScreener() {
       if (window._precomputedScreener) return window._precomputedScreener;
       try {
@@ -3885,9 +3898,11 @@
       let scannedWithData = 0;
 
       for (const row of pre.tianyan) {
-        if (!row || Number(row.wCnt || 0) < minDays) continue;
+        if (!row || isScreenerEtf(row.code, row.market, (stockDB[row.code] || {}).sector)) continue;
+        if (Number(row.wCnt || 0) < minDays) continue;
         scannedWithData++;
-        if (minDays >= 55 && Number(row.avgVol5 || 0) < 200) continue;
+        const _avgV = (row.avgVol20 !== undefined && row.avgVol20 !== null) ? Number(row.avgVol20) : Number(row.avgVol5 || 0);
+        if (_avgV < 150) continue;
         const modes = Array.isArray(row.modes) ? row.modes : [];
         let matchedKey = '';
         if (mode === 'all') {
@@ -3964,6 +3979,8 @@
       const hits = [];
       for (const row of pre.vegas) {
         if (!row || !Array.isArray(row.sigs)) continue;
+        if (isScreenerEtf(row.code, row.market, (stockDB[row.code] || {}).sector)) continue;
+        if (row.avgVol20 !== undefined && row.avgVol20 !== null && Number(row.avgVol20) < 150) continue;
         for (const sid of schemesToRun) {
           const matched = row.sigs.filter(sig =>
             sig.scheme === sid &&
@@ -10074,9 +10091,10 @@
       if (!scheme) return;
       const { bigMin, smallMax } = getThresholds();
       const matches = [];
-      const all = Object.values(stockDB).filter(x => !x.isIndex && !x.isSector);
+      const all = Object.values(stockDB).filter(x => !x.isIndex && !x.isSector && !isScreenerEtf(x.code, x.market, x.sector));
       for (const s of all) {
         const bars = getBarsForTimeframe(s, '1d', isAdjusted);
+        if (calcAvgDailyVol20(bars) < 150) continue;
         const res = runFormulaOnBars(s, bars, scheme.code, bigMin, smallMax);
         if (!res.ok) { showToast(res.error); return; }
         if (res.matched) {
