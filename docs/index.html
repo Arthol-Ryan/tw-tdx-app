@@ -5217,17 +5217,47 @@
       return out;
     }
 
-    async function openSectorPage(sectorName) {
+    async function openSectorPage(sectorName, subGroupObj = null) {
       if (!sectorName) return;
-      const stats = getSectorStats(sectorName);
-      if (!stats.count) { showToast('查無此類股成分股'); return; }
+      const isSub = !!(subGroupObj && subGroupObj.name && Array.isArray(subGroupObj.codes) && subGroupObj.codes.length);
+      const dispName = isSub ? subGroupObj.name : sectorName;
+      const baseStats = getSectorStats(sectorName);
+      const subCodeSet = isSub ? new Set(subGroupObj.codes.map(String)) : null;
+
+      // 細產業可能跨官方大類，優先從全 stockDB 撈出對應成分股
+      const computeSubStats = () => {
+        if (!isSub) return getSectorStats(sectorName);
+        const members = Array.from(subCodeSet).map(c => stockDB[c]).filter(Boolean);
+        const rows = members.map(st => {
+          const q = getStockLatestQuote(st);
+          return { stock: st, close: q.close, pct: q.pct, hasPct: q.hasPct };
+        });
+        let sm = 0, vc = 0, lu = 0, up = 0, dn = 0;
+        rows.forEach(r => {
+          if (!r.hasPct) return;
+          sm += r.pct; vc += 1;
+          if (r.pct >= 9.5) lu += 1;
+          if (r.pct > 0.001) up += 1;
+          else if (r.pct < -0.001) dn += 1;
+        });
+        return {
+          sectorName: dispName,
+          count: rows.length,
+          avgPct: vc > 0 ? sm / vc : 0,
+          limitUp: lu, up, dn,
+          rows
+        };
+      };
+
+      const stats = isSub ? computeSubStats() : baseStats;
+      if (!stats.count) { showToast(`查無「${dispName}」成分股`); return; }
 
       // 優先挑選已載入 + 漲跌幅最顯著的最多 24 檔成分股平行抓取歷史日K
       const sortedByMove = [...stats.rows].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
       const targets = sortedByMove.slice(0, 24).map(r => r.stock);
       const pending = targets.filter(st => st._cloudPending);
       if (pending.length) {
-        showToast(`載入「${sectorName}」類股指數與領漲龍頭…`);
+        showToast(`載入「${dispName}」${isSub ? '細產業' : '類股'}指數與領漲龍頭…`);
         await Promise.all(pending.map(async st => {
           try {
             const rs = await fetch('./data/stocks/' + st.code + '.json?t=' + Date.now());
@@ -5250,20 +5280,22 @@
         }));
       }
 
-      const loaded = getSectorMembers(sectorName).filter(st => st.dailyBars && st.dailyBars.length >= 10);
-      const secBars = buildSectorIndexBars(sectorName, loaded);
-      if (!secBars.length) { showToast('此類股尚無足夠歷史K線'); return; }
+      const allMembers = isSub ? stats.rows.map(r => r.stock) : getSectorMembers(sectorName);
+      const loaded = allMembers.filter(st => st.dailyBars && st.dailyBars.length >= 10);
+      const secBars = buildSectorIndexBars(dispName, loaded);
+      if (!secBars.length) { showToast(`「${dispName}」尚無足夠歷史K線`); return; }
 
-      const freshStats = getSectorStats(sectorName);
+      const freshStats = computeSubStats();
       const waves = detectSectorWaves(secBars, loaded);
-      const secCode = 'SEC_' + sectorName;
+      const secCode = isSub ? ('SEC_' + sectorName + '::' + dispName) : ('SEC_' + sectorName);
       const lastBar = secBars[secBars.length - 1];
       stockDB[secCode] = {
         code: secCode,
-        name: sectorName,
-        market: '類股',
+        name: dispName,
+        market: isSub ? '細產業' : '類股',
         sector: sectorName,
-        source: `類股指數 (${freshStats.count}檔)`,
+        subSectorName: isSub ? dispName : '',
+        source: `${isSub ? '細產業指數' : '類股指數'} (${freshStats.count}檔)`,
         isIndex: true,
         isSector: true,
         sectorStats: freshStats,
@@ -5272,8 +5304,8 @@
         change_pct: freshStats.avgPct,
         last_date: lastBar.date,
         pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
-        tags: ['類股指數', `共${freshStats.count}檔`],
-        intro: `「${sectorName}」類股等權重綜合指數（統計 ${loaded.length}/${freshStats.count} 檔成分股歷史走勢與波段領漲龍頭）。`,
+        tags: [isSub ? '細產業指數' : '類股指數', `共${freshStats.count}檔`],
+        intro: `「${dispName}」${isSub ? `（隸屬 ${sectorName}）細產業` : '類股'}等權重綜合指數（統計 ${loaded.length}/${freshStats.count} 檔成分股歷史走勢與波段領漲龍頭）。`,
         dailyBars: secBars,
         quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false
       };
@@ -5475,6 +5507,15 @@
       const pctCls = dispAvg >= 0 ? 'tdx-up' : 'tdx-dn';
       const titleSuffix = activeSubObj ? ` · ${activeSubObj.name}` : '';
       if (titleEl) titleEl.textContent = `${st.sectorName}${titleSuffix}（${rows.length} 檔）`;
+      const _kBtn = document.getElementById('secModalOpenKlineBtn');
+      if (_kBtn) {
+        _kBtn.textContent = activeSubObj ? `📈 看「${activeSubObj.name}」細產業 K 線` : '📈 類股指數 K 線';
+        _kBtn.onclick = () => {
+          const _m = document.getElementById('sectorListModal');
+          if (_m) _m.classList.remove('open');
+          openSectorPage(activeSectorModalName, activeSubObj || null);
+        };
+      }
       if (statsEl) {
         statsEl.innerHTML = `均漲幅 <b class="${pctCls}">${dispAvg >= 0 ? '+' : ''}${dispAvg.toFixed(2)}%</b> · 漲停 <b class="tdx-up">${dispLU}</b> · 上漲 <b class="tdx-up">${dispUp}</b> · 下跌 <b class="tdx-dn">${dispDn}</b>`;
       }
@@ -5522,8 +5563,7 @@
       document.querySelectorAll('#secSortTabs .dist-mkt-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === 'up'));
       renderSectorModalBody();
       const modal = document.getElementById('sectorListModal');
-      const kBtn = document.getElementById('secModalOpenKlineBtn');
-      if (kBtn) kBtn.onclick = () => { if (modal) modal.classList.remove('open'); openSectorPage(activeSectorModalName); };
+
       if (modal) modal.classList.add('open');
     }
 
@@ -5583,7 +5623,7 @@
             <button class="sec-pill-btn" id="hdrSecListBtn" type="button" style="padding:1px 5px;font-size:0.64rem;flex-shrink:0;">📋${st.count}</button>
             <button class="sec-pill-btn ${showSectorWaves ? '' : 'off'}" id="hdrWaveToggleBtn" type="button" style="padding:1px 6px;font-size:0.64rem;flex-shrink:0;white-space:nowrap;">🐉龍頭${showSectorWaves ? '開' : '關'}</button>`;
           const btn = document.getElementById('hdrSecListBtn');
-          if (btn) btn.addEventListener('click', () => openSectorListModal(s.sector));
+          if (btn) btn.addEventListener('click', () => openSectorListModal(s.sector, s.subSectorName || 'ALL'));
           const wbtn = document.getElementById('hdrWaveToggleBtn');
           if (wbtn) wbtn.addEventListener('click', () => {
             showSectorWaves = !showSectorWaves;
@@ -5620,7 +5660,7 @@
               <span class="sector-jump" id="qgSecListBtn"><span style="color:#7dd3fc;font-weight:700;">成分股</span><b style="color:#fff;">清單 ▸</b></span>
             </div>`;
           const qb = document.getElementById('qgSecListBtn');
-          if (qb) qb.addEventListener('click', e => { e.stopPropagation(); openSectorListModal(s.sector); });
+          if (qb) qb.addEventListener('click', e => { e.stopPropagation(); openSectorListModal(s.sector, s.subSectorName || 'ALL'); });
           qg.onclick = null;
         } else {
           const secName = s.sector || '台股';
