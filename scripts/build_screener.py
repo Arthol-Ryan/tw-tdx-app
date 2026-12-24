@@ -500,6 +500,12 @@ def build_screener() -> dict[str, Any]:
             d = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             continue
+        name = str(d.get("name") or "")
+        market = str(d.get("market") or "")
+        sector = str(d.get("sector") or "")
+        # ETF 直接不掃描（不計入掃描檔數）
+        if code.startswith("00") or "ETF" in market.upper() or sector.upper() == "ETF":
+            continue
         bars = d.get("dailyBars") or []
         if len(bars) < 25:
             continue
@@ -513,21 +519,25 @@ def build_screener() -> dict[str, Any]:
         c0 = float(last.get("close") or 0)
         c1 = float(prev.get("close") or c0)
         pct = round(((c0 - c1) / c1 * 100.0) if c1 > 0 else 0.0, 2)
-        name = str(d.get("name") or "")
-        market = str(d.get("market") or "")
 
-        v_sigs = compute_vegas_recent(bars, lookback=10)
-        if v_sigs:
-            vegas_rows.append({
-                "code": code,
-                "name": name,
-                "market": market,
-                "close": round(c0, 2),
-                "diff": round(c0 - c1, 2),
-                "pct": pct,
-                "lastDate": ld,
-                "sigs": v_sigs,
-            })
+        vol_win = bars[-20:]
+        avg_vol20 = round(sum(float(b.get("volume") or 0) for b in vol_win) / max(1, len(vol_win)), 1)
+
+        # 日平均成交量 < 150 張：仍計入掃描檔數，但判定為不符合
+        if avg_vol20 >= 150.0:
+            v_sigs = compute_vegas_recent(bars, lookback=10)
+            if v_sigs:
+                vegas_rows.append({
+                    "code": code,
+                    "name": name,
+                    "market": market,
+                    "close": round(c0, 2),
+                    "diff": round(c0 - c1, 2),
+                    "pct": pct,
+                    "avgVol20": avg_vol20,
+                    "lastDate": ld,
+                    "sigs": v_sigs,
+                })
 
         ty_info = compute_tianyan_entry(bars)
         if ty_info:
@@ -535,6 +545,7 @@ def build_screener() -> dict[str, Any]:
                 "code": code,
                 "name": name,
                 "market": market,
+                "avgVol20": avg_vol20,
                 **ty_info,
             })
 
