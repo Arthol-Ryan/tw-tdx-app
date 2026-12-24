@@ -3591,7 +3591,7 @@
       drawChart();
     }
 
-    function computeTianyanSeries(allBars) {
+    function computeTianyanSeries(allBars, deductDayTrade = false) {
       const n = (allBars || []).length;
       const ratioArr = new Array(n).fill(null);
       const bigRatioArr = new Array(n).fill(null);
@@ -3630,9 +3630,18 @@
           bNetAmt = b.l2BigNetAmt;
         }
         if (bNetAmt !== null && isFinite(bNetAmt)) curBigNetAmt[i] = bNetAmt;
+        const _calcEffDayAmt = rawAmt => {
+          if (!deductDayTrade || !(rawAmt > 0)) return rawAmt;
+          const dtAmt = (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) ? b.dayTradeAmt : 0;
+          const dtVol = (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0) ? b.dayTradeVol : 0;
+          const vLot = Number(b.volume || 0);
+          if (dtAmt > 0) return Math.max(rawAmt * 0.15, rawAmt - dtAmt);
+          if (vLot > 0 && dtVol > 0) return Math.max(rawAmt * 0.15, rawAmt * (1 - Math.min(0.85, dtVol / vLot)));
+          return rawAmt;
+        };
         if (typeof b.l2NetAmt === 'number' && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) {
           ratioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2NetAmt / b.l2DenomAmt));
-          amtArr[i] = b.l2DenomAmt;
+          amtArr[i] = _calcEffDayAmt(b.l2DenomAmt);
           validDays++;
           if (bNetAmt !== null && isFinite(bNetAmt)) {
             bigRatioArr[i] = Math.max(-0.85, Math.min(0.85, bNetAmt / b.l2DenomAmt));
@@ -3640,7 +3649,7 @@
           }
         } else if (typeof b.l2Ratio === 'number' && isFinite(b.l2Ratio)) {
           ratioArr[i] = Math.max(-0.85, Math.min(0.85, b.l2Ratio));
-          amtArr[i] = Math.max(1, Number(b.close || 1) * Number(b.volume || 1) * 1000);
+          amtArr[i] = _calcEffDayAmt(Math.max(1, Number(b.close || 1) * Number(b.volume || 1) * 1000));
           validDays++;
         }
       }
@@ -4763,6 +4772,7 @@
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
               { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
+              { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (留倉加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
               { id: 'TIANYAN_CHIP', name: '天眼籌碼 (淨換手DMA水位+均20)' },
               { id: 'TIANYAN_CHIP_GROSS', name: '天眼籌碼-總換手 (DMA水位+均20)' },
@@ -7397,7 +7407,7 @@
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           }
-        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_NETDT' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
           const _tyBars = _isMinTf ? (() => {
@@ -7523,14 +7533,16 @@
               if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           } else {
-            // 加權天眼：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
-            const tyData = computeTianyanSeries(_tyBars);
+            // 加權天眼（原版總量 / 扣當沖留倉量）：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
+            const _isNetDT = (slotType === 'TIANYAN_NETDT');
+            const _tyTitle = _isNetDT ? '天眼扣沖' : '加權天眼';
+            const tyData = computeTianyanSeries(_tyBars, _isNetDT);
             const { ty, ma20, validDays, curBigNet } = tyData;
             const curTy = ty[gIdx];
             const curM20 = ma20[gIdx];
             const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
             if (validDays === 0) {
-              drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
+              drawSubHeader(top, _tyTitle, '尚無真實內外盤(盤後永豐自動累積)');
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
@@ -7542,7 +7554,7 @@
                 : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               const _liveTyTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
-              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60${_tyUnit}${warnTxt})${bigTxt}${_liveTyTag}`);
+              drawSubHeader(top, _tyTitle, `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60${_tyUnit}${warnTxt})${bigTxt}${_liveTyTag}`);
               const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -8584,7 +8596,7 @@
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           }
-        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
+        } else if (slotType === 'TIANYAN' || slotType === 'TIANYAN_NETDT' || slotType === 'TIANYAN_RAW' || slotType === 'TIANYAN_CHIP' || slotType === 'TIANYAN_CHIP_GROSS') {
           const _isMinTf = !!(currentTf && currentTf.endsWith('m') && typeof computeMinuteFlowSeries === 'function');
           const _tyUnit = _isMinTf ? '根' : '日';
           const _tyBars = _isMinTf ? (() => {
@@ -8710,14 +8722,16 @@
               if (started) { ctx.fillStyle = '#e9d5ff'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           } else {
-            // 加權天眼：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
-            const tyData = computeTianyanSeries(_tyBars);
+            // 加權天眼（原版總量 / 扣當沖留倉量）：量加權 + 抑制漲跌停極端值 [-0.85,0.85] + 均20 + 大戶淨單
+            const _isNetDT = (slotType === 'TIANYAN_NETDT');
+            const _tyTitle = _isNetDT ? '天眼扣沖' : '加權天眼';
+            const tyData = computeTianyanSeries(_tyBars, _isNetDT);
             const { ty, ma20, validDays, curBigNet } = tyData;
             const curTy = ty[gIdx];
             const curM20 = ma20[gIdx];
             const winValid = Math.min(60, tyData.winCnt[gIdx] || 0);
             if (validDays === 0) {
-              drawSubHeader(top, '加權天眼', '尚無真實內外盤(盤後永豐自動累積)');
+              drawSubHeader(top, _tyTitle, '尚無真實內外盤(盤後永豐自動累積)');
               ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
               ctx.fillText('自啟用日起每日盤後累積永豐逐筆量加權淨流比（滿60日完整）', padL + 8, top + h / 2 + 3);
             } else {
@@ -8729,7 +8743,7 @@
                 : (_bAmt != null ? `  大戶(${_bLbl}):${_bAmt >= 0 ? '+' : ''}${Math.abs(_bAmt) >= 1e8 ? (_bAmt / 1e8).toFixed(2) + '億' : Math.round(_bAmt / 1e4) + '萬'}` : `  藍大戶(${_bLbl}):累積中`);
               const warnTxt = winValid < 55 ? ' [累積中]' : '';
               const _liveTyTag = (allBars[gIdx] && allBars[gIdx]._l2Live) ? (allBars[gIdx]._l2RateLimited ? ' [429快取]' : (allBars[gIdx]._l2Partial ? ' [Fugle部分]' : ' [Fugle即時]')) : '';
-              drawSubHeader(top, '加權天眼', `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60${_tyUnit}${warnTxt})${bigTxt}${_liveTyTag}`);
+              drawSubHeader(top, _tyTitle, `紫:${curTy !== null ? curTy.toFixed(3) : '-'}${arrArrowTxt(ty, gIdx)}  均20:${curM20 !== null ? curM20.toFixed(3) : '-'}  (${winValid}/60${_tyUnit}${warnTxt})${bigTxt}${_liveTyTag}`);
               const bigTy = tyData.bigTy || [];
               const visTy = ty.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ma20.slice(startIdx, endIdx).filter(v => v !== null);
