@@ -3,7 +3,7 @@ name: 台股盤中全市場快照（零 Fugle 額度）
 on:
   schedule:
     # Mon-Fri every 15 min during 01:00-05:59 UTC (09:00-13:59 TST; script skips >13:35 TST)
-    - cron: '*/15 1-5 * * 1-5'
+    - cron: '30 2,4 * * 1-5'
   workflow_dispatch:
 
 permissions:
