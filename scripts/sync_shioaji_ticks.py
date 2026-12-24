@@ -622,6 +622,9 @@ def main():
                 f5_s0 = sdata.get("l2Flow5m") if isinstance(sdata.get("l2Flow5m"), dict) else {}
                 need_candles = (code in priority_set)
                 has_l2 = (has_amt10 and (dt in f5_s0)) if need_candles else has_amt10
+                if float(last_b.get("volume") or 0) <= 0:
+                    s0_skip += 1
+                    continue
                 if has_l2 and not force and (not need_candles or code in stocks_of_out):
                     s0_skip += 1
                     continue
@@ -679,8 +682,10 @@ def main():
                         bdt = b.get("date")
                         if not bdt:
                             continue
+                        if float(b.get("volume") or 0) <= 0:
+                            continue
                         has_a10 = isinstance(b.get("l2Amt"), list) and len(b["l2Amt"]) == 10
-                        # 歷史回補只檢核日K 10格 l2Amt 是否齊全（避免 include_flow=is_recent_5 造成第6~60日永遠缺 l2Flow30m 而無限重抓燒流量）
+                        # 歷史回補只檢核有量日K的 10格 l2Amt 是否齊全（已有則絕對跳過，無量停牌日亦跳過，徹底杜絕無限重抓）
                         if not has_a10:
                             missing_bars.append(b)
                     if not missing_bars:
@@ -731,12 +736,10 @@ def main():
                 if p_codes:
                     print(f"[本輪補齊清單] {', '.join(p_codes[:40])}{' ...' if len(p_codes) > 40 else ''}")
 
-            # Step 1: 上市/上櫃普通股補滿 60 天
-            run_backfill_phase("Step 1: 上市櫃普通股 60日", common_codes, 60)
-            # Step 2: ETF 補滿 60 天
-            run_backfill_phase("Step 2: ETF 60日", etf_codes, 60)
-            # Step 3: 所有個股往回補滿 200 天歷史
-            run_backfill_phase(f"Step 3: 全市場 {hist_target}日歷史", common_codes + etf_codes, hist_target)
+            # Step 1: 上市/上櫃普通股依熱門/大動作活躍排序，直接單階段補滿 hist_target（預設 200 交易日）
+            run_backfill_phase(f"Step 1: 上市櫃熱門優先直補 {hist_target}日", common_codes, hist_target)
+            # Step 2: ETF 依熱門活躍排序，直接補滿 hist_target（預設 200 交易日）
+            run_backfill_phase(f"Step 2: ETF 熱門優先直補 {hist_target}日", etf_codes, hist_target)
 
         # 寫出 orderflow.json
         tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
