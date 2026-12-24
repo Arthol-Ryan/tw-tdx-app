@@ -3601,29 +3601,31 @@
       let validDays = 0;
       let bigValidDays = 0;
 
-      // 自動判斷是否為高價/權值股（最新收盤 >= 500 或近 20 日均成交額 >= 20 億）：
-      // 若資料具備 5 檔 l2Amt(10格)，權值股自動改用 >=300萬(前2檔)當大戶線，一般股用 >=100萬(前3檔)
-      let recentTurnSum = 0, recentTurnCnt = 0;
-      for (let i = Math.max(0, n - 20); i < n; i++) {
+      // 逐日滾動判斷是否為高價/權值股（消除前視偏差：第 i 日只用截至當日的收盤 >= 500 或前 20 日均成交額 >= 20 億）
+      const turnDaily = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
         const rb = allBars[i] || {};
-        const tAmt = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
+        turnDaily[i] = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
           ? rb.l2DenomAmt
           : (Number(rb.close || 0) * Number(rb.volume || 0) * 1000);
-        if (tAmt > 0) { recentTurnSum += tAmt; recentTurnCnt++; }
       }
-      const latestClose = n > 0 ? Number((allBars[n - 1] || {}).close || 0) : 0;
-      const avgTurn20 = recentTurnCnt > 0 ? (recentTurnSum / recentTurnCnt) : 0;
-      const isHeavyStock = (latestClose >= 500 || avgTurn20 >= 2e9);
+      let rollTurnSum = 0, rollTurnCnt = 0;
+      let isHeavyStock = false;
       let has5Tier = false;
 
       for (let i = 0; i < n; i++) {
+        if (turnDaily[i] > 0) { rollTurnSum += turnDaily[i]; rollTurnCnt++; }
+        if (i >= 20 && turnDaily[i - 20] > 0) { rollTurnSum -= turnDaily[i - 20]; rollTurnCnt--; }
         const b = allBars[i] || {};
+        const avgT20 = rollTurnCnt > 0 ? (rollTurnSum / rollTurnCnt) : 0;
+        const heavyToday = (Number(b.close || 0) >= 500 || avgT20 >= 2e9);
+        if (i === n - 1) isHeavyStock = heavyToday;
         if (typeof b.l2BigNet === 'number' && isFinite(b.l2BigNet)) curBigNet[i] = b.l2BigNet;
         let bNetAmt = null;
         if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
           has5Tier = true;
           const a = b.l2Amt;
-          bNetAmt = isHeavyStock
+          bNetAmt = heavyToday
             ? ((a[0] + a[1]) - (a[5] + a[6]))               // >= 300萬 (500萬+ + 300-500萬)
             : ((a[0] + a[1] + a[2]) - (a[5] + a[6] + a[7])); // >= 100萬 (500萬+ + 300-500萬 + 100-300萬)
         } else if (typeof b.l2BigNetAmt === 'number' && isFinite(b.l2BigNetAmt)) {
@@ -3725,46 +3727,72 @@
       return capYi > 0 ? capYi * 10000 : 0; // 1億股本 = 10,000張
     }
 
+    function getStockFloatInfo(stock) {
+      const totalLots = getStockTotalLots(stock);
+      const code = stock && stock.code ? String(stock.code) : '';
+      const lockObj = (window._insiderLockup && window._insiderLockup.stocks && code)
+        ? window._insiderLockup.stocks[code] : null;
+      const rawLockLots = lockObj ? Number(lockObj.lots || 0) : 0;
+      if (totalLots > 0 && rawLockLots > 0) {
+        const lockRatio = Math.min(0.80, Math.max(0, rawLockLots / totalLots));
+        return {
+          totalLots,
+          lockLots: rawLockLots,
+          floatLots: Math.max(totalLots * 0.20, totalLots * (1 - lockRatio)),
+          lockPct: +(lockRatio * 100).toFixed(1),
+          hasLockup: true
+        };
+      }
+      return { totalLots, lockLots: 0, floatLots: totalLots, lockPct: 0, hasLockup: false };
+    }
+
     function computeTianyanChipSeries(stock, allBars, deductDayTrade = true) {
       const n = (allBars || []).length;
       const level = new Array(n).fill(null);
       const ma20 = new Array(n).fill(null);
       let validDays = 0;
 
-      // 權值/高價股判斷（收盤 >= 500 或近20期均額 >= 20億 -> 主力取 >=300萬，一般股取 >=100萬）
-      let recentTurnSum = 0, recentTurnCnt = 0;
-      for (let i = Math.max(0, n - 20); i < n; i++) {
+      // 逐日滾動判斷權值/高價股（消除前視偏差：第 i 日只看截至當日收盤 >= 500 或前 20 日均額 >= 20 億）
+      const turnDaily = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
         const rb = allBars[i] || {};
-        const tAmt = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
+        turnDaily[i] = (typeof rb.l2DenomAmt === 'number' && rb.l2DenomAmt > 0)
           ? rb.l2DenomAmt
           : (Number(rb.close || 0) * Number(rb.volume || 0) * 1000);
-        if (tAmt > 0) { recentTurnSum += tAmt; recentTurnCnt++; }
       }
-      const latestClose = n > 0 ? Number((allBars[n - 1] || {}).close || 0) : 0;
-      const avgTurn20 = recentTurnCnt > 0 ? (recentTurnSum / recentTurnCnt) : 0;
-      const isHeavyStock = (latestClose >= 500 || avgTurn20 >= 2e9);
-      const totalLots = getStockTotalLots(stock);
+      let rollTurnSum = 0, rollTurnCnt = 0;
+      let isHeavyStock = false;
 
-      // 換手率動力學衰減引擎：POS_ALL = DMA((ZL_NET / AMOUNT) * 100, HS)
+      // 新版（deductDayTrade=true）改用扣 MOPS 董監及大股東鎖倉後的自由流通張數；舊版（總換手對照組）維持總股本
+      const floatInfo = getStockFloatInfo(stock);
+      const baseLots = deductDayTrade ? floatInfo.floatLots : floatInfo.totalLots;
+
+      // 換手率動力學衰減引擎：POS_ALL = DMA(clamp((ZL_NET / AMOUNT) * 100, -85, 85), HS)
       let posPrev = 0;
       for (let i = 0; i < n; i++) {
+        if (turnDaily[i] > 0) { rollTurnSum += turnDaily[i]; rollTurnCnt++; }
+        if (i >= 20 && turnDaily[i - 20] > 0) { rollTurnSum -= turnDaily[i - 20]; rollTurnCnt--; }
         const b = allBars[i] || {};
         const c = Number(b.close || 0);
         const vol = Number(b.volume || 0);
+        const avgT20 = rollTurnCnt > 0 ? (rollTurnSum / rollTurnCnt) : 0;
+        const heavyToday = (c >= 500 || avgT20 >= 2e9);
+        if (i === n - 1) isHeavyStock = heavyToday;
+
         let denom = 0, zlBuy = 0, zlSell = 0, hasL2 = false;
         if (Array.isArray(b.l2Amt) && b.l2Amt.length === 10) {
           const a = b.l2Amt;
           for (let k = 0; k < 10; k++) denom += Number(a[k] || 0);
           if (!(denom > 0) && typeof b.l2DenomAmt === 'number' && b.l2DenomAmt > 0) denom = b.l2DenomAmt;
-          zlBuy = isHeavyStock
+          zlBuy = heavyToday
             ? (Number(a[0] || 0) + Number(a[1] || 0))
             : (Number(a[0] || 0) + Number(a[1] || 0) + Number(a[2] || 0));
-          zlSell = isHeavyStock
+          zlSell = heavyToday
             ? (Number(a[5] || 0) + Number(a[6] || 0))
             : (Number(a[5] || 0) + Number(a[6] || 0) + Number(a[7] || 0));
           if (denom > 0 && (zlBuy + zlSell) > 0) hasL2 = true;
         }
-        const freeCap = (totalLots > 0 && c > 0) ? (totalLots * 1000 * c) : 0;
+        const freeCap = (baseLots > 0 && c > 0) ? (baseLots * 1000 * c) : 0;
         const dtAmt = (typeof b.dayTradeAmt === 'number' && b.dayTradeAmt > 0) ? b.dayTradeAmt : 0;
         const dtVol = (typeof b.dayTradeVol === 'number' && b.dayTradeVol > 0) ? b.dayTradeVol : 0;
         let hsRaw = 0.01;
@@ -3775,14 +3803,15 @@
             else if (vol > 0 && dtVol > 0) effDenom = Math.max(denom * 0.15, denom * (1 - Math.min(0.85, dtVol / vol)));
           }
           hsRaw = effDenom / freeCap;
-        } else if (totalLots > 0 && vol > 0) {
+        } else if (baseLots > 0 && vol > 0) {
           const effVol = (deductDayTrade && dtVol > 0) ? Math.max(vol * 0.15, vol - dtVol) : vol;
-          hsRaw = effVol / totalLots;
+          hsRaw = effVol / baseLots;
         }
         const hs = Math.min(Math.max(hsRaw, 0.0001), 0.99);
 
         if (hasL2) {
-          const zlR = ((zlBuy - zlSell) / denom) * 100;
+          const rawZlR = ((zlBuy - zlSell) / denom) * 100;
+          const zlR = deductDayTrade ? Math.max(-85, Math.min(85, rawZlR)) : rawZlR;
           posPrev = hs * zlR + (1 - hs) * posPrev;
           level[i] = posPrev;
           validDays++;
@@ -3800,7 +3829,7 @@
       }
 
       const bigLabel = isHeavyStock ? '300萬' : '100萬';
-      return { level, ma20, validDays, bigLabel };
+      return { level, ma20, validDays, bigLabel, lockPct: floatInfo.lockPct, hasLockup: floatInfo.hasLockup };
     }
 
     function computeInstBigSeries(stock, allBars, bigMin, smallMax) {
@@ -4771,11 +4800,11 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
-              { id: 'TIANYAN', name: '加權天眼 (金額加權+均20)' },
-              { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (留倉加權+均20)' },
+              { id: 'TIANYAN', name: '加權天眼 (舊·總額加權+均20)' },
+              { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (新·留倉加權+均20)' },
               { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
-              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (淨換手DMA水位+均20)' },
-              { id: 'TIANYAN_CHIP_GROSS', name: '天眼籌碼-總換手 (DMA水位+均20)' },
+              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (新·自由流通淨換手DMA)' },
+              { id: 'TIANYAN_CHIP_GROSS', name: '天眼籌碼-總換手 (舊·總股本總換手DMA)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -5269,6 +5298,18 @@
           if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
         }
       } catch (e) { /* 靜默退回原有估算 */ }
+    }
+
+    async function loadInsiderLockup() {
+      try {
+        const resp = await fetch('data/insider_lockup.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return;
+        const json = await resp.json();
+        if (json && json.stocks) {
+          window._insiderLockup = json;
+          if (typeof drawChart === 'function') drawChart();
+        }
+      } catch (e) { /* 靜默退回總股本 */ }
     }
 
     async function loadSubSectors() {
@@ -7431,7 +7472,7 @@
             // 天眼籌碼（DMA持倉水位）：淨換手(扣當沖) 或 總換手(不扣當沖) + 黃色MA20
             const _deductDT = slotType === 'TIANYAN_CHIP';
             const _chipTitle = _deductDT ? '天眼籌碼' : '天眼籌碼(總)';
-            const _chipTag = _deductDT ? '淨換手DMA' : '總換手DMA';
+            const _chipTagBase = _deductDT ? '自由淨換手' : '總換手DMA';
             const ch = computeTianyanChipSeries(s, _tyBars, _deductDT);
             const curLv = ch.level[gIdx];
             const curM20 = ch.ma20[gIdx];
@@ -7444,7 +7485,7 @@
               drawSubHeader(
                 top,
                 _chipTitle,
-                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${_chipTag}·${ch.bigLabel}+)${_liveChipTag}`
+                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${_chipTagBase}${(_deductDT && ch.hasLockup) ? '·鎖' + ch.lockPct + '%' : ''}·${ch.bigLabel}+)${_liveChipTag}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -8620,7 +8661,7 @@
             // 天眼籌碼（DMA持倉水位）：淨換手(扣當沖) 或 總換手(不扣當沖) + 黃色MA20
             const _deductDT = slotType === 'TIANYAN_CHIP';
             const _chipTitle = _deductDT ? '天眼籌碼' : '天眼籌碼(總)';
-            const _chipTag = _deductDT ? '淨換手DMA' : '總換手DMA';
+            const _chipTagBase = _deductDT ? '自由淨換手' : '總換手DMA';
             const ch = computeTianyanChipSeries(s, _tyBars, _deductDT);
             const curLv = ch.level[gIdx];
             const curM20 = ch.ma20[gIdx];
@@ -8633,7 +8674,7 @@
               drawSubHeader(
                 top,
                 _chipTitle,
-                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${_chipTag}·${ch.bigLabel}+)${_liveChipTag}`
+                `主力水位:${curLv !== null ? curLv.toFixed(2) : '-'}${arrArrowTxt(ch.level, gIdx)}  水位MA20:${curM20 !== null ? curM20.toFixed(2) : '-'}${arrArrowTxt(ch.ma20, gIdx)}  (${_chipTagBase}${(_deductDT && ch.hasLockup) ? '·鎖' + ch.lockPct + '%' : ''}·${ch.bigLabel}+)${_liveChipTag}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -14161,6 +14202,7 @@
       loadIntradaySnapshot();
       loadSubSectors();
       loadRealOrderFlow();
+      loadInsiderLockup();
       setInterval(() => { if (isTwTradingHours() && activeTabId() === 'panelHome') loadIntradaySnapshot(); }, 60000);
       // Free TWSE index polling (ZERO Fugle quota!) every 12s on Home tab during trading hours
       liveHomeIdxTimer = setInterval(() => {
