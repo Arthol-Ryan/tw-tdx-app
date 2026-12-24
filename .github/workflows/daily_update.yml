@@ -36,6 +36,8 @@ jobs:
         env:
           FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
         run: python scripts/sync_fugle_l2.py
+      - name: Sync MOPS monthly insider & director lock-up shares
+        run: python3 scripts/sync_insider_lockup.py
       - name: Precompute full-market screener & sync TWSE events news
         run: python3 scripts/build_screener.py
       - name: 自動更新 GitHub Pages 資料庫
