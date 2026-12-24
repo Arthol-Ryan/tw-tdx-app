@@ -576,8 +576,8 @@ def main():
                     latest_date_seen = dt
                 has_amt10 = isinstance(last_b.get("l2Amt"), list) and len(last_b["l2Amt"]) == 10
                 f5_s0 = sdata.get("l2Flow5m") if isinstance(sdata.get("l2Flow5m"), dict) else {}
-                has_l2 = has_amt10 and (dt in f5_s0)
                 need_candles = (code in priority_set)
+                has_l2 = (has_amt10 and (dt in f5_s0)) if need_candles else has_amt10
                 if has_l2 and not force and (not need_candles or code in stocks_of_out):
                     s0_skip += 1
                     continue
@@ -601,7 +601,14 @@ def main():
                 except Exception:
                     pass
                 time.sleep(0.21)
-            print(f"[Step 0 完成] 新增當日 {s0_ok} 檔 / 已有略過 {s0_skip} 檔")
+            print(f"[Step 0 完成] 新增當日 {s0_ok} 檔 / 已有略過 {s0_skip} 檔 (最新日K={latest_date_seen})")
+
+            # 硬性保護：平日若當日日K尚未寫入 (daily_update 17:30 尚未完成)，回補前強制保留至少 180 MB 給今日全市場 Step 0
+            tw_now_guard = datetime.now(TW_TZ)
+            tw_today_str = tw_now_guard.strftime("%Y-%m-%d")
+            if tw_now_guard.weekday() < 5 and latest_date_seen < tw_today_str and safe_rem_mb < 180.0:
+                print(f"[流量鎖保護] 今日({tw_today_str})日K尚未寫入(目前最新={latest_date_seen})，強制將回補安全緩衝由 {safe_rem_mb:.0f} MB 提高至 180 MB，確保留足當日全市場流量！")
+                safe_rem_mb = 180.0
 
             # Helper for progressive backfill phases
             def run_backfill_phase(label: str, codes_list: list[str], target_days: int):
