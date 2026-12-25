@@ -1422,6 +1422,24 @@ def main() -> None:
                 twse_to_yi = round(to_float(fmt_rows[-1][2]) / 1e8, 2)
                 taiex_close = round(to_float(fmt_rows[-1][4]), 2) or taiex_close
                 taiex_diff = round(to_float(fmt_rows[-1][5]), 2)
+                # 若 Yahoo ^TWII 落後證交所最新交易日，自動將 FMTQIK 最新收盤補入 twii_bars
+                _roc = str(fmt_rows[-1][0] or "").strip().split("/")
+                if len(_roc) == 3 and taiex_close > 0:
+                    _fmt_dt = f"{int(_roc[0]) + 1911:04d}-{int(_roc[1]):02d}-{int(_roc[2]):02d}"
+                    if not twii_bars or str(twii_bars[-1].get("date") or "") < _fmt_dt:
+                        _prev_c = round(taiex_close - taiex_diff, 2) if taiex_diff else taiex_close
+                        twii_bars.append({
+                            "date": _fmt_dt,
+                            "open": _prev_c,
+                            "high": max(_prev_c, taiex_close),
+                            "low": min(_prev_c, taiex_close),
+                            "close": taiex_close,
+                            "rawOpen": _prev_c,
+                            "rawHigh": max(_prev_c, taiex_close),
+                            "rawLow": min(_prev_c, taiex_close),
+                            "rawClose": taiex_close,
+                            "volume": int(round(twse_to_yi)),
+                        })
             if len(fmt_rows) >= 2:
                 twse_prev_to_yi = round(to_float(fmt_rows[-2][2]) / 1e8, 2)
         except Exception:

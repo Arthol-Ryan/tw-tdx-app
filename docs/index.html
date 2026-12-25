@@ -5737,16 +5737,17 @@
       let _compactSrcTxt = s.source || '盤後基準';
       let _compactSrcCol = '#94a3b8';
       let _compactSrcBg = 'rgba(148,163,184,0.12)';
-      if (s._isLive && _lastDForHdr === _twNowD) {
+      if (s._isLive && _lastDForHdr === _twNowD && isTwTradingDay(_twNowD)) {
         const _openNow = (typeof isTwTradingHours === 'function') && isTwTradingHours();
-        const _srcName = s._liveSource === 'fugle' ? 'Fugle' : 'TWSE';
         const _md = _lastDForHdr.slice(5);
         const _tLbl = _lastTime || (_openNow ? '' : '13:30');
         _compactSrcTxt = `${_md}${_tLbl ? ' ' + _tLbl : ''}${_openNow ? '●' : ''}`;
         _compactSrcCol = _openNow ? '#2dd4bf' : '#7dd3fc';
         _compactSrcBg = _openNow ? 'rgba(45,212,191,0.12)' : 'rgba(125,211,252,0.12)';
       } else if (_lastDForHdr) {
-        _compactSrcTxt = `${_lastDForHdr.slice(5)} 盤後`;
+        _compactSrcTxt = `${_lastDForHdr.slice(5)} 13:30`;
+        _compactSrcCol = '#7dd3fc';
+        _compactSrcBg = 'rgba(125,211,252,0.12)';
       }
       const bars = getBarsForTimeframe(s, '1d', isAdjusted);
       const last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
@@ -11649,14 +11650,18 @@
           _spPairs = _liveSp.pts.map(p => [Number(p[0]), Number(p[1])]).filter(p => Number.isFinite(p[1]) && p[1] > 0);
           if (Number(_liveSp.prevClose) > 0) _spPrevC = Number(_liveSp.prevClose);
         }
-        // 2) 次之使用本機已載入的今日 intraday1m
-        if (!_spPairs.length && s && s.intraday1m && _twTodayW && Array.isArray(s.intraday1m[_twTodayW]) && s.intraday1m[_twTodayW].length >= 1) {
-          _spPairs = s.intraday1m[_twTodayW].map(c => {
-            const tm = String(c[0] || '').split(':');
-            const m = (tm.length >= 2) ? (parseInt(tm[0], 10) * 60 + parseInt(tm[1], 10) - 540) : 0;
-            return [Math.max(0, Math.min(270, m)), Number(c[1] || 0)];
-          }).filter(p => Number.isFinite(p[1]) && p[1] > 0);
-          if (Number(s._livePrevClose) > 0) _spPrevC = Number(s._livePrevClose);
+        // 2) 次之使用本機已載入的 intraday1m（盤中限今日；盤後／休市日自動取最後交易日）
+        if (!_spPairs.length && s && s.intraday1m) {
+          const _iKeys = Object.keys(s.intraday1m).filter(k => Array.isArray(s.intraday1m[k]) && s.intraday1m[k].length >= 1).sort();
+          const _pickD = _inTradeW ? (_iKeys.includes(_twTodayW) ? _twTodayW : '') : (_iKeys.length ? _iKeys[_iKeys.length - 1] : '');
+          if (_pickD) {
+            _spPairs = s.intraday1m[_pickD].map(c => {
+              const tm = String(c[0] || '').split(':');
+              const m = (tm.length >= 2) ? (parseInt(tm[0], 10) * 60 + parseInt(tm[1], 10) - 540) : 0;
+              return [Math.max(0, Math.min(270, m)), Number(c[1] || 0)];
+            }).filter(p => Number.isFinite(p[1]) && p[1] > 0);
+            if (_pickD === _twTodayW && Number(s._livePrevClose) > 0) _spPrevC = Number(s._livePrevClose);
+          }
         }
         // 3) 盤後（或 orderflow.json 確為今日）才使用永豐 orderflow / bars5m
         const _sjObj = window._realOrderFlow && window._realOrderFlow.stocks && window._realOrderFlow.stocks[code];
@@ -11674,10 +11679,20 @@
             }
           }
         }
-        // 4) 盤中剛開盤或 /sparklines 載入前：用今日現價畫即時小段，不顯示昨天舊線
+        // 4) 盤中剛開盤或 /sparklines 載入前：用今日現價畫即時小段；休市／盤後尚未載入分時則用最後交易日 OHLC 走勢輪廓（絕不畫假 0% 橫直線）
         if (!_spPairs.length && _inTradeW && q.close > 0) {
           const _op = (s && Number(s._liveOpen) > 0) ? Number(s._liveOpen) : q.close;
           _spPairs = [[0, _op], [_curMinW, q.close]];
+        } else if (!_spPairs.length && !_inTradeW && s && Array.isArray(s.dailyBars) && s.dailyBars.length >= 1) {
+          const _lb = s.dailyBars[s.dailyBars.length - 1];
+          const _pb = s.dailyBars.length >= 2 ? s.dailyBars[s.dailyBars.length - 2] : null;
+          const _o = Number(_lb.open || _lb.close || 0), _h = Number(_lb.high || _o), _l = Number(_lb.low || _o), _c = Number(_lb.close || _o);
+          if (_c > 0) {
+            _spPairs = (_c >= _o)
+              ? [[0, _o], [85, _l], [190, _h], [270, _c]]
+              : [[0, _o], [85, _h], [190, _l], [270, _c]];
+            if (_pb && Number(_pb.close) > 0) _spPrevC = Number(_pb.close);
+          }
         }
         // 若盤中只有 1 個點（例如 09:00 剛開盤），補一個起點讓線段可見
         if (_spPairs.length === 1) {
@@ -13938,19 +13953,39 @@
       try { localStorage.setItem(LIVE_CFG_KEY, JSON.stringify(liveWorkerCfg)); } catch (e) {}
     }
 
+    // 臺灣證券交易所 2026–2027 國定休市日表（不含例行週六日）
+    const TW_MARKET_HOLIDAYS = new Set([
+      // 2026
+      '2026-01-01', '2026-02-12', '2026-02-13', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20',
+      '2026-02-27', '2026-04-03', '2026-04-06', '2026-05-01', '2026-06-19', '2026-09-25', '2026-09-28',
+      '2026-10-09', '2026-10-26', '2026-12-25',
+      // 2027
+      '2027-01-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10',
+      '2027-03-01', '2027-04-05', '2027-04-06', '2027-04-30', '2027-06-09', '2027-09-15', '2027-09-28',
+      '2027-10-11', '2027-10-25', '2027-12-24'
+    ]);
+    function isTwTradingDay(dateStr) {
+      const dStr = dateStr || getTwTodayStr();
+      if (!dStr || TW_MARKET_HOLIDAYS.has(dStr)) return false;
+      const parts = dStr.split('-').map(Number);
+      if (parts.length !== 3) return false;
+      const wd = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+      return wd !== 0 && wd !== 6;
+    }
     function isTwMarketDayStarted() {
+      const dStr = getTwTodayStr();
+      if (!isTwTradingDay(dStr)) return false;
       const now = new Date();
       const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
       const tw = new Date(utcMs + 8 * 3600000);
-      if (tw.getDay() === 0 || tw.getDay() === 6) return false;
       return (tw.getHours() * 60 + tw.getMinutes()) >= 540;
     }
     function isTwTradingHours() {
+      const dStr = getTwTodayStr();
+      if (!isTwTradingDay(dStr)) return false;
       const now = new Date();
       const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
       const tw = new Date(utcMs + 8 * 3600000);
-      const day = tw.getDay();
-      if (day === 0 || day === 6) return false;
       const mins = tw.getHours() * 60 + tw.getMinutes();
       return mins >= 540 && mins <= 815; // 09:00 ~ 13:35
     }
@@ -13984,11 +14019,28 @@
 
     function applyLiveQuoteToStock(s, q, twToday) {
       if (!s || !q || !(Number(q.price) > 0)) return false;
+      const rawQDate = (q.date && /^\d{4}-\d{2}-\d{2}/.test(String(q.date))) ? String(q.date).slice(0, 10) : '';
+      const effDate = rawQDate || twToday || getTwTodayStr();
+      // 非交易日（例假日／國定休市日）絕不寫入假今日報價與假K棒
+      if (!isTwTradingDay(effDate)) return false;
       const px = Number(q.price);
       const op = Number(q.open || 0);
       const hi = Number(q.high || 0);
       const lo = Number(q.low || 0);
       const vol = Math.max(0, Number(q.volume || 0));
+      if (Array.isArray(s.dailyBars) && s.dailyBars.length) {
+        const lastChk = s.dailyBars[s.dailyBars.length - 1];
+        // 防颱風假／未列休市日：若即時報價與前一根真實日K完全一致，視為昨日舊報價，絕不造假新日K
+        if (String(lastChk.date || '') < effDate &&
+            Math.abs(px - Number(lastChk.rawClose || lastChk.close || 0)) < 1e-4 &&
+            (op <= 0 || Math.abs(op - Number(lastChk.rawOpen || lastChk.open || 0)) < 1e-4) &&
+            (hi <= 0 || Math.abs(hi - Number(lastChk.rawHigh || lastChk.high || 0)) < 1e-4) &&
+            (lo <= 0 || Math.abs(lo - Number(lastChk.rawLow || lastChk.low || 0)) < 1e-4) &&
+            (vol === 0 || vol === Number(lastChk.volume || 0))) {
+          return false;
+        }
+      }
+      twToday = effDate;
       s.price = px;
       if (q.changePercent != null) s.change_pct = Number(q.changePercent);
       s._isLive = true;
