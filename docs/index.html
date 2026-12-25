@@ -1968,11 +1968,14 @@
             <button id="snapLdBtn" type="button" style="background:rgba(16,185,129,0.2);color:#a7f3d0;border:1px solid #10b981;border-radius:999px;padding:2px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;">跌停 -</button>
           </div>
         </div>
-        <!-- 下方：熱門類股熱力圖 -->
+        <!-- 下方：熱門類股 / 實戰細分熱力圖 -->
         <div class="home-block">
-          <div class="home-block-head">
-            <span style="display:inline-flex;align-items:baseline;gap:6px;min-width:0;">
-              <span style="font-weight:800;">🔥 熱門類股</span>
+          <div class="home-block-head" style="gap:6px;flex-wrap:wrap;">
+            <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+              <span style="display:inline-flex;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:2px;gap:2px;">
+                <button id="hmModeThemeBtn" type="button" style="border:none;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;background:rgba(245,158,11,0.22);color:#fbbf24;">🔥 實戰細分</button>
+                <button id="hmModeSectorBtn" type="button" style="border:none;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;cursor:pointer;background:transparent;color:#94a3b8;">大類股</button>
+              </span>
               <span class="sub" id="hmCount"></span>
             </span>
             <span id="hmDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">--</span>
@@ -5504,6 +5507,7 @@
         const json = await resp.json();
         if (json && (json.sector_to_groups || json.stock_tags)) {
           window._subSectorsData = json;
+          if (typeof renderHomeSectorHeatmap === 'function') renderHomeSectorHeatmap();
         }
       } catch (e) { /* 靜默退回官方大類 */ }
     }
@@ -5531,6 +5535,7 @@
           id: g.id,
           name: g.name,
           chain: g.chain || '',
+          hot: !!g.hot,
           codes: g.codes || [],
           cnt,
           avgPct,
@@ -5539,6 +5544,78 @@
           limitUp,
         };
       }).filter(g => g.cnt > 0);
+    }
+
+    function getHotThemeStats() {
+      const data = window._subSectorsData;
+      const themes = (data && Array.isArray(data.hot_themes)) ? data.hot_themes : [];
+      return themes.map(t => {
+        const codeSet = new Set(t.codes || []);
+        let sum = 0, cnt = 0, up = 0, dn = 0, limitUp = 0;
+        Object.values(stockDB).forEach(s => {
+          if (!s || s.isIndex || s.isSector || !codeSet.has(String(s.code))) return;
+          const q = getStockLatestQuote(s);
+          if (!q.hasPct) return;
+          sum += q.pct;
+          cnt += 1;
+          if (q.pct >= 9.5) limitUp += 1;
+          if (q.pct > 0.001) up += 1;
+          else if (q.pct < -0.001) dn += 1;
+        });
+        return {
+          id: t.id,
+          name: t.name,
+          sector: t.sector,
+          codes: t.codes || [],
+          cnt,
+          avgPct: cnt > 0 ? sum / cnt : 0,
+          up,
+          dn,
+          limitUp,
+          hot: true,
+        };
+      }).filter(t => t.cnt > 0);
+    }
+
+    function openAllHotThemesModal() {
+      const themes = getHotThemeStats().sort((a, b) => b.avgPct - a.avgPct);
+      if (!themes.length) return;
+      const titleEl = document.getElementById('subSecModalTitle');
+      const statsEl = document.getElementById('subSecModalStats');
+      const gridEl = document.getElementById('subSecGrid');
+      const modal = document.getElementById('subSectorModal');
+      const kBtn = document.getElementById('subSecOpenKBtn');
+      const allBtn = document.getElementById('subSecOpenAllBtn');
+      if (titleEl) titleEl.textContent = `🔥 實戰輪動細分族群 (${themes.length} 類)`;
+      const upCnt = themes.filter(t => t.avgPct > 0.001).length;
+      const dnCnt = themes.filter(t => t.avgPct < -0.001).length;
+      if (statsEl) {
+        statsEl.innerHTML = `上漲 <b class="tdx-up">${upCnt}</b> 類 · 下跌 <b class="tdx-dn">${dnCnt}</b> 類｜點擊直接看細產業 K 線與龍頭`;
+      }
+      if (gridEl) {
+        gridEl.innerHTML = themes.map((t, idx) => {
+          const dirCls = t.avgPct > 0.001 ? 'is-up' : (t.avgPct < -0.001 ? 'is-dn' : '');
+          const pctCls = t.avgPct > 0.001 ? 'tdx-up' : (t.avgPct < -0.001 ? 'tdx-dn' : '');
+          const pctTxt = `${t.avgPct > 0 ? '+' : ''}${t.avgPct.toFixed(2)}%`;
+          return `<div class="subsec-tile ${dirCls}" data-tidx="${idx}">
+            <div class="subsec-nm">${t.name}</div>
+            <div class="subsec-meta">
+              <span class="subsec-cnt">${t.cnt} 檔 · 漲${t.up}/跌${t.dn}</span>
+              <span class="subsec-pct ${pctCls}">${pctTxt}</span>
+            </div>
+          </div>`;
+        }).join('');
+        gridEl.querySelectorAll('.subsec-tile').forEach(el => {
+          el.addEventListener('click', () => {
+            const t = themes[Number(el.dataset.tidx)];
+            if (modal) modal.classList.remove('open');
+            if (t) openSectorPage(t.sector, t);
+          });
+        });
+      }
+      if (kBtn) kBtn.style.display = 'none';
+      if (allBtn) allBtn.style.display = 'none';
+      if (modal) modal.classList.add('open');
     }
 
     function getSubTagsForStock(code) {
@@ -5570,11 +5647,18 @@
           : '｜點選細項看成分股';
         statsEl.innerHTML = `大類均漲 <b class="${pctCls}">${st.avgPct >= 0 ? '+' : ''}${st.avgPct.toFixed(2)}%</b> · 共 ${st.count} 檔${hint}`;
       }
-      // 排序：個股所屬族群優先，其餘依漲跌幅由高到低
+      const _kBtnRestore = document.getElementById('subSecOpenKBtn');
+      const _allBtnRestore = document.getElementById('subSecOpenAllBtn');
+      if (_kBtnRestore) _kBtnRestore.style.display = '';
+      if (_allBtnRestore) _allBtnRestore.style.display = '';
+      // 排序：個股所屬族群優先，其次實戰輪動細分，其餘依漲跌幅由高到低
       groups.sort((a, b) => {
         const am = myTags.has(a.name) ? 1 : 0;
         const bm = myTags.has(b.name) ? 1 : 0;
         if (am !== bm) return bm - am;
+        const ah = a.hot ? 1 : 0;
+        const bh = b.hot ? 1 : 0;
+        if (ah !== bh) return bh - ah;
         return b.avgPct - a.avgPct;
       });
       if (gridEl) {
@@ -5583,8 +5667,9 @@
           const dirCls = g.avgPct > 0.001 ? 'is-up' : (g.avgPct < -0.001 ? 'is-dn' : '');
           const pctCls = g.avgPct > 0.001 ? 'tdx-up' : (g.avgPct < -0.001 ? 'tdx-dn' : '');
           const pctTxt = `${g.avgPct > 0 ? '+' : ''}${g.avgPct.toFixed(2)}%`;
+          const hotBadge = g.hot ? '<span style="font-size:0.58rem;padding:1px 4px;border-radius:4px;background:rgba(245,158,11,0.18);color:#fbbf24;margin-left:4px;font-weight:700;">🔥實戰</span>' : '';
           return `<div class="subsec-tile ${dirCls} ${isMine ? 'is-mine' : ''}" data-sub="${g.name}">
-            <div class="subsec-nm">${g.name}${isMine ? '<span class="subsec-mine-badge">目前個股</span>' : ''}</div>
+            <div class="subsec-nm">${g.name}${hotBadge}${isMine ? '<span class="subsec-mine-badge">目前個股</span>' : ''}</div>
             <div class="subsec-meta">
               <span class="subsec-cnt">${g.cnt} 檔 · 漲${g.up}/跌${g.dn}</span>
               <span class="subsec-pct ${pctCls}">${pctTxt}</span>
@@ -11852,10 +11937,32 @@
         box.innerHTML = '<div style="font-size:0.76rem;color:var(--muted);padding:12px 4px;text-align:center;">類股資料載入中…</div>';
         return;
       }
-      if (cntEl) cntEl.textContent = `共 ${allSecs.length} 類股`;
+      const _tBtn = document.getElementById('hmModeThemeBtn');
+      const _sBtn = document.getElementById('hmModeSectorBtn');
+      if (typeof window._homeHmMode !== 'string') window._homeHmMode = 'theme';
+      if (_tBtn && !_tBtn.dataset.bound) {
+        _tBtn.dataset.bound = '1';
+        _tBtn.addEventListener('click', () => { window._homeHmMode = 'theme'; renderHomeSectorHeatmap(); });
+      }
+      if (_sBtn && !_sBtn.dataset.bound) {
+        _sBtn.dataset.bound = '1';
+        _sBtn.addEventListener('click', () => { window._homeHmMode = 'sector'; renderHomeSectorHeatmap(); });
+      }
 
-      const upSecs = allSecs.filter(x => x.avgPct > 0).sort((a, b) => b.avgPct - a.avgPct).slice(0, 10);
-      const dnRaw = allSecs.filter(x => x.avgPct < 0).sort((a, b) => a.avgPct - b.avgPct).slice(0, 10);
+      const hotThemes = (typeof getHotThemeStats === 'function') ? getHotThemeStats() : [];
+      const useTheme = window._homeHmMode === 'theme' && hotThemes.length > 0;
+      if (_tBtn && _sBtn) {
+        _tBtn.style.background = useTheme ? 'rgba(245,158,11,0.22)' : 'transparent';
+        _tBtn.style.color = useTheme ? '#fbbf24' : '#94a3b8';
+        _sBtn.style.background = !useTheme ? 'rgba(56,189,248,0.2)' : 'transparent';
+        _sBtn.style.color = !useTheme ? '#7dd3fc' : '#94a3b8';
+      }
+
+      const activeItems = useTheme ? hotThemes : allSecs;
+      if (cntEl) cntEl.textContent = useTheme ? `共 ${hotThemes.length} 細分` : `共 ${allSecs.length} 類股`;
+
+      const upSecs = activeItems.filter(x => x.avgPct > 0).sort((a, b) => b.avgPct - a.avgPct).slice(0, 10);
+      const dnRaw = activeItems.filter(x => x.avgPct < 0).sort((a, b) => a.avgPct - b.avgPct).slice(0, 10);
       // 綠區依通達信排版：左邊小跌(淺綠) → 右邊大跌(深綠)
       const dnRow1 = dnRaw.slice(5, 10).reverse();
       const dnRow2 = dnRaw.slice(0, 5).reverse();
@@ -11879,7 +11986,7 @@
       const renderTiles = (arr, styleFn) => arr.map(x => {
         const s = styleFn(x.avgPct);
         const pctTxt = `${x.avgPct > 0 ? '+' : ''}${x.avgPct.toFixed(2)}%`;
-        return `<div class="hm-tile" data-sec="${x.name}" style="${s}" title="${x.name} (${x.cnt}檔) ${pctTxt}">
+        return `<div class="hm-tile" data-sec="${x.name}" data-tid="${x.id || ''}" style="${s}" title="${x.name} (${x.cnt}檔) ${pctTxt}">
           <span class="hm-nm">${x.name}</span>
           <span class="hm-pct">${pctTxt}</span>
         </div>`;
@@ -11894,10 +12001,25 @@
         const cols = dnOrdered.length >= 5 ? '' : ` style="grid-template-columns:repeat(${dnOrdered.length},1fr);"`;
         out += `<div class="hm-grid-dn"${cols}>${renderTiles(dnOrdered, dnStyle)}</div>`;
       }
+      if (useTheme) {
+        out += `<button id="hmAllThemesBtn" type="button" style="width:100%;margin-top:6px;padding:6px 8px;border-radius:8px;border:1px solid rgba(245,158,11,0.3);background:rgba(245,158,11,0.1);color:#fbbf24;font-size:0.74rem;font-weight:700;cursor:pointer;">📋 查看全部 ${hotThemes.length} 個實戰細分族群（點選直接看 K 線與龍頭） ›</button>`;
+      }
       box.innerHTML = out;
-      box.querySelectorAll('.hm-tile').forEach(tile => {
-        tile.addEventListener('click', () => openSubSectorModal(tile.dataset.sec));
-      });
+      if (useTheme) {
+        const themeMap = Object.fromEntries(hotThemes.map(t => [t.id, t]));
+        box.querySelectorAll('.hm-tile').forEach(tile => {
+          tile.addEventListener('click', () => {
+            const t = themeMap[tile.dataset.tid];
+            if (t) openSectorPage(t.sector, t);
+          });
+        });
+        const allBtn = document.getElementById('hmAllThemesBtn');
+        if (allBtn) allBtn.addEventListener('click', openAllHotThemesModal);
+      } else {
+        box.querySelectorAll('.hm-tile').forEach(tile => {
+          tile.addEventListener('click', () => openSubSectorModal(tile.dataset.sec));
+        });
+      }
     }
 
     function renderHome() {
