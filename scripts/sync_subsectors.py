@@ -91,6 +91,8 @@ HOT_THEMES = [
     ("HT_PROBE", "探針卡/測試介面", "半導體業", [], ["6223", "6515", "6510", "6683", "6217", "3587", "3289"]),
     ("HT_CLEANROOM", "無塵室/廠務工程", "其他電子業", ["半導體業"], ["2404", "6196", "5536", "6139", "6691", "6667"]),
     ("HT_IP_ASIC", "IC設計IP/ASIC", "半導體業", [], ["3661", "3443", "3529", "3035", "6643", "6531", "6533", "2454"]),
+    ("HT_IC_DESIGN", "IC設計/驅動/電源管理", "半導體業", [], ["2379", "3034", "2454", "2458", "8016", "3592", "4961", "5269", "4966", "2436", "3545", "8081", "6138", "6415", "5274", "3227", "6202", "5471", "4919", "2401", "2363", "3041"]),
+    ("HT_POWER_SEMI", "功率半導體/二極體", "半導體業", [], ["2481", "5425", "8255", "3675", "8261", "6435", "5299", "3317", "2342", "2302", "3707", "3016"]),
     ("HT_LEADFRAME", "導線架/封測材料", "半導體業", ["電子零組件業"], ["2351", "5285", "6548", "3653", "8070"]),
     ("HT_COMPOUND", "化合物半導體/PA", "半導體業", ["通信網路業"], ["2455", "3105", "8086", "4991", "3016", "3707"]),
     ("HT_DRAM", "DRAM/利基型記憶體", "半導體業", [], ["2408", "2344", "2337", "3006", "6531", "5351"]),
@@ -307,11 +309,64 @@ def main():
         except Exception as e:
             print(f"[{cid}] {cname} ERROR: {e}")
 
+    # 2B. 補齊所有尚未被 47 條官網鏈或實戰族群覆蓋的普通股（確保非 ETF 100% 全涵蓋）
+    non_etf_stocks = [s for s in idx_data["stocks"] if s.get("market") != "ETF" and s.get("sector") != "ETF"]
+    non_etf_codes = {s["code"] for s in non_etf_stocks}
+    uncovered_by_sec: dict[str, list[str]] = {}
+    for s in non_etf_stocks:
+        if s["code"] not in stock_tags:
+            uncovered_by_sec.setdefault(s["sector"], []).append(s["code"])
+
+    fallback_name_map = {
+        "半導體業": "半導體其他IC/元件",
+        "生技醫療業": "生技醫材/新藥其他",
+        "居家生活": "居家生活綜合",
+        "農業科技業": "農業科技",
+        "汽車工業": "汽車零組件其他",
+        "運動休閒": "運動製鞋/健身其他",
+        "化學工業": "特化/化工其他",
+        "塑膠工業": "塑化原料其他",
+        "電機機械": "精密機械/電機其他",
+        "其他業": "其他綜合產業",
+    }
+    for sec, codes in sorted(uncovered_by_sec.items()):
+        codes = sorted(set(codes))
+        fb_name = fallback_name_map.get(sec, f"{sec.replace('業', '')}其他細分")
+        fb_id = f"FB_{abs(hash(sec)) % 100000:05d}"
+        add_group_to_sector(sector_to_groups, sec, fb_id, fb_name, "全市場補齊", codes, hot=False)
+        for c in codes:
+            stock_tags.setdefault(c, []).append(fb_name)
+
     # 排序：實戰輪動細分排最前，其餘依成分股數量由多到少
     for sec, lst in sector_to_groups.items():
         lst.sort(key=lambda x: (0 if x.get("hot") else 1, -len(x["codes"])))
 
-    # 3. 嚴格自動化驗收（零錯誤才寫檔）
+    # 建立全市場去重細分板塊清單（核心實戰板塊優先，其餘依所屬大類與檔數排列）
+    all_boards_out = []
+    seen_board_names = set()
+    for t in hot_themes_out:
+        all_boards_out.append({
+            "id": t["id"],
+            "name": t["name"],
+            "sector": t["sector"],
+            "codes": t["codes"],
+            "hot": True,
+        })
+        seen_board_names.add(t["name"])
+    for sec, lst in sorted(sector_to_groups.items()):
+        for g in lst:
+            if g["name"] in seen_board_names:
+                continue
+            seen_board_names.add(g["name"])
+            all_boards_out.append({
+                "id": g["id"],
+                "name": g["name"],
+                "sector": sec,
+                "codes": g["codes"],
+                "hot": False,
+            })
+
+    # 3. 嚴格自動化驗收（零錯誤 + 100% 普通股涵蓋才寫檔）
     bad_sectors = [s for s in sector_to_groups if s not in valid_sectors]
     assert not bad_sectors, f"Ghost sectors found: {bad_sectors}"
     bad_names = []
@@ -324,11 +379,24 @@ def main():
                 empty_groups.append((sec, g["name"]))
     assert not bad_names, f"Truncated/unclosed names found: {bad_names}"
     assert not empty_groups, f"Empty groups found: {empty_groups}"
+    covered_non_etf = non_etf_codes & set(stock_tags.keys())
+    still_missing = non_etf_codes - covered_non_etf
+    assert not still_missing, f"Uncovered non-ETF stocks remain: {len(still_missing)}"
+
+    coverage = {
+        "total_ordinary": len(non_etf_codes),
+        "covered_ordinary": len(covered_non_etf),
+        "pct": round(len(covered_non_etf) / max(1, len(non_etf_codes)) * 100.0, 2),
+        "hot_themes_count": len(hot_themes_out),
+        "all_boards_count": len(all_boards_out),
+    }
 
     payload = {
         "updated_at": tw_now,
-        "source": "ic.tpex.org.tw + curated_rotation_themes",
+        "source": "ic.tpex.org.tw + curated_rotation_themes (100% coverage)",
+        "coverage": coverage,
         "hot_themes": hot_themes_out,
+        "all_boards": all_boards_out,
         "sector_to_groups": sector_to_groups,
         "stock_tags": stock_tags,
         "chains": chains_meta,
@@ -338,7 +406,7 @@ def main():
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total_groups = sum(len(v) for v in sector_to_groups.values())
     print(f"\n✅ Verified & Saved {out_path} ({out_path.stat().st_size:,} bytes)")
-    print(f"Hot themes: {len(hot_themes_out)} | Official chains: {len(chains_meta)} | Mapped sectors: {len(sector_to_groups)} | Total groups: {total_groups} | Tagged stocks: {len(stock_tags)}")
+    print(f"Coverage: {coverage['covered_ordinary']}/{coverage['total_ordinary']} ({coverage['pct']}%) | Hot themes: {len(hot_themes_out)} | All boards: {len(all_boards_out)} | Official chains: {len(chains_meta)} | Mapped sectors: {len(sector_to_groups)}")
 
 
 if __name__ == "__main__":
