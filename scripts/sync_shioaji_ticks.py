@@ -16,6 +16,7 @@
 import json
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -396,6 +397,82 @@ def load_stock(stocks_dir: Path, code: str):
 
 
 
+
+DEFAULT_WATCHLIST_KV_URL = "https://tw-tdx-fugle.sunny22831775.workers.dev/kv/watchlist"
+
+
+def fetch_cloud_watchlist_priority(data_dir: Path) -> tuple[list[str], list[str]]:
+    """從 Cloudflare KV (/kv/watchlist) 自動讀取使用者自選股與追蹤板塊，展開為永豐最優先回補清單。"""
+    import urllib.request
+    kv_url = os.environ.get("WATCHLIST_KV_URL", DEFAULT_WATCHLIST_KV_URL).strip()
+    direct_codes: list[str] = []
+    expanded_board_names: list[str] = []
+    board_codes: list[str] = []
+    try:
+        req = urllib.request.Request(
+            kv_url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"},
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        users = (payload.get("data") or {}).get("users") or []
+        sub_data = None
+        idx_data = None
+        sub_path = data_dir / "subsectors.json"
+        idx_path = data_dir / "index.json"
+        for u in users:
+            for g in (u.get("groups") or []):
+                for raw in (g.get("codes") or []):
+                    item = str(raw or "").strip()
+                    if not item:
+                        continue
+                    if item.startswith("SUB:") and "::" in item:
+                        rest = item[4:]
+                        sec_nm, sub_nm = rest.split("::", 1)
+                        if sub_data is None and sub_path.exists():
+                            sub_data = json.loads(sub_path.read_text(encoding="utf-8"))
+                        if sub_data:
+                            matched = None
+                            for grp in (sub_data.get("sector_to_groups") or {}).get(sec_nm, []):
+                                if grp.get("name") == sub_nm:
+                                    matched = grp.get("codes") or []
+                                    break
+                            if not matched:
+                                for b in (sub_data.get("all_boards") or []):
+                                    if b.get("name") == sub_nm:
+                                        matched = b.get("codes") or []
+                                        break
+                            if matched:
+                                expanded_board_names.append(sub_nm)
+                                board_codes.extend(str(c) for c in matched)
+                    elif item.startswith("SEC:"):
+                        sec_nm = item[4:].strip()
+                        if idx_data is None and idx_path.exists():
+                            idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+                        if idx_data:
+                            matched = [str(s["code"]) for s in (idx_data.get("stocks") or []) if s.get("sector") == sec_nm]
+                            if matched:
+                                expanded_board_names.append(sec_nm)
+                                board_codes.extend(matched)
+                    else:
+                        direct_codes.append(item)
+    except Exception as e:
+        print(f"[雲端自選優先排隊] 讀取 KV 略過 ({e})，改用預設清單")
+
+    # 同步納入 config.yaml 內的 intraday_watchlist
+    cfg_path = data_dir.parent.parent / "config.yaml"
+    if cfg_path.exists():
+        try:
+            for line in cfg_path.read_text(encoding="utf-8").splitlines():
+                m = re.match(r'^\s*-\s*"?([0-9A-Za-z]{4,6})"?\s*$', line)
+                if m:
+                    direct_codes.append(m.group(1))
+        except Exception:
+            pass
+
+    merged = list(dict.fromkeys(direct_codes + board_codes))
+    return merged, list(dict.fromkeys(expanded_board_names))
+
 def sort_codes_by_activity(stocks_dir: Path, codes: list[str], priority_set: set[str]) -> list[str]:
     """依近期成交值、量能放大倍數與10日波動幅度排序：熱門/大動作股最優先，低量死魚股排最後。"""
     scored = []
@@ -476,7 +553,11 @@ def main():
             existing_of = {}
     stocks_of_out = dict(existing_of)
     latest_date_seen = last_weekday_tw()
-    priority_set = set(PRIORITY_ORDERFLOW_CODES)
+    cloud_wl_codes, cloud_wl_boards = fetch_cloud_watchlist_priority(data_dir)
+    priority_set = set(PRIORITY_ORDERFLOW_CODES) | set(cloud_wl_codes)
+    if cloud_wl_codes:
+        b_note = f"（含 {len(cloud_wl_boards)} 個追蹤板塊展開：{', '.join(cloud_wl_boards[:6])}）" if cloud_wl_boards else ""
+        print(f"[雲端自選優先排隊] 已從 Cloudflare KV 載入 {len(cloud_wl_codes)} 檔優先股{b_note}，總優先佇列 {len(priority_set)} 檔")
 
     def should_stop(api, query_count: int) -> str | None:
         if time.time() >= deadline:

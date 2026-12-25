@@ -57,8 +57,18 @@
 
     /* Search */
     
+    .top-fav-btn {
+      display: none; align-items: center; justify-content: center; gap: 2px;
+      height: 25px; padding: 0 7px; border-radius: 7px;
+      border: 1px solid #30363d; background: #161b22; color: #cbd5e1;
+      font-size: 0.7rem; font-weight: 700; cursor: pointer; flex-shrink: 0; white-space: nowrap;
+    }
+    .top-fav-btn.is-fav {
+      border-color: rgba(245,158,11,0.7); background: rgba(245,158,11,0.18); color: #fbbf24;
+    }
+    body:not(.on-home) .top-fav-btn.show { display: inline-flex; }
     .top-search { display: flex; align-items: center; gap: 4px; position: relative; width: 112px; flex-shrink: 0; }
-    body:not(.on-home) .top-search { width: 72px; }
+    body:not(.on-home) .top-search { width: 68px; }
     .top-search .search-input { width: 100%; min-width: 0; padding: 4px 6px; font-size: 11px; text-align: center; }
     .top-search .mkt-select { padding: 4px 5px; font-size: 11px; }
     .top-search .search-dropdown { top: 30px; left: auto; right: 0; width: 250px; }
@@ -1834,6 +1844,7 @@
             <span>👤</span><span class="u-nm" id="activeUserName">預設使用者</span><span>▾</span>
           </button>
         </div>
+        <button class="top-fav-btn" id="topFavBtn" type="button" title="加入或移除自選">☆自選</button>
         <div class="top-search">
           <input class="search-input" id="stockSearchInput" type="text" readonly inputmode="none" placeholder="🔍 搜尋" autocomplete="off" aria-label="開啟搜尋視窗" />
           <div class="search-dropdown" id="searchDropdown"></div>
@@ -5855,7 +5866,20 @@
         row.addEventListener('click', () => {
           const modal = document.getElementById('sectorListModal');
           if (modal) modal.classList.remove('open');
-          selectStock(row.dataset.code);
+          const _rc = row.dataset.code || '';
+          const _bi = (typeof parseWatchBoardKey === 'function') ? parseWatchBoardKey(_rc) : null;
+          if (_bi) {
+            if (_bi.type === 'sub') {
+              const _grp = (typeof getSubGroupsForSector === 'function')
+                ? getSubGroupsForSector(_bi.sector).find(g => g.name === _bi.name)
+                : null;
+              openSectorPage(_bi.sector, _grp || null);
+            } else {
+              openSectorPage(_bi.sector, null);
+            }
+            return;
+          }
+          selectStock(_rc);
           switchTab('panelChart');
         });
       });
@@ -5920,6 +5944,7 @@
       const turnoverRate = calcTurnoverRate();
 
       const hdr = document.getElementById('headerTitle');
+      if (typeof updateTopFavBtn === 'function') updateTopFavBtn();
       if (hdr) {
         if (s.isSector) {
           const st = s.sectorStats || getSectorStats(s.sector);
@@ -11188,25 +11213,84 @@
       g.codes = list.map(String);
       saveUserStore();
     }
+    function parseWatchBoardKey(key) {
+      const k = String(key || '');
+      if (k.startsWith('SUB:')) {
+        const rest = k.slice(4);
+        const idx = rest.indexOf('::');
+        if (idx > 0) return { type: 'sub', sector: rest.slice(0, idx), name: rest.slice(idx + 2) };
+      }
+      if (k.startsWith('SEC:')) {
+        const sec = k.slice(4).trim();
+        if (sec) return { type: 'sec', sector: sec, name: sec };
+      }
+      return null;
+    }
+    function getWatchKeyLabel(key) {
+      const b = parseWatchBoardKey(key);
+      if (b) return b.name;
+      const s = stockDB[key];
+      return s && s.name ? `${key} ${s.name}` : String(key);
+    }
+    function getCurrentWatchKey() {
+      const s = stockDB[currentCode];
+      if (!s) return '';
+      if (s.isSector) {
+        return s.subSectorName ? `SUB:${s.sector}::${s.subSectorName}` : `SEC:${s.sector}`;
+      }
+      const c = String(currentCode || '');
+      if (!c || c === 'TAIEX' || c === 'TPEX' || c.startsWith('SEC_')) return '';
+      return c;
+    }
+    function updateTopFavBtn() {
+      const btn = document.getElementById('topFavBtn');
+      if (!btn) return;
+      const key = getCurrentWatchKey();
+      if (!key) {
+        btn.classList.remove('show', 'is-fav');
+        return;
+      }
+      btn.classList.add('show');
+      const inWl = getWatchlist().includes(key);
+      btn.classList.toggle('is-fav', inWl);
+      btn.textContent = inWl ? '★自選' : '☆自選';
+      btn.title = inWl ? '點擊移出目前自選群組' : '點擊加入目前自選群組（永豐自動優先排隊）';
+    }
     function addToWatchlist(code) {
       code = String(code || '').trim();
       if (!code || code.startsWith('SEC_') || code === 'TAIEX' || code === 'TPEX') return;
       const g = getActiveGroup();
+      const lbl = getWatchKeyLabel(code);
       if (!g.codes.includes(code)) {
         g.codes.unshift(code);
         saveUserStore();
-        showToast(`已加入「${g.name}」：${code}`);
+        showToast(`已加入「${g.name}」：${lbl}`);
       } else {
-        showToast(`${code} 已在「${g.name}」中`);
+        showToast(`${lbl} 已在「${g.name}」中`);
       }
       renderHomeWatchlist();
+      updateTopFavBtn();
     }
     function removeFromWatchlist(code) {
       const g = getActiveGroup();
+      const lbl = getWatchKeyLabel(code);
       g.codes = g.codes.filter(c => c !== String(code));
       saveUserStore();
+      showToast(`已移出「${g.name}」：${lbl}`);
       renderHomeWatchlist();
+      updateTopFavBtn();
     }
+    (function bindTopFavBtn() {
+      const btn = document.getElementById('topFavBtn');
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const key = getCurrentWatchKey();
+        if (!key) return;
+        if (getWatchlist().includes(key)) removeFromWatchlist(key);
+        else addToWatchlist(key);
+      });
+    })();
 
     function openNameEditModal(title, initVal, placeholder, onSave) {
       const modal = document.getElementById('nameEditModal');
@@ -11771,7 +11855,9 @@
     window._wlLiveSparksInFlight = false;
     async function fetchWatchlistLiveSparklines(codes) {
       if (!Array.isArray(codes) || !codes.length) return;
-      const key = codes.slice(0, 30).join(',');
+      const pureCodes = codes.filter(c => !String(c).startsWith('SEC:') && !String(c).startsWith('SUB:'));
+      if (!pureCodes.length) return;
+      const key = pureCodes.slice(0, 30).join(',');
       const now = Date.now();
       const ttl = (typeof isTwTradingHours === 'function' && isTwTradingHours()) ? 45000 : 180000;
       if (window._wlLiveSparksInFlight) return;
@@ -11807,6 +11893,35 @@
         return;
       }
       el.innerHTML = list.map(code => {
+        const boardInfo = (typeof parseWatchBoardKey === 'function') ? parseWatchBoardKey(code) : null;
+        if (boardInfo) {
+          let bCnt = 0, bPct = 0, bUp = 0, bDn = 0;
+          if (boardInfo.type === 'sub') {
+            const grp = (typeof getSubGroupsForSector === 'function')
+              ? getSubGroupsForSector(boardInfo.sector).find(g => g.name === boardInfo.name)
+              : null;
+            if (grp) { bCnt = grp.cnt; bPct = grp.avgPct; bUp = grp.up; bDn = grp.dn; }
+          } else {
+            const st = (typeof getSectorStats === 'function') ? getSectorStats(boardInfo.sector) : null;
+            if (st) { bCnt = st.count; bPct = st.avgPct; bUp = st.upCount || 0; bDn = st.dnCount || 0; }
+          }
+          const bCls = bPct > 0.001 ? 'tdx-up' : (bPct < -0.001 ? 'tdx-dn' : '');
+          const bPctTxt = `${bPct > 0 ? '+' : ''}${bPct.toFixed(2)}%`;
+          const bTag = boardInfo.type === 'sub' ? '🔥細分' : '📊類股';
+          return `<div class="wl-item" data-code="${code.replace(/"/g,'&quot;')}">
+            <div class="wl-left" style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;flex:1 1 auto;">
+              <span style="display:inline-flex;align-items:center;gap:4px;line-height:1.15;">
+                <span style="font-size:0.62rem;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,0.18);color:#fbbf24;font-weight:700;">${bTag}</span>
+                <span class="wl-mkt" style="font-size:0.64rem;color:var(--muted);">${bCnt}檔 · 漲${bUp}/跌${bDn}</span>
+              </span>
+              <span class="wl-name" style="font-size:0.82rem;font-weight:800;color:#f8fafc;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${boardInfo.name}</span>
+            </div>
+            <div class="wl-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:1px;">
+              <span class="wl-price ${bCls}" style="font-size:0.86rem;font-weight:800;line-height:1.15;">${bPctTxt}</span>
+              <span class="wl-pct" style="font-size:0.62rem;color:var(--muted);">點看板塊K線</span>
+            </div>
+          </div>`;
+        }
         const s = stockDB[code];
         const name = s ? (s.name || '') : (code === '5410' ? '國眾' : code === '3006' ? '晶豪科' : code === '8112' ? '至上' : '');
         const mk = s ? (s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'))) : '';
@@ -15277,6 +15392,7 @@
               localStorage.setItem(USER_STORE_KEY, JSON.stringify(userStore));
               if (typeof renderUserPill === 'function') renderUserPill();
               if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
+              if (typeof updateTopFavBtn === 'function') updateTopFavBtn();
               if (typeof renderWatchlist === 'function') renderWatchlist();
             } finally {
               _kvPulling = false;
