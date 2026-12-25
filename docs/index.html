@@ -9643,17 +9643,32 @@
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap chip-tbl-scroll"><table>
             <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>融資±</th><th>融資餘</th><th>融券±</th><th>融券餘</th><th>資券比</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th><th>大戶人數</th><th>散戶人數</th><th>總人數</th></tr></thead>
-            <tbody>${rev.map(b => {
-              const td = calcTdccPct(b.tdcc, bigMin, smallMax);
-              const tc = calcTdccCnt(b.tdccCnt, bigMin, smallMax);
+            <tbody>${(() => {
+              const _wkTdcc = (typeof getWeeklyTdccSeries === 'function') ? getWeeklyTdccSeries(s) : [];
+              const _findWkTdcc = dStr => {
+                if (!_wkTdcc.length || !dStr) return null;
+                let pick = null;
+                for (let k = 0; k < _wkTdcc.length; k++) {
+                  if (_wkTdcc[k].date <= dStr) pick = _wkTdcc[k];
+                  else break;
+                }
+                return pick;
+              };
+              return rev.map(b => {
+              const _wRec = _findWkTdcc(String(b.date || '').slice(0, 10));
+              const _useBins = _wRec ? _wRec.bins : b.tdcc;
+              const _useCnts = _wRec ? _wRec.cnts : b.tdccCnt;
+              const td = calcTdccPct(_useBins, bigMin, smallMax);
+              const tc = calcTdccCnt(_useCnts, bigMin, smallMax);
               const fmtPct = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(2) + '%' : '-';
               const fmtInt = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Math.round(Number(v)).toLocaleString('en-US') : '-';
               const bigTxt = td.big !== null ? td.big + '%' : '-';
               const smlTxt = td.small !== null ? td.small + '%' : '-';
               const mnVal = (b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : b.inst;
               const smR = (Number(b.marginBal || 0) > 0 && b.shortBal !== null && b.shortBal !== undefined) ? (Number(b.shortBal) / Number(b.marginBal) * 100) : null;
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmt(b.marginNet)}</td><td>${fmtInt(b.marginBal)}</td><td>${fmt(b.shortNet)}</td><td>${fmtInt(b.shortBal)}</td><td>${fmtPct(smR)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
-            }).join('')}</tbody>
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmt(b.marginNet)}</td><td>${fmtInt(b.marginBal)}</td><td>${fmt(b.shortNet)}</td><td>${fmtInt(b.shortBal)}</td><td>${fmtPct(smR)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up" title="${_wRec ? _wRec.date + ' ' + _wRec.yw : ''}">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
+            }).join('');
+            })()}</tbody>
           </table></div>`;
 
         const pillToLine = { foreign: 'foreignPct', trust: 'trustPct', dealer: 'dealerPct', mainNet: 'mainCum', inst: 'instCum', marginNet: 'marginBal' };
@@ -10301,40 +10316,57 @@
       }
     }
 
+    function fmtIsoYearWeek(dStr) {
+      const dt = new Date(String(dStr || '').slice(0, 10) + 'T00:00:00Z');
+      if (isNaN(dt.getTime())) return String(dStr || '');
+      const day = dt.getUTCDay() || 7;
+      dt.setUTCDate(dt.getUTCDate() + 4 - day);
+      const yStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+      const wk = Math.ceil((((dt - yStart) / 86400000) + 1) / 7);
+      return `${dt.getUTCFullYear()}W${String(wk).padStart(2, '0')}`;
+    }
+
     function getWeeklyTdccSeries(s) {
       if (!s) return [];
-      const byWeek = new Map();
-      if (Array.isArray(s.tdccHistory)) {
+      // 依 ISO 週次彙整，每週只保留該週最後交易日（真實集保期別），絕不以週一遞補日造假新週次
+      const byIsoWk = new Map();
+      if (Array.isArray(s.tdccHistory) && s.tdccHistory.length) {
         s.tdccHistory.forEach(item => {
           if (item && item.date && Array.isArray(item.bins) && item.bins.length === 15) {
-            byWeek.set(String(item.date).slice(0, 10), { bins: item.bins, cnts: Array.isArray(item.cnts) && item.cnts.length === 15 ? item.cnts : null });
+            const dt = String(item.date).slice(0, 10);
+            const yw = fmtIsoYearWeek(dt);
+            const prev = byIsoWk.get(yw);
+            if (!prev || dt >= prev.date) {
+              byIsoWk.set(yw, {
+                date: dt,
+                yw,
+                bins: item.bins,
+                cnts: Array.isArray(item.cnts) && item.cnts.length === 15 ? item.cnts : null
+              });
+            }
+          }
+        });
+      } else {
+        // 僅在完全沒有 tdccHistory 時，才從 dailyBars 依各週「最後一個交易日」萃取
+        (s.dailyBars || []).forEach(b => {
+          if (b && b.date && Array.isArray(b.tdcc) && b.tdcc.length === 15) {
+            const dt = String(b.date).slice(0, 10);
+            const yw = fmtIsoYearWeek(dt);
+            const prev = byIsoWk.get(yw);
+            if (!prev || dt >= prev.date) {
+              byIsoWk.set(yw, {
+                date: dt,
+                yw,
+                bins: b.tdcc,
+                cnts: Array.isArray(b.tdccCnt) && b.tdccCnt.length === 15 ? b.tdccCnt : null
+              });
+            }
           }
         });
       }
-      const isoWeekKey = dStr => {
-        const dt = new Date(dStr + 'T00:00:00Z');
-        if (isNaN(dt.getTime())) return dStr;
-        const day = dt.getUTCDay() || 7;
-        dt.setUTCDate(dt.getUTCDate() + 4 - day);
-        const yStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
-        const wk = Math.ceil((((dt - yStart) / 86400000) + 1) / 7);
-        return `${dt.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
-      };
-      const wkSeen = new Set();
-      Array.from(byWeek.keys()).forEach(d => wkSeen.add(isoWeekKey(d)));
-      (s.dailyBars || []).forEach(b => {
-        if (b && b.date && Array.isArray(b.tdcc) && b.tdcc.length === 15) {
-          const wk = isoWeekKey(b.date);
-          if (!wkSeen.has(wk)) {
-            wkSeen.add(wk);
-            byWeek.set(String(b.date).slice(0, 10), { bins: b.tdcc, cnts: Array.isArray(b.tdccCnt) && b.tdccCnt.length === 15 ? b.tdccCnt : null });
-          }
-        }
-      });
-      return Array.from(byWeek.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .slice(-52)
-        .map(([date, obj]) => ({ date, bins: obj.bins, cnts: obj.cnts }));
+      return Array.from(byIsoWk.values())
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-52);
     }
 
     function drawTdccWeeklyChart(s, hoverIdx = -1) {
@@ -10491,7 +10523,9 @@
       });
 
       if (sumEl) {
-        sumEl.innerHTML = `<span>${hoverIdx >= 0 ? '檢視週次' : '最新週次'}：<b style="color:#e2e8f0;">${weeks[focusIdx].date}</b></span><span>區間 ${weeks[0].date} ～ ${weeks[n - 1].date}</span>`;
+        const fw = weeks[focusIdx];
+        const w0 = weeks[0], wN = weeks[n - 1];
+        sumEl.innerHTML = `<span>${hoverIdx >= 0 ? '檢視週次' : '最新週次'}：<b style="color:#e2e8f0;">${fw.date} (${fw.yw})</b></span><span>區間 ${w0.yw} ～ ${wN.yw}</span>`;
       }
 
       if (!canvas._tdccTouchBound) {
