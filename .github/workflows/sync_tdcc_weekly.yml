@@ -1,0 +1,48 @@
+name: Weekly TDCC Shareholder Sync (每週集保大戶同步)
+
+on:
+  schedule:
+    # 每週三～週六台灣時間 09:00（UTC 01:00）輕量檢查：
+    # 僅在「該週最後交易日的隔天早上」真正抓取一次（正常週=週六；週五休市=週五；連假週自動順推）
+    - cron: '0 1 * * 3,4,5,6'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '強制立即抓取最新集保（1=強制，0=依休市日判斷）'
+        required: false
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
+jobs:
+  sync-tdcc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install pandas requests
+      - name: Run weekly TDCC sync
+        env:
+          FORCE_TDCC: ${{ github.event.inputs.force || '0' }}
+        run: python3 scripts/sync_tdcc_weekly.py
+      - name: Commit and push if TDCC updated
+        run: |
+          if [ -z "$(git status --porcelain docs/data/stocks)" ]; then
+            echo "No TDCC updates to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/stocks
+          git commit -m "data: sync weekly TDCC shareholder dispersion"
+          git pull --rebase origin main || true
+          git push origin main

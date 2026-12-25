@@ -1158,7 +1158,7 @@ def main() -> None:
     info_map = fetch_bulk_company_info(session)
     rev_map = fetch_bulk_revenues(session)
     news_map = fetch_bulk_news(session)
-    tdcc_map, tdcc_date = fetch_tdcc_latest(session)
+    tdcc_map, tdcc_date = fetch_tdcc_latest(session) if os.getenv("SYNC_TDCC", "").strip() == "1" else ({}, "")
     margin_map = fetch_bulk_margin(session)
     daytrade_map = fetch_bulk_daytrade(session)
 
