@@ -1617,10 +1617,19 @@
 
   
     /* === 五大 UI 優化 === */
-    #mktTitleDateBadge {
+    #homeIdxLiveBadge,
+    #mktTitleDateBadge,
+    #hmDateBadge,
+    #homeNewsDateBadge {
+      font-size: 0.62rem !important;
+      font-weight: 700 !important;
+      padding: 1px 6px !important;
+      border-radius: 999px !important;
       background: rgba(56,189,248,0.14) !important;
       color: #7dd3fc !important;
       border: 1px solid rgba(56,189,248,0.28) !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
     }
     .wl-item {
       display: flex !important;
@@ -1900,7 +1909,7 @@
         <!-- 上方：加權指數 & 櫃買指數 -->
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#94a3b8;padding:0 2px;">
           <span>大盤／櫃買指數</span>
-          <span id="homeIdxLiveBadge" style="color:#64748b;">盤後資料</span>
+          <span id="homeIdxLiveBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">盤後資料</span>
         </div>
         <div class="idx-row">
           <div class="idx-card" id="cardTaiex">
@@ -12112,7 +12121,7 @@
         if (allSecs.length) {
           const _rawT = String(window._latestIntradaySnap.time || '');
           const snapT = /^\d{2}:\d{2}/.test(_rawT) ? _rawT.slice(0, 5) : String(window._latestIntradaySnap.updatedAt || window._latestIntradaySnap.updated_at || '').slice(-8, -3);
-          hmBadgeTxt = _inTradeHm ? `${window._latestIntradaySnap.date}${snapT ? ' ' + snapT : ''} 盤中即時` : `${window._latestIntradaySnap.date} 13:30 收盤快照`;
+          hmBadgeTxt = _inTradeHm ? `${window._latestIntradaySnap.date}${snapT ? ' ' + snapT : ''}（盤中）` : `${window._latestIntradaySnap.date} 13:30（盤後）`;
         }
       }
       if (!allSecs.length) {
@@ -12122,20 +12131,14 @@
         const realDate = (typeof marketData !== 'undefined' && marketData && marketData.date)
           ? marketData.date
           : ((window._latestIntradaySnap && window._latestIntradaySnap.date) || '');
-        if (realDate) hmBadgeTxt = `${realDate} 盤後`;
+        if (realDate) hmBadgeTxt = `${realDate} 13:30（盤後）`;
       }
       const hmBadgeEl = document.getElementById('hmDateBadge');
       if (hmBadgeEl && hmBadgeTxt) {
         hmBadgeEl.textContent = hmBadgeTxt;
-        if (hmBadgeTxt.includes('盤中即時')) {
-          hmBadgeEl.style.color = '#2dd4bf';
-          hmBadgeEl.style.background = 'rgba(45,212,191,0.14)';
-          hmBadgeEl.style.borderColor = 'rgba(45,212,191,0.34)';
-        } else {
-          hmBadgeEl.style.color = '#94a3b8';
-          hmBadgeEl.style.background = 'rgba(148,163,184,0.12)';
-          hmBadgeEl.style.borderColor = 'rgba(148,163,184,0.28)';
-        }
+        hmBadgeEl.style.color = '#7dd3fc';
+        hmBadgeEl.style.background = 'rgba(56,189,248,0.14)';
+        hmBadgeEl.style.borderColor = 'rgba(56,189,248,0.28)';
       }
       if (!allSecs.length) {
         box.innerHTML = '<div style="font-size:0.76rem;color:var(--muted);padding:12px 4px;text-align:center;">類股資料載入中…</div>';
@@ -15044,11 +15047,10 @@
         if (typeof applyLiveIndexCards === 'function') applyLiveIndexCards();
         const badge = document.getElementById('homeIdxLiveBadge');
         if (badge) {
-          const isToday = (qDate === getTwTodayStr());
           const tStr = openNow ? new Date().toTimeString().slice(0, 5) : '13:30';
-          const statusLbl = openNow ? '盤中即時' : (isToday ? '今日收盤' : '盤後');
-          badge.textContent = `● 資料時間：${qDate} ${tStr}（${statusLbl} · TWSE）`;
-          badge.style.color = openNow ? '#2dd4bf' : '#7dd3fc';
+          const statusLbl = openNow ? '盤中' : '盤後';
+          badge.textContent = `${qDate} ${tStr}（${statusLbl}）`;
+          badge.style.color = '#7dd3fc';
         }
         if (updated && (currentCode === 'TAIEX' || currentCode === 'TPEX')) {
           renderHeaderAndQuote();
@@ -15074,10 +15076,10 @@
         const instKlReset = document.querySelector('#kpiInst .kl');
         if (instKlReset) instKlReset.textContent = '主力淨額';
         if (tb && eodDate) {
-          tb.textContent = (eodDate === twToday && _inTradeNow) ? `${eodDate} 盤中參考` : `${eodDate} 盤後`;
-          tb.style.color = '#94a3b8';
-          tb.style.background = 'rgba(148,163,184,0.12)';
-          tb.style.borderColor = 'rgba(148,163,184,0.28)';
+          tb.textContent = (eodDate === twToday && _inTradeNow) ? `${eodDate} ${new Date().toTimeString().slice(0, 5)}（盤中）` : `${eodDate} 13:30（盤後）`;
+          tb.style.color = '#7dd3fc';
+          tb.style.background = 'rgba(56,189,248,0.14)';
+          tb.style.borderColor = 'rgba(56,189,248,0.28)';
         }
         return;
       }
@@ -15115,9 +15117,9 @@
       const dLbl = document.getElementById('mktDateLbl');
       if (dLbl) dLbl.textContent = `${snap.date} ${snap.time || ''} 快照（漲停${br.limitUp ?? 0}／跌停${br.limitDown ?? 0}）`;
       if (tb) {
-        tb.textContent = _inTradeNow ? `${snap.date} ${snap.time || ''} 盤中即時` : `${snap.date} 13:30 收盤快照`;
-        tb.style.color = '#2dd4bf';
-        tb.style.background = 'rgba(45,212,191,0.14)';
+        tb.textContent = _inTradeNow ? `${snap.date}${snap.time ? ' ' + snap.time : ''}（盤中）` : `${snap.date} 13:30（盤後）`;
+        tb.style.color = '#7dd3fc';
+        tb.style.background = 'rgba(56,189,248,0.14)';
         tb.style.borderColor = 'rgba(45,212,191,0.34)';
       }
       // Build interactive live 11-bucket list when snap.quotes is available so clicking any bar shows live stocks
@@ -15745,7 +15747,7 @@
         box.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:6px;">
             <span style="font-size:0.8rem;font-weight:800;color:#f8fafc;">📢 ${listTitle}</span>
-            <span style="font-size:0.63rem;color:#2dd4bf;white-space:nowrap;">${en.date || ''} · TWSE</span>
+            <span id="homeNewsDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">${en.date || ''} · TWSE</span>
           </div>
           ${exHtml}
           <div style="max-height:210px;overflow-y:auto;">${rowsHtml || '<div style="font-size:0.72rem;color:#94a3b8;">目前無最新公告</div>'}</div>
