@@ -15486,7 +15486,7 @@
     renderEmaStrip();
     refreshAllPickers();
     renderFormulaCompiler();
-    selectStock('5410');
+    selectStock('TAIEX');
     executeScreener();
     switchTab('panelHome');
     restartLivePolling();
@@ -15582,6 +15582,10 @@
             if (rm.ok) {
               marketData = await rm.json();
               if (typeof registerMarketIndices === 'function') registerMarketIndices(marketData);
+              if (currentCode === 'TAIEX' || currentCode === 'TPEX') {
+                renderHeaderAndQuote();
+                renderInfoPage();
+              }
             }
           } catch (e) {}
           if (typeof renderHome === 'function') renderHome();
