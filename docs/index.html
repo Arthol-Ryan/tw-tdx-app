@@ -2607,14 +2607,15 @@
   <div class="modal-bg" id="subPresetModal">
     <div class="modal" style="max-width:420px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <h3 style="margin:0;font-size:0.94rem;">⚙️ 自訂副圖群組（共 3 組）</h3>
+        <h3 id="subPresetModalTitle" style="margin:0;font-size:0.94rem;">⚙️ 自訂副圖群組</h3>
         <button class="icon-btn" id="closeSubPresetModalBtn" type="button">✕</button>
       </div>
       <div id="subPresetTabBar" style="display:flex;gap:6px;margin-bottom:8px;"></div>
       <div id="subPresetPreviewName" style="font-size:0.74rem;color:#fbbf24;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.28);border-radius:7px;padding:6px 8px;margin-bottom:10px;font-weight:700;word-break:break-all;"></div>
       <div id="subPresetSlotSelects" style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px;"></div>
       <div style="display:flex;gap:6px;">
-        <button class="btn" id="subPresetCopyCurBtn" type="button" style="flex:1;font-size:0.74rem;padding:7px 6px;">📥 套入目前畫面</button>
+        <button class="btn" id="subPresetDelBtn" type="button" style="flex:0.8;font-size:0.72rem;padding:7px 5px;color:#f87171;border-color:rgba(248,113,113,0.35);">🗑️ 刪除</button>
+        <button class="btn" id="subPresetCopyCurBtn" type="button" style="flex:1;font-size:0.72rem;padding:7px 5px;">📥 套入目前</button>
         <button class="btn primary" id="subPresetSaveBtn" type="button" style="flex:1.2;font-size:0.74rem;padding:7px 6px;">💾 儲存並切換</button>
       </div>
     </div>
@@ -4842,8 +4843,15 @@
     // 3. 應用狀態
     // =====================================================
     const stockDB = generateStockData();
+    stockDB['TAIEX'] = {
+      code: 'TAIEX', name: '加權指數', market: '大盤', sector: '台灣加權股價指數',
+      source: '官方大盤數據', isIndex: true, price: 0, pe: 0, pb: 0, dy: 0, eps: 0,
+      gm: 0, om: 0, roe: 0, capital: '-', tags: ['台灣加權股價指數', '大盤'],
+      intro: '台灣證券交易所發行量加權股價指數（TAIEX）。',
+      dailyBars: [], quarters: [], cache: {}
+    };
     let formulaLib = loadFormulaLib();
-    let currentCode = '5410';
+    let currentCode = 'TAIEX';
     let currentTf = '1d';
     let fsDays = 1;
     let isAdjusted = true;
@@ -12211,7 +12219,14 @@
     }
 
     function renderHome() {
-      if (marketData) registerMarketIndices(marketData);
+      if (marketData) {
+        registerMarketIndices(marketData);
+        if (currentCode === 'TAIEX' || currentCode === 'TPEX') {
+          if (typeof renderHeaderAndQuote === 'function') renderHeaderAndQuote();
+          if (typeof renderInfoPage === 'function') renderInfoPage();
+          if (typeof drawChart === 'function') drawChart();
+        }
+      }
       renderIndexCards();
       renderMarketOverview();
       renderHomeSectorHeatmap();
@@ -12451,8 +12466,8 @@
     function loadSubPresets() {
       try {
         const raw = JSON.parse(localStorage.getItem(SUB_PRESETS_KEY) || 'null');
-        if (Array.isArray(raw) && raw.length === 3 && raw.every(g => Array.isArray(g) && g.length >= 1)) {
-          return raw.map(g => g.slice(0, 5));
+        if (Array.isArray(raw) && raw.length >= 1 && raw.every(g => Array.isArray(g) && g.length >= 1)) {
+          return raw.slice(0, 10).map(g => g.slice(0, 5));
         }
       } catch (e) {}
       return DEFAULT_SUB_PRESETS.map(g => g.slice());
@@ -12528,11 +12543,35 @@
       const choices = getAllSubIndChoices();
 
       const renderEditor = () => {
+        if (editingSubPresetIdx >= subPresets.length) editingSubPresetIdx = Math.max(0, subPresets.length - 1);
+        const titleEl = document.getElementById('subPresetModalTitle');
+        if (titleEl) titleEl.textContent = `⚙️ 自訂副圖群組（共 ${subPresets.length} 組）`;
+        const delBtn = document.getElementById('subPresetDelBtn');
+        if (delBtn) {
+          const canDel = subPresets.length > 1;
+          delBtn.disabled = !canDel;
+          delBtn.style.opacity = canDel ? '1' : '0.35';
+          delBtn.onclick = () => {
+            if (subPresets.length <= 1) { showToast('至少保留 1 組副圖群組'); return; }
+            subPresets.splice(editingSubPresetIdx, 1);
+            saveSubPresets();
+            if (editingSubPresetIdx >= subPresets.length) editingSubPresetIdx = subPresets.length - 1;
+            loadDraft();
+            renderSubPresetMenu();
+            renderEditor();
+            showToast(`已刪除群組，目前共 ${subPresets.length} 組`);
+          };
+        }
         if (tabBar) {
-          tabBar.innerHTML = [0, 1, 2].map(i => {
+          tabBar.style.flexWrap = 'wrap';
+          const tabsHtml = subPresets.map((_, i) => {
             const on = i === editingSubPresetIdx;
-            return `<button type="button" data-ed-tab="${i}" style="flex:1;padding:5px 6px;border-radius:7px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid ${on ? '#f59e0b' : '#30363d'};background:${on ? 'rgba(245,158,11,0.2)' : '#161b22'};color:${on ? '#fbbf24' : '#94a3b8'};">群組 ${i + 1}</button>`;
+            return `<button type="button" data-ed-tab="${i}" style="padding:5px 9px;border-radius:7px;font-size:0.73rem;font-weight:700;cursor:pointer;border:1px solid ${on ? '#f59e0b' : '#30363d'};background:${on ? 'rgba(245,158,11,0.2)' : '#161b22'};color:${on ? '#fbbf24' : '#94a3b8'};">組${i + 1}</button>`;
           }).join('');
+          const addBtnHtml = subPresets.length < 10
+            ? `<button type="button" id="subPresetAddTabBtn" style="padding:5px 9px;border-radius:7px;font-size:0.73rem;font-weight:700;cursor:pointer;border:1px dashed rgba(56,189,248,0.55);background:rgba(56,189,248,0.1);color:#7dd3fc;">＋新增</button>`
+            : '';
+          tabBar.innerHTML = tabsHtml + addBtnHtml;
           tabBar.querySelectorAll('[data-ed-tab]').forEach(b => {
             b.onclick = () => {
               editingSubPresetIdx = Number(b.dataset.edTab);
@@ -12540,6 +12579,20 @@
               renderEditor();
             };
           });
+          const addTabBtn = document.getElementById('subPresetAddTabBtn');
+          if (addTabBtn) {
+            addTabBtn.onclick = () => {
+              if (subPresets.length >= 10) { showToast('最多可建立 10 組副圖群組'); return; }
+              const cur = subSlots.slice(0, subChartCount).filter(Boolean);
+              subPresets.push(cur.length ? cur : ['VOL', 'MACD', 'SKDJ']);
+              saveSubPresets();
+              editingSubPresetIdx = subPresets.length - 1;
+              loadDraft();
+              renderSubPresetMenu();
+              renderEditor();
+              showToast(`已新增組${subPresets.length}`);
+            };
+          }
         }
         const updatePreview = () => {
           if (prevEl) prevEl.textContent = `組${editingSubPresetIdx + 1} 名稱預覽：${formatSubPresetLabel(editingSubDraft)}`;
