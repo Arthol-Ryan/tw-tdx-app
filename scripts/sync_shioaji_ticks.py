@@ -554,7 +554,7 @@ def main():
         except Exception:
             existing_of = {}
     stocks_of_out = dict(existing_of)
-    latest_date_seen = last_weekday_tw()
+    latest_date_seen = ""
     cloud_wl_codes, cloud_wl_boards = fetch_cloud_watchlist_priority(data_dir)
     priority_set = set(PRIORITY_ORDERFLOW_CODES) | set(cloud_wl_codes)
     if cloud_wl_codes:
@@ -581,6 +581,9 @@ def main():
         u_before = get_usage_mb(api)
         if u_before:
             print(f"[用量-開始] 已用 {u_before[0]:.2f} MB / 上限 {u_before[1]:.0f} MB / 剩餘 {u_before[2]:.2f} MB")
+            if u_before[2] <= safe_rem_mb:
+                print(f"[流量不足跳過] 剩餘流量 {u_before[2]:.2f} MB <= 安全緩衝 {safe_rem_mb:.0f} MB，直接結束不發送任何查詢。")
+                return
 
         if mode == "codes":
             codes = []
@@ -739,6 +742,10 @@ def main():
             if tw_now_guard.weekday() < 5 and latest_date_seen < tw_today_str and safe_rem_mb < 180.0:
                 print(f"[流量鎖保護] 今日({tw_today_str})日K尚未寫入(目前最新={latest_date_seen})，強制將回補安全緩衝由 {safe_rem_mb:.0f} MB 提高至 180 MB，確保留足當日全市場流量！")
                 safe_rem_mb = 180.0
+            u_mid = get_usage_mb(api)
+            if u_mid and u_mid[2] <= safe_rem_mb:
+                stop_reason = f"剩餘流量僅 {u_mid[2]:.2f} MB (低於安全緩衝 {safe_rem_mb:.0f} MB)，跳過歷史回補直接存檔"
+                print(f"[流量鎖保護] {stop_reason}")
 
             # Helper for progressive backfill phases
             def run_backfill_phase(label: str, codes_list: list[str], target_days: int):
@@ -828,7 +835,7 @@ def main():
         tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
         of_payload = {
             "source": "sinopac_shioaji",
-            "date": latest_date_seen,
+            "date": latest_date_seen or last_weekday_tw(),
             "updated_at": tw_now,
             "count": len(stocks_of_out),
             "stocks": stocks_of_out,
