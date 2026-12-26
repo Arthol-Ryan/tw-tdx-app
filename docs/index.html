@@ -445,16 +445,83 @@
       background: #1e293b; color: #fde68a; white-space: nowrap;
     }
 
-    /* Bottom Navigation (6 tabs) */
+    /* Bottom Navigation (6 tabs) — 04 磨砂透鏡 (Frosted Glass Lens) */
+    .bottom-nav-wrap {
+      flex-shrink: 0;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(8, 12, 18, 0) 0%, rgba(8, 12, 18, 0.88) 45%, #080c12 100%);
+    }
     .bottom-nav {
-      height: 48px; background: var(--surface); border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(6, 1fr); flex-shrink: 0;
-      padding-bottom: env(safe-area-inset-bottom);
+      position: relative;
+      height: 54px;
+      padding: 4px;
+      border-radius: 999px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      align-items: center;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.82));
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .nav-lens {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 6);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(120% 100% at 32% 14%, rgba(255, 255, 255, 0.38) 0%, rgba(125, 211, 252, 0.24) 48%, rgba(56, 189, 248, 0.14) 100%);
+      backdrop-filter: blur(12px) brightness(1.35) contrast(1.08);
+      -webkit-backdrop-filter: blur(12px) brightness(1.35) contrast(1.08);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.28), inset 0 1.5px 2px rgba(255, 255, 255, 0.68), inset 0 -2px 6px rgba(56, 189, 248, 0.22);
+      transition: transform 0.38s cubic-bezier(0.34, 1.38, 0.64, 1);
+      will-change: transform;
+    }
+    .nav-lens::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 16%;
+      right: 16%;
+      height: 36%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+      pointer-events: none;
     }
     .nav-btn {
-      background: transparent; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; font-size: 0.63rem; white-space: nowrap; cursor: pointer;
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: rgba(226, 232, 240, 0.62);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.6rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.25s ease, transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+    .nav-btn svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1), filter 0.25s ease;
     }
     #panelWatch {
       gap: 8px; padding: 6px 2px 6px; overflow: hidden;
@@ -507,8 +574,9 @@
     .hm-tile:active { transform: scale(0.96); filter: brightness(1.08); }
     .hm-nm { font-size: 0.71rem; font-weight: 800; white-space: normal; word-break: break-word; overflow: visible; text-overflow: clip; max-width: 100%; }
     .hm-pct { font-size: 0.71rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .nav-btn .ico { font-size: 1.08rem; }
-    .nav-btn.active { color: var(--up); font-weight: 700; }
+    .nav-btn .ico { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+    .nav-btn.active { color: #ffffff; font-weight: 800; text-shadow: 0 1px 8px rgba(125, 211, 252, 0.55); }
+    .nav-btn.active svg { transform: scale(1.14); stroke-width: 2.2; filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.65)); }
 
     /* Home & Watchlist Header */
     body.on-home .quote-grid { display: none; }
@@ -2390,14 +2458,17 @@
       </section>
     </main>
 
-    <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="panelHome"><span class="ico">🏠</span><span>首頁</span></button>
-      <button class="nav-btn" data-tab="panelWatch"><span class="ico">⭐</span><span>自選</span></button>
-      <button class="nav-btn" data-tab="panelChart"><span class="ico">📈</span><span>K線</span></button>
-      <button class="nav-btn" data-tab="panelInfo"><span class="ico">📰</span><span>資訊</span></button>
-      <button class="nav-btn" data-tab="panelScreener"><span class="ico">🔍</span><span>選股公式<span id="navScreenCnt" style="display:none;">0</span></span></button>
-      <button class="nav-btn" data-tab="panelSim"><span class="ico">🎮</span><span>模擬</span></button>
-    </nav>
+    <div class="bottom-nav-wrap">
+      <nav class="bottom-nav" id="bottomNavBar">
+        <div class="nav-lens" id="navLens" aria-hidden="true"></div>
+        <button class="nav-btn active" data-tab="panelHome"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span><span>首頁</span></button>
+        <button class="nav-btn" data-tab="panelWatch"><span class="ico"><svg viewBox="0 0 24 24"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.7 12 17.6 6.2 20.7 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg></span><span>自選</span></button>
+        <button class="nav-btn" data-tab="panelChart"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-5"/><path d="M7 7V5"/><rect x="5.5" y="7" width="3" height="6" rx="0.8"/><path d="M12.5 17v-3"/><path d="M12.5 9V6"/><rect x="11" y="9" width="3" height="5" rx="0.8"/><path d="M18 14v-3"/><path d="M18 6V4"/><rect x="16.5" y="6" width="3" height="5" rx="0.8"/></svg></span><span>K線</span></button>
+        <button class="nav-btn" data-tab="panelInfo"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5z"/><path d="M18 9h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1"/><path d="M8 9h6"/><path d="M8 13h6"/><path d="M8 17h4"/></svg></span><span>資訊</span></button>
+        <button class="nav-btn" data-tab="panelScreener"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span>選股公式<span id="navScreenCnt" style="display:none;">0</span></span></button>
+        <button class="nav-btn" data-tab="panelSim"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M7.5 12.5h3"/><path d="M9 11v3"/><circle cx="15.5" cy="11.5" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13.5" r="0.8" fill="currentColor"/></svg></span><span>模擬</span></button>
+      </nav>
+    </div>
   </div>
 
   <!-- 主副圖指標參數設定 Modal -->
@@ -12243,7 +12314,15 @@
       const target = document.getElementById(tabId);
       if (target) target.classList.add('active');
       const navMatch = (tabId === 'panelFormula') ? 'panelScreener' : tabId;
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navMatch));
+      const _navBtns = Array.from(document.querySelectorAll('.nav-btn'));
+      let _activeNavIdx = 0;
+      _navBtns.forEach((b, idx) => {
+        const isAct = (b.dataset.tab === navMatch);
+        b.classList.toggle('active', isAct);
+        if (isAct) _activeNavIdx = idx;
+      });
+      const _lens = document.getElementById('navLens');
+      if (_lens) _lens.style.transform = `translateX(${_activeNavIdx * 100}%)`;
       document.body.classList.toggle('on-home', tabId === 'panelWatch');
       document.body.classList.toggle('on-chart', tabId === 'panelChart');
       document.body.classList.toggle('hide-stock-header', tabId === 'panelHome' || tabId === 'panelFormula' || tabId === 'panelScreener' || tabId === 'panelSim');

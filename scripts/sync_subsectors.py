@@ -253,7 +253,14 @@ def main():
     valid_sectors = {s["sector"] for s in idx_data["stocks"] if s.get("sector")}
     print(f"Loaded index.json: {len(valid_codes)} codes, {len(valid_sectors)} official sectors")
 
-    tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+    mkt_path = DATA_DIR / "market.json"
+    trade_date = ""
+    if mkt_path.exists():
+        try:
+            trade_date = str(json.loads(mkt_path.read_text(encoding="utf-8")).get("date") or "").strip()
+        except Exception:
+            trade_date = ""
+    tw_now = f"{trade_date} 13:30:00" if trade_date else datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
     official_chains = discover_all_official_chains()
     print(f"Discovered {len(official_chains)} official chains from {INDEX_URL}")
 
