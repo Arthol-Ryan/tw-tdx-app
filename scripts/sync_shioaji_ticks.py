@@ -22,6 +22,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+TW_TZ = timezone(timedelta(hours=8))
+
 PRIORITY_ORDERFLOW_CODES = [
     "00850", "3006", "8112", "5410", "2316", "8261", "2472", "2610", "8028", "2603",
     "2330", "2317", "2454", "2308", "2368", "6274", "3026", "3653", "3017",
