@@ -1909,7 +1909,297 @@
   padding: 12px;
   box-shadow: 0 18px 48px rgba(0,0,0,0.65);
 }
-</style>
+
+    /* =====================================================================
+       全站統一「04｜磨砂透鏡 (Frosted Glass Lens)」深色液態玻璃設計系統
+       ===================================================================== */
+    :root {
+      --bg: #050810;
+      --surface: rgba(15, 23, 42, 0.72);
+      --surface2: rgba(30, 41, 59, 0.58);
+      --border: rgba(148, 163, 184, 0.20);
+      --glass-card: linear-gradient(155deg, rgba(24, 34, 54, 0.66) 0%, rgba(11, 16, 28, 0.80) 100%);
+      --glass-card-strong: linear-gradient(155deg, rgba(26, 38, 60, 0.86) 0%, rgba(10, 15, 28, 0.92) 100%);
+      --glass-pill: linear-gradient(135deg, rgba(30, 41, 59, 0.64), rgba(15, 23, 42, 0.76));
+      --glass-lens: radial-gradient(125% 110% at 30% 12%, rgba(255, 255, 255, 0.36) 0%, rgba(125, 211, 252, 0.24) 48%, rgba(56, 189, 248, 0.14) 100%);
+      --glass-rim: rgba(255, 255, 255, 0.14);
+      --glass-rim-active: rgba(255, 255, 255, 0.42);
+      --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --lens-shadow: 0 4px 16px rgba(56, 189, 248, 0.26), inset 0 1.5px 2px rgba(255, 255, 255, 0.62), inset 0 -2px 6px rgba(56, 189, 248, 0.20);
+    }
+
+    html, body {
+      background:
+        radial-gradient(ellipse 95% 42% at 50% -10%, rgba(56, 189, 248, 0.13) 0%, transparent 62%),
+        radial-gradient(ellipse 65% 38% at 90% 102%, rgba(99, 102, 241, 0.09) 0%, transparent 60%),
+        #050810 !important;
+    }
+    .app-shell {
+      background: transparent !important;
+    }
+
+    /* 1. 頂部報價列與工具列 */
+    .top-bar,
+    .stock-header {
+      background: rgba(12, 18, 30, 0.74) !important;
+      backdrop-filter: blur(22px) saturate(170%);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+    .top-fav-btn,
+    .icon-btn,
+    .home-mini-btn,
+    .user-pill,
+    .bz-bal-pill {
+      background: var(--glass-pill) !important;
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      border: 1px solid var(--glass-rim) !important;
+      border-radius: 999px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.28);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .top-fav-btn.is-fav {
+      background: radial-gradient(120% 100% at 30% 15%, rgba(253, 224, 71, 0.34), rgba(245, 158, 11, 0.18)) !important;
+      border-color: rgba(251, 191, 36, 0.65) !important;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+    }
+    .search-input,
+    .mkt-select,
+    .wl-qadd-input {
+      background: rgba(15, 23, 42, 0.62) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.24) !important;
+      border-radius: 999px !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .search-input:focus,
+    .wl-qadd-input:focus {
+      border-color: rgba(125, 211, 252, 0.65) !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    /* 2. K線週期列 & 玻璃膠囊按鈕（選中態套用磨砂透鏡光澤） */
+    .period-bar,
+    .ind-picker-bar,
+    .chart-aux-row,
+    .vegas-bar {
+      background: rgba(12, 18, 30, 0.66) !important;
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    .tf-btn,
+    .period-btn,
+    .adj-btn,
+    .z-btn,
+    .ind-slot,
+    .vegas-btn,
+    .sec-pill-btn {
+      background: rgba(30, 41, 59, 0.46) !important;
+      border: 1px solid rgba(148, 163, 184, 0.18) !important;
+      border-radius: 999px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      transition: all 0.22s cubic-bezier(0.34, 1.35, 0.64, 1);
+    }
+    .tf-btn.active,
+    .period-btn.active,
+    .adj-btn.on,
+    .adj-btn.active,
+    .vegas-btn.active,
+    .tri-btn.active,
+    .tdcc-btn.active,
+    .wl-gtab.active,
+    .dist-mkt-btn.active,
+    .sf-sub-btn.active,
+    .bz-top-tab.active,
+    .sim-mode-btn.active {
+      background: var(--glass-lens) !important;
+      color: #ffffff !important;
+      border: 1px solid var(--glass-rim-active) !important;
+      box-shadow: var(--lens-shadow) !important;
+      text-shadow: 0 1px 8px rgba(125, 211, 252, 0.55);
+    }
+    /* K線畫布保持高對比銳利黑底，不做模糊 */
+    .canvas-box,
+    .canvas-main-wrap {
+      background: #060910 !important;
+    }
+
+    /* 3. 全站玻璃卡片（首頁指數、市場概況、板塊熱力、重大訊息、資訊、選股、模擬） */
+    .idx-card,
+    .mkt-card,
+    .home-block,
+    #liveEventsInfoBox,
+    .card,
+    .profile-card,
+    .news-detail-box,
+    .chip-chart-box,
+    .fs-of-panel,
+    .sf-card,
+    .screen-card,
+    .syntax-card,
+    .scheme-box,
+    .sim-card,
+    .bz-mode-card,
+    .bz-recent-card,
+    .bz-stats-banner,
+    .bz-sum-hero,
+    .bz-q-strip,
+    .bz-trade-bar,
+    .bz-bot-stats,
+    .qd-board-card {
+      background: var(--glass-card) !important;
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid var(--glass-rim) !important;
+      border-radius: 16px !important;
+      box-shadow: var(--glass-shadow) !important;
+    }
+
+    /* 首頁大盤卡片微光層次 */
+    .idx-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .idx-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+      pointer-events: none;
+    }
+
+    /* 次級巢狀玻璃小卡（KPI、自選列、重訊列、選股列、模擬狀態格） */
+    .mkt-kpi,
+    .kpi,
+    .wl-item,
+    .scr-row,
+    .vs-row,
+    .sc-row,
+    .sim-hud-cell,
+    .sim-stat,
+    .bz-sum-cell,
+    .dist-modal-row,
+    .um-row,
+    .qd-cell {
+      background: rgba(15, 23, 42, 0.56) !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16) !important;
+      border-radius: 12px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    .mkt-kpi.highlight {
+      background: radial-gradient(120% 100% at 50% 0%, rgba(251, 191, 36, 0.20), rgba(15, 23, 42, 0.68)) !important;
+      border-color: rgba(251, 191, 36, 0.48) !important;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    }
+
+    /* 熱力圖方塊增加玻璃斜光邊 */
+    .hm-tile,
+    .subsec-tile {
+      border-radius: 11px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 10px rgba(0, 0, 0, 0.24) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* 4. 分段切換膠囊列（資訊子頁籤、自選群組、籌碼切換、選股切換、模擬頂部） */
+    .tri-tabs,
+    .cat-tabs,
+    .chip-tab-row,
+    .wl-group-bar,
+    .sf-subtabs,
+    .bz-top-tabs,
+    .sim-mode-tabs,
+    .dist-mkt-tabs {
+      gap: 5px;
+    }
+    .tri-btn,
+    .tdcc-btn,
+    .wl-gtab,
+    .wl-gadd,
+    .dist-mkt-btn,
+    .sf-sub-btn,
+    .bz-top-tab,
+    .sim-mode-btn {
+      background: rgba(22, 32, 48, 0.56) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.20) !important;
+      border-radius: 999px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      transition: all 0.24s cubic-bezier(0.34, 1.35, 0.64, 1);
+    }
+
+    /* 5. 主要動作按鈕（選股掃描、新增、套用等） */
+    .action-btn,
+    .sf-scan-btn,
+    .sim-btn,
+    .bz-tbtn,
+    .bz-zbtn {
+      border-radius: 999px !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.28);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+    .action-btn.primary {
+      background: var(--glass-lens) !important;
+      border: 1px solid var(--glass-rim-active) !important;
+      color: #ffffff !important;
+      box-shadow: var(--lens-shadow) !important;
+    }
+
+    /* 6. 所有彈窗、下拉選單與 Toast（液態深色磨砂玻璃面板） */
+    .modal-bg,
+    .bz-modal-bg,
+    .search-modal-backdrop,
+    .tdcc-modal-backdrop {
+      background: rgba(3, 6, 12, 0.68) !important;
+      backdrop-filter: blur(12px) saturate(140%) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+    }
+    .modal,
+    .bz-modal-card,
+    .search-modal-card,
+    .tdcc-modal-card {
+      background: var(--glass-card-strong) !important;
+      backdrop-filter: blur(28px) saturate(185%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    }
+    .tf-dd-menu,
+    .ind-dd,
+    .search-dropdown {
+      background: rgba(14, 22, 36, 0.88) !important;
+      backdrop-filter: blur(24px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.20) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    }
+    .toast {
+      background: rgba(15, 23, 42, 0.86) !important;
+      backdrop-filter: blur(20px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+      border: 1px solid rgba(125, 211, 252, 0.42) !important;
+      border-radius: 999px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+    }
+
+    /* 7. 底部磨砂透鏡底座對齊深色背景 */
+    .bottom-nav-wrap {
+      background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0.82) 45%, #050810 100%) !important;
+    }
+
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -2065,9 +2355,9 @@
         <div class="home-block">
           <div class="home-block-head" style="gap:6px;flex-wrap:wrap;">
             <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
-              <span style="display:inline-flex;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:2px;gap:2px;">
-                <button id="hmModeSectorBtn" type="button" style="border:none;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;background:rgba(56,189,248,0.22);color:#7dd3fc;">大類股</button>
-                <button id="hmModeThemeBtn" type="button" style="border:none;border-radius:6px;padding:2px 8px;font-size:0.72rem;font-weight:700;cursor:pointer;background:transparent;color:#94a3b8;">🔥 細分板塊</button>
+              <span style="display:inline-flex;background:rgba(15,23,42,0.62);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:2px;gap:2px;">
+                <button id="hmModeSectorBtn" type="button" style="border:none;border-radius:999px;padding:2px 8px;font-size:0.72rem;font-weight:800;cursor:pointer;background:rgba(56,189,248,0.22);color:#7dd3fc;">大類股</button>
+                <button id="hmModeThemeBtn" type="button" style="border:none;border-radius:999px;padding:2px 8px;font-size:0.72rem;font-weight:700;cursor:pointer;background:transparent;color:#94a3b8;">🔥 細分板塊</button>
               </span>
               <span class="sub" id="hmCount"></span>
             </span>
