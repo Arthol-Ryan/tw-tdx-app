@@ -64,85 +64,129 @@ def is_limit_down(close: float, prev_close: float, low: float) -> bool:
 
 
 
-def fetch_taiex_intraday_curve(ref_date: str, taiex_bars: list[dict[str, Any]]) -> dict[str, Any]:
-    """Fetch real 5-minute intraday TAIEX curve for ref_date (09:00-13:30)."""
+def fetch_taiex_anom_curves(ref_date: str, taiex_bars: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Fetch high-resolution real intraday TAIEX curves for 1d (1m), 3d/5d (5m), 10d/20d (15m)."""
     import urllib.request
     from datetime import datetime, timezone, timedelta
 
     UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-    prev_close = 0.0
-    if len(taiex_bars) >= 2 and taiex_bars[-2].get("close"):
-        prev_close = round(float(taiex_bars[-2]["close"]), 2)
-    elif taiex_bars and taiex_bars[-1].get("open"):
-        prev_close = round(float(taiex_bars[-1]["open"]), 2)
+    tz_tw = timezone(timedelta(hours=8))
 
-    pts: list[dict[str, Any]] = []
-    # 1) Primary: TWSE MI_5MINS_INDEX (exact official 5-sec data, downsample to 5-min)
+    def _get_json(url: str) -> dict[str, Any]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    # Previous close for 1d reference
+    prev_close_1d = 0.0
+    if len(taiex_bars) >= 2 and taiex_bars[-2].get("close"):
+        prev_close_1d = round(float(taiex_bars[-2]["close"]), 2)
+    elif taiex_bars and taiex_bars[-1].get("open"):
+        prev_close_1d = round(float(taiex_bars[-1]["open"]), 2)
+
+    # 1) 1d curve: TWSE MI_5MINS_INDEX at 1-minute resolution (271 pts, skip 09:00:00 prevClose print)
+    pts_1d: list[dict[str, Any]] = []
     try:
         ymd = ref_date.replace("-", "")
-        url = f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_INDEX?date={ymd}&response=json"
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            d = json.loads(resp.read().decode("utf-8"))
+        d = _get_json(f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_INDEX?date={ymd}&response=json")
         rows = d.get("data") or []
         if d.get("stat") == "OK" and rows:
-            seen_min: set[str] = set()
+            seen_hm: set[str] = set()
             for idx, row in enumerate(rows):
-                t_str = str(row[0]).strip()  # HH:MM:SS
-                if len(t_str) < 5:
+                t_str = str(row[0]).strip()
+                if len(t_str) < 8:
+                    continue
+                # Skip 09:00:00 (previous day close) and 09:00:05 (partial open); use 09:00:10 as 09:00 open
+                if t_str in ("09:00:00", "09:00:05"):
                     continue
                 hm = t_str[:5]
-                mm = int(hm[3:5]) if hm[3:5].isdigit() else -1
+                is_open_tick = (t_str == "09:00:10")
+                is_min_tick = t_str.endswith(":00")
                 is_last = (idx == len(rows) - 1)
-                if (mm % 5 == 0 and t_str.endswith("00") and hm not in seen_min) or (is_last and hm not in seen_min):
+                if (is_open_tick or is_min_tick or is_last) and hm not in seen_hm:
                     try:
                         val = float(str(row[1]).replace(",", ""))
                         if val > 0:
-                            seen_min.add(hm)
-                            pts.append({"d": hm, "c": round(val, 2)})
+                            seen_hm.add(hm)
+                            pts_1d.append({"d": hm, "c": round(val, 2)})
                     except Exception:
                         pass
     except Exception as e:
-        print(f"  [warn] TWSE MI_5MINS_INDEX fetch failed: {e}")
+        print(f"  [warn] TWSE MI_5MINS_INDEX 1m fetch failed: {e}")
 
-    # 2) Fallback: Yahoo Finance ^TWII 5m
-    if len(pts) < 10:
+    # Helper to fetch Yahoo ^TWII intraday bars grouped by TW trading date
+    def _fetch_yahoo_days(rng: str, interval: str) -> dict[str, list[dict[str, Any]]]:
+        by_day: dict[str, list[dict[str, Any]]] = {}
         try:
-            url = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=5d&interval=5m"
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                d = json.loads(resp.read().decode("utf-8"))
+            d = _get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range={rng}&interval={interval}")
             res = d["chart"]["result"][0]
             ts_list = res.get("timestamp") or []
             closes = (res.get("indicators", {}).get("quote") or [{}])[0].get("close") or []
-            tz_tw = timezone(timedelta(hours=8))
-            day_pts = []
             for ts, c in zip(ts_list, closes):
                 if c is None:
                     continue
                 dt = datetime.fromtimestamp(ts, tz=tz_tw)
-                if dt.strftime("%Y-%m-%d") == ref_date:
-                    day_pts.append({"d": dt.strftime("%H:%M"), "c": round(float(c), 2)})
-            if len(day_pts) >= 10:
-                pts = day_pts
+                ds = dt.strftime("%Y-%m-%d")
+                if ds > ref_date:
+                    continue
+                by_day.setdefault(ds, []).append({"d": dt.strftime("%m-%d"), "hm": dt.strftime("%H:%M"), "c": round(float(c), 2)})
         except Exception as e:
-            print(f"  [warn] Yahoo ^TWII 5m fetch failed: {e}")
+            print(f"  [warn] Yahoo ^TWII {rng}/{interval} fetch failed: {e}")
+        return by_day
 
-    # 3) Last fallback: daily OHLC anchor points
-    if len(pts) < 5 and taiex_bars:
+    yh_5d = _fetch_yahoo_days("5d", "5m")
+    yh_1mo = _fetch_yahoo_days("1mo", "15m")
+
+    # Fallback for 1d if TWSE failed
+    if len(pts_1d) < 20 and ref_date in yh_5d:
+        pts_1d = [{"d": x["hm"], "c": x["c"]} for x in yh_5d[ref_date]]
+    if len(pts_1d) < 5 and taiex_bars:
         b = taiex_bars[-1]
         o = float(b.get("open") or b.get("close") or 0)
         h = float(b.get("high") or o)
         l = float(b.get("low") or o)
         c = float(b.get("close") or o)
-        pts = [
+        pts_1d = [
             {"d": "09:00", "c": round(o, 2)},
-            {"d": "10:15", "c": round(l if c >= o else h, 2)},
+            {"d": "10:30", "c": round(l if c >= o else h, 2)},
             {"d": "12:00", "c": round(h if c >= o else l, 2)},
             {"d": "13:30", "c": round(c, 2)},
         ]
 
-    return {"pts": pts, "prevClose": prev_close, "intraday": True}
+    # Map trading date -> previous close from taiex_bars
+    date_prev_close: dict[str, float] = {}
+    for i in range(1, len(taiex_bars)):
+        d_cur = taiex_bars[i].get("date")
+        c_prev = taiex_bars[i - 1].get("close")
+        if d_cur and c_prev:
+            date_prev_close[d_cur] = round(float(c_prev), 2)
+
+    def _stitch_days(by_day: dict[str, list[dict[str, Any]]], n_days: int) -> dict[str, Any]:
+        sorted_days = sorted(by_day.keys())[-n_days:]
+        pts: list[dict[str, Any]] = []
+        day_breaks: list[int] = []
+        for idx_d, ds in enumerate(sorted_days):
+            if idx_d > 0:
+                day_breaks.append(len(pts))
+            for x in by_day[ds]:
+                pts.append({"d": x["d"], "c": x["c"]})
+        if len(pts) < 10:
+            # Fallback to daily bars
+            sub = taiex_bars[-(n_days + 1):] if len(taiex_bars) >= n_days + 1 else taiex_bars
+            pts = [{"d": b["date"][5:], "c": round(float(b["close"]), 2)} for b in sub if b.get("close")]
+            base_c = pts[0]["c"] if pts else 0.0
+            return {"pts": pts, "prevClose": base_c, "intraday": False, "dayBreaks": []}
+        base_c = date_prev_close.get(sorted_days[0], pts[0]["c"])
+        return {"pts": pts, "prevClose": base_c, "intraday": False, "dayBreaks": day_breaks}
+
+    return {
+        "1d": {"pts": pts_1d, "prevClose": prev_close_1d, "intraday": True, "dayBreaks": []},
+        "3d": _stitch_days(yh_5d, 3),
+        "5d": _stitch_days(yh_5d, 5),
+        "10d": _stitch_days(yh_1mo, 10),
+        "20d": _stitch_days(yh_1mo, 20),
+    }
+
 
 def build() -> None:
     market_data = json.loads((DATA_DIR / "market.json").read_text(encoding="utf-8"))
@@ -439,24 +483,10 @@ def build() -> None:
     # =====================================================
     # 2. ANOMALIES (主題異動 / 板塊異動 / 個股異動)
     # =====================================================
-    # Build TAIEX curves: 1d = real intraday 5-min curve (09:00-13:30), 3d/5d/10d/20d = daily close curves
+    # Build TAIEX curves: 1d = 1m intraday (271 pts), 3d/5d = 5m intraday, 10d/20d = 15m intraday
     taiex_bars = (market_data.get("taiex") or {}).get("bars") or []
-    intraday_1d = fetch_taiex_intraday_curve(ref_date, taiex_bars)
-
-    def make_daily_curve(n_days: int) -> dict[str, Any]:
-        sub = taiex_bars[-(n_days + 1):] if len(taiex_bars) >= n_days + 1 else taiex_bars
-        pts = [{"d": b["date"][5:], "c": round(float(b["close"]), 2)} for b in sub if b.get("close")]
-        base_c = pts[0]["c"] if pts else 0.0
-        return {"pts": pts, "prevClose": base_c, "intraday": False}
-
-    anom_curves = {
-        "1d": intraday_1d,
-        "3d": make_daily_curve(3),
-        "5d": make_daily_curve(5),
-        "10d": make_daily_curve(10),
-        "20d": make_daily_curve(20),
-    }
-    taiex_curve = intraday_1d["pts"]
+    anom_curves = fetch_taiex_anom_curves(ref_date, taiex_bars)
+    taiex_curve = anom_curves["1d"]["pts"]
 
     # Theme & Sector anomalies across 1d / 3d / 5d / 10d / 20d
     sec_buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)

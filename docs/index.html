@@ -2380,7 +2380,7 @@
     }
     .tdx-anom-canvas {
       width: 100%;
-      height: 172px;
+      height: 196px;
       display: block;
       border-radius: 12px;
       background: rgba(6, 10, 18, 0.75);
@@ -16832,30 +16832,44 @@
 
       // === 行情異動 ===
       let anomHitBoxes = [];
+      function shortAnomLabel(name) {
+        if (!name) return '';
+        let s = String(name).trim();
+        if (s.length <= 6) return s;
+        if (s.includes('/')) {
+          const parts = s.split('/').map(x => x.trim()).filter(Boolean);
+          const pick = parts.find(x => x.length >= 3 && x.length <= 6) || parts[0];
+          s = pick;
+        }
+        return s.length > 6 ? s.slice(0, 6) : s;
+      }
+
       function drawAnomTimeline(items, curveObj) {
         const cvs = document.getElementById('anomTimelineCanvas');
         if (!cvs || !boardsData || !boardsData.anomalies) return;
-        const cObj = curveObj || (boardsData.anomalies.curves && boardsData.anomalies.curves[st.aPd]) || { pts: boardsData.anomalies.curve || [], prevClose: 0, intraday: false };
+        const cObj = curveObj || (boardsData.anomalies.curves && boardsData.anomalies.curves[st.aPd]) || { pts: boardsData.anomalies.curve || [], prevClose: 0, intraday: false, dayBreaks: [] };
         const curve = cObj.pts || [];
         const prevClose = Number(cObj.prevClose || 0);
+        const dayBreaks = cObj.dayBreaks || [];
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = cvs.clientWidth || 320;
-        const h = cvs.clientHeight || 172;
+        const h = cvs.clientHeight || 196;
         cvs.width = Math.round(w * dpr);
         cvs.height = Math.round(h * dpr);
         const ctx = cvs.getContext('2d');
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, w, h);
 
-        const padL = 8, padR = 8, padT = 22, padB = 22;
+        const padL = 8, padR = 8, padT = 18, padB = 20;
         const plotW = w - padL - padR;
         const plotH = h - padT - padB;
+        const plotBottom = h - padB;
 
-        // Subtle horizontal grid
-        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        // Subtle horizontal grid (top, mid, bottom)
+        ctx.strokeStyle = 'rgba(148,163,184,0.13)';
         ctx.lineWidth = 1;
         for (let g = 0; g <= 2; g++) {
-          const gy = padT + (plotH * g) / 2;
+          const gy = Math.round(padT + (plotH * g) / 2) + 0.5;
           ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
         }
 
@@ -16864,11 +16878,29 @@
         const mn = Math.min(...vals), mx = Math.max(...vals);
         const span = Math.max(1, mx - mn);
         const xOf = idx => padL + (curve.length > 1 ? (idx / (curve.length - 1)) * plotW : plotW / 2);
-        const yOf = val => padT + plotH - ((val - mn) / span) * plotH * 0.72 - plotH * 0.14;
+        const yOf = val => padT + plotH - ((val - mn) / span) * plotH * 0.78 - plotH * 0.11;
+
+        // Vertical grid: day breaks for 3d/5d, or subtle quarter lines
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148,163,184,0.11)';
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1;
+        if (dayBreaks.length && dayBreaks.length <= 6) {
+          dayBreaks.forEach(bi => {
+            const bx = Math.round(xOf(bi)) + 0.5;
+            ctx.beginPath(); ctx.moveTo(bx, padT); ctx.lineTo(bx, plotBottom); ctx.stroke();
+          });
+        } else {
+          [0.25, 0.5, 0.75].forEach(r => {
+            const gx = Math.round(padL + plotW * r) + 0.5;
+            ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, plotBottom); ctx.stroke();
+          });
+        }
+        ctx.restore();
 
         // Dashed prevClose baseline when within visible range
         if (prevClose > 0 && prevClose >= mn && prevClose <= mx) {
-          const py0 = yOf(prevClose);
+          const py0 = Math.round(yOf(prevClose)) + 0.5;
           ctx.save();
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = 'rgba(148,163,184,0.34)';
@@ -16877,86 +16909,100 @@
           ctx.restore();
         }
 
-        // Draw TAIEX curve
+        // Subtle area fill + crisp thin TAIEX curve (TDX-style)
         ctx.beginPath();
         curve.forEach((pt, i) => {
           const x = xOf(i), y = yOf(pt.c);
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
-        ctx.strokeStyle = 'rgba(226,232,240,0.86)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(226,232,240,0.88)';
+        ctx.lineWidth = 1.15;
+        ctx.lineJoin = 'round';
         ctx.stroke();
 
-        // Axis labels (left: index points, right: % vs prevClose)
-        ctx.fillStyle = '#94a3b8';
+        const grad = ctx.createLinearGradient(0, padT, 0, plotBottom);
+        grad.addColorStop(0, 'rgba(148,163,184,0.10)');
+        grad.addColorStop(1, 'rgba(148,163,184,0.0)');
+        ctx.lineTo(xOf(curve.length - 1), plotBottom);
+        ctx.lineTo(xOf(0), plotBottom);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Y-axis labels INSIDE top/bottom of plot frame (never colliding with X-axis)
         ctx.font = '10px -apple-system, sans-serif';
-        ctx.fillText(mx.toFixed(0), padL + 2, 13);
-        ctx.fillText(mn.toFixed(0), padL + 2, h - 6);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(mx.toFixed(0), padL + 2, padT - 5);
+        ctx.fillText(mn.toFixed(0), padL + 2, plotBottom - 4);
         if (prevClose > 0) {
           const maxPct = ((mx - prevClose) / prevClose) * 100;
           const minPct = ((mn - prevClose) / prevClose) * 100;
           const maxStr = `${maxPct > 0 ? '+' : ''}${maxPct.toFixed(2)}%`;
           const minStr = `${minPct > 0 ? '+' : ''}${minPct.toFixed(2)}%`;
           ctx.fillStyle = maxPct >= 0 ? '#f87171' : '#34d399';
-          ctx.fillText(maxStr, w - padR - ctx.measureText(maxStr).width - 2, 13);
+          ctx.fillText(maxStr, w - padR - ctx.measureText(maxStr).width - 2, padT - 5);
           ctx.fillStyle = minPct >= 0 ? '#f87171' : '#34d399';
-          ctx.fillText(minStr, w - padR - ctx.measureText(minStr).width - 2, h - 24);
+          ctx.fillText(minStr, w - padR - ctx.measureText(minStr).width - 2, plotBottom - 4);
         }
+
+        // X-axis timestamps strictly BELOW plotBottom
         ctx.fillStyle = '#94a3b8';
-        if (curve[0]) ctx.fillText(curve[0].d, padL + 42, h - 6);
+        if (curve[0]) ctx.fillText(curve[0].d, padL + 2, h - 5);
         if (curve.length > 2) {
           const midD = curve[Math.floor(curve.length / 2)].d;
-          ctx.fillText(midD, w / 2 - ctx.measureText(midD).width / 2, h - 6);
+          ctx.fillText(midD, w / 2 - ctx.measureText(midD).width / 2, h - 5);
         }
         if (curve[curve.length - 1]) {
           const lastD = curve[curve.length - 1].d;
-          ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 6);
+          ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 5);
         }
 
-        // Plot up to 8 callout pills distributed cleanly across the curve
+        // Plot up to 8 sleek TDX-style callout pills distributed cleanly along the curve
         anomHitBoxes = [];
         const show = (items || []).slice(0, 8);
         const placedRects = [];
-        ctx.font = 'bold 10px -apple-system, "Noto Sans TC", sans-serif';
+        ctx.font = '600 9.5px -apple-system, "Noto Sans TC", sans-serif';
+        const minBoxY = padT + 4;
+        const maxBoxY = plotBottom - 16 - 16; // keep clear of bottom Y-axis labels
         show.forEach((it, idx) => {
-          const ci = Math.min(curve.length - 1, Math.max(1, Math.round(((idx + 0.6) / (show.length + 0.2)) * (curve.length - 1))));
+          const ci = Math.min(curve.length - 2, Math.max(2, Math.round(((idx + 0.65) / (show.length + 0.3)) * (curve.length - 1))));
           const px = xOf(ci);
           const py = yOf(curve[ci].c);
           const isUp = Number(it.pct) >= 0;
-          const label = it.name.length > 6 ? it.name.slice(0, 6) : it.name;
-          const tw = ctx.measureText(label).width + 10;
-          const th = 18;
+          const label = shortAnomLabel(it.name);
+          const tw = Math.ceil(ctx.measureText(label).width) + 10;
+          const th = 16;
           let bx = Math.max(padL + 2, Math.min(w - padR - tw - 2, px - tw / 2));
-          // Alternate top/bottom bands with simple collision avoidance
           const preferTop = (idx % 2 === 0);
-          let by = preferTop ? Math.max(16, py - 42) : Math.min(h - 22 - th, py + 18);
-          for (let tries = 0; tries < 5; tries++) {
+          let by = preferTop ? Math.max(minBoxY, py - 34) : Math.min(maxBoxY, py + 16);
+          for (let tries = 0; tries < 6; tries++) {
             const clash = placedRects.some(rc => !(bx + tw + 3 < rc.x || bx > rc.x + rc.w + 3 || by + th + 3 < rc.y || by > rc.y + rc.h + 3));
             if (!clash) break;
-            by += preferTop ? -19 : 19;
-            if (by < 14) by = py + 18;
-            if (by + th > h - 18) by = Math.max(14, py - 42);
+            by += preferTop ? -18 : 18;
+            if (by < minBoxY) by = Math.min(maxBoxY, py + 16);
+            if (by > maxBoxY) by = Math.max(minBoxY, py - 34);
           }
+          by = Math.max(minBoxY, Math.min(maxBoxY, by));
           placedRects.push({ x: bx, y: by, w: tw, h: th });
 
-          // Stem line + anchor dot
+          // Thin stem line + crisp anchor dot
           const stemY = (by + th / 2 < py) ? (by + th) : by;
-          ctx.strokeStyle = isUp ? 'rgba(242,54,69,0.75)' : 'rgba(16,185,129,0.75)';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = isUp ? 'rgba(239,68,68,0.72)' : 'rgba(16,185,129,0.72)';
+          ctx.lineWidth = 0.85;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, stemY); ctx.stroke();
-          ctx.fillStyle = isUp ? '#f23645' : '#10b981';
-          ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isUp ? '#ef4444' : '#10b981';
+          ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.fill();
 
-          // Frosted pill tag
-          ctx.fillStyle = isUp ? 'rgba(127, 29, 29, 0.85)' : 'rgba(6, 78, 59, 0.85)';
-          ctx.strokeStyle = isUp ? 'rgba(248, 113, 113, 0.85)' : 'rgba(52, 211, 153, 0.85)';
-          ctx.lineWidth = 1;
+          // Sleek translucent bordered pill
+          ctx.fillStyle = isUp ? 'rgba(127, 29, 29, 0.56)' : 'rgba(6, 78, 59, 0.56)';
+          ctx.strokeStyle = isUp ? 'rgba(248, 113, 113, 0.82)' : 'rgba(52, 211, 153, 0.82)';
+          ctx.lineWidth = 0.9;
           ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(bx, by, tw, th, 5); else ctx.rect(bx, by, tw, th);
+          if (ctx.roundRect) ctx.roundRect(bx, by, tw, th, 4); else ctx.rect(bx, by, tw, th);
           ctx.fill(); ctx.stroke();
 
           ctx.fillStyle = isUp ? '#fecaca' : '#a7f3d0';
-          ctx.fillText(label, bx + 5, by + 12.5);
+          ctx.fillText(label, bx + 5, by + 11.2);
           anomHitBoxes.push({ x: bx, y: by, w: tw, h: th, item: it });
         });
       }
