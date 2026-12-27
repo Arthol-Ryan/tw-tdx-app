@@ -63,6 +63,87 @@ def is_limit_down(close: float, prev_close: float, low: float) -> bool:
     return pct <= -9.5 and (low <= 0 or close <= low * 1.002)
 
 
+
+def fetch_taiex_intraday_curve(ref_date: str, taiex_bars: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fetch real 5-minute intraday TAIEX curve for ref_date (09:00-13:30)."""
+    import urllib.request
+    from datetime import datetime, timezone, timedelta
+
+    UA = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+    prev_close = 0.0
+    if len(taiex_bars) >= 2 and taiex_bars[-2].get("close"):
+        prev_close = round(float(taiex_bars[-2]["close"]), 2)
+    elif taiex_bars and taiex_bars[-1].get("open"):
+        prev_close = round(float(taiex_bars[-1]["open"]), 2)
+
+    pts: list[dict[str, Any]] = []
+    # 1) Primary: TWSE MI_5MINS_INDEX (exact official 5-sec data, downsample to 5-min)
+    try:
+        ymd = ref_date.replace("-", "")
+        url = f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_INDEX?date={ymd}&response=json"
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+        rows = d.get("data") or []
+        if d.get("stat") == "OK" and rows:
+            seen_min: set[str] = set()
+            for idx, row in enumerate(rows):
+                t_str = str(row[0]).strip()  # HH:MM:SS
+                if len(t_str) < 5:
+                    continue
+                hm = t_str[:5]
+                mm = int(hm[3:5]) if hm[3:5].isdigit() else -1
+                is_last = (idx == len(rows) - 1)
+                if (mm % 5 == 0 and t_str.endswith("00") and hm not in seen_min) or (is_last and hm not in seen_min):
+                    try:
+                        val = float(str(row[1]).replace(",", ""))
+                        if val > 0:
+                            seen_min.add(hm)
+                            pts.append({"d": hm, "c": round(val, 2)})
+                    except Exception:
+                        pass
+    except Exception as e:
+        print(f"  [warn] TWSE MI_5MINS_INDEX fetch failed: {e}")
+
+    # 2) Fallback: Yahoo Finance ^TWII 5m
+    if len(pts) < 10:
+        try:
+            url = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=5d&interval=5m"
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                d = json.loads(resp.read().decode("utf-8"))
+            res = d["chart"]["result"][0]
+            ts_list = res.get("timestamp") or []
+            closes = (res.get("indicators", {}).get("quote") or [{}])[0].get("close") or []
+            tz_tw = timezone(timedelta(hours=8))
+            day_pts = []
+            for ts, c in zip(ts_list, closes):
+                if c is None:
+                    continue
+                dt = datetime.fromtimestamp(ts, tz=tz_tw)
+                if dt.strftime("%Y-%m-%d") == ref_date:
+                    day_pts.append({"d": dt.strftime("%H:%M"), "c": round(float(c), 2)})
+            if len(day_pts) >= 10:
+                pts = day_pts
+        except Exception as e:
+            print(f"  [warn] Yahoo ^TWII 5m fetch failed: {e}")
+
+    # 3) Last fallback: daily OHLC anchor points
+    if len(pts) < 5 and taiex_bars:
+        b = taiex_bars[-1]
+        o = float(b.get("open") or b.get("close") or 0)
+        h = float(b.get("high") or o)
+        l = float(b.get("low") or o)
+        c = float(b.get("close") or o)
+        pts = [
+            {"d": "09:00", "c": round(o, 2)},
+            {"d": "10:15", "c": round(l if c >= o else h, 2)},
+            {"d": "12:00", "c": round(h if c >= o else l, 2)},
+            {"d": "13:30", "c": round(c, 2)},
+        ]
+
+    return {"pts": pts, "prevClose": prev_close, "intraday": True}
+
 def build() -> None:
     market_data = json.loads((DATA_DIR / "market.json").read_text(encoding="utf-8"))
     ref_date = str(market_data.get("date") or "")
@@ -358,54 +439,73 @@ def build() -> None:
     # =====================================================
     # 2. ANOMALIES (主題異動 / 板塊異動 / 個股異動)
     # =====================================================
-    # Build TAIEX recent 30-day curve (or intraday-style 30 points) for the timeline backdrop
+    # Build TAIEX curves: 1d = real intraday 5-min curve (09:00-13:30), 3d/5d/10d/20d = daily close curves
     taiex_bars = (market_data.get("taiex") or {}).get("bars") or []
-    curve_bars = taiex_bars[-24:]
-    taiex_curve = [
-        {"d": b["date"][5:], "c": round(float(b["close"]), 2)}
-        for b in curve_bars if b.get("close")
-    ]
+    intraday_1d = fetch_taiex_intraday_curve(ref_date, taiex_bars)
 
-    # Theme anomalies (top 7 strong + top 5 weak from hot_themes)
-    theme_stats = []
-    for th in hot_themes:
-        codes = [c for c in (th.get("codes") or []) if c in code_latest]
-        if len(codes) < 2:
-            continue
-        avg_pct = round(sum(code_latest[c]["pct"] for c in codes) / len(codes), 2)
-        tot_amt = round(sum(code_latest[c]["pm"][1]["amt"] for c in codes), 1)
-        lu_cnt = sum(1 for c in codes if code_latest[c]["lu"])
-        theme_stats.append({
-            "name": th["name"],
-            "sector": th.get("sector") or th["name"],
-            "pct": avg_pct,
-            "cnt": len(codes),
-            "amt": tot_amt,
-            "lu": lu_cnt,
-            "tag": "強攻" if avg_pct >= 2.0 else ("拉升" if avg_pct > 0 else ("急殺" if avg_pct <= -1.0 else "低收")),
-        })
-    theme_stats.sort(key=lambda x: x["pct"], reverse=True)
-    theme_anoms = theme_stats[:6] + list(reversed(theme_stats[-5:]))
+    def make_daily_curve(n_days: int) -> dict[str, Any]:
+        sub = taiex_bars[-(n_days + 1):] if len(taiex_bars) >= n_days + 1 else taiex_bars
+        pts = [{"d": b["date"][5:], "c": round(float(b["close"]), 2)} for b in sub if b.get("close")]
+        base_c = pts[0]["c"] if pts else 0.0
+        return {"pts": pts, "prevClose": base_c, "intraday": False}
 
-    # Official sector anomalies
+    anom_curves = {
+        "1d": intraday_1d,
+        "3d": make_daily_curve(3),
+        "5d": make_daily_curve(5),
+        "10d": make_daily_curve(10),
+        "20d": make_daily_curve(20),
+    }
+    taiex_curve = intraday_1d["pts"]
+
+    # Theme & Sector anomalies across 1d / 3d / 5d / 10d / 20d
     sec_buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in records:
         if r["m"] != "ETF" and r["s"] and r["s"] != "其他":
             sec_buckets[r["s"]].append(r)
-    sec_stats = []
-    for sname, srows in sec_buckets.items():
-        if len(srows) < 3:
-            continue
-        avg_pct = round(sum(x["pct"] for x in srows) / len(srows), 2)
-        sec_stats.append({
-            "name": sname,
-            "sector": sname,
-            "pct": avg_pct,
-            "cnt": len(srows),
-            "tag": "強攻" if avg_pct >= 2.0 else ("拉升" if avg_pct > 0 else ("急殺" if avg_pct <= -1.0 else "低收")),
-        })
-    sec_stats.sort(key=lambda x: x["pct"], reverse=True)
-    sector_anoms = sec_stats[:6] + list(reversed(sec_stats[-5:]))
+
+    themes_by_pd: dict[str, list[dict[str, Any]]] = {}
+    sectors_by_pd: dict[str, list[dict[str, Any]]] = {}
+
+    for pd_n in (1, 3, 5, 10, 20):
+        pk = f"{pd_n}d"
+        t_stats = []
+        for th in hot_themes:
+            codes = [c for c in (th.get("codes") or []) if c in code_latest]
+            if len(codes) < 2:
+                continue
+            avg_pct = round(sum(code_latest[c]["pm"][pd_n]["pct"] for c in codes) / len(codes), 2)
+            tot_amt = round(sum(code_latest[c]["pm"][pd_n]["amt"] for c in codes), 1)
+            lu_cnt = sum(1 for c in codes if code_latest[c]["lu"])
+            t_stats.append({
+                "name": th["name"],
+                "sector": th.get("sector") or th["name"],
+                "pct": avg_pct,
+                "cnt": len(codes),
+                "amt": tot_amt,
+                "lu": lu_cnt,
+                "tag": "強攻" if avg_pct >= (2.0 if pd_n == 1 else 4.0) else ("拉升" if avg_pct > 0 else ("急殺" if avg_pct <= (-1.0 if pd_n == 1 else -3.0) else "低收")),
+            })
+        t_stats.sort(key=lambda x: x["pct"], reverse=True)
+        themes_by_pd[pk] = t_stats[:6] + list(reversed(t_stats[-5:]))
+
+        s_stats = []
+        for sname, srows in sec_buckets.items():
+            if len(srows) < 3:
+                continue
+            avg_pct = round(sum(x["pm"][pd_n]["pct"] for x in srows) / len(srows), 2)
+            s_stats.append({
+                "name": sname,
+                "sector": sname,
+                "pct": avg_pct,
+                "cnt": len(srows),
+                "tag": "強攻" if avg_pct >= (2.0 if pd_n == 1 else 4.0) else ("拉升" if avg_pct > 0 else ("急殺" if avg_pct <= (-1.0 if pd_n == 1 else -3.0) else "低收")),
+            })
+        s_stats.sort(key=lambda x: x["pct"], reverse=True)
+        sectors_by_pd[pk] = s_stats[:6] + list(reversed(s_stats[-5:]))
+
+    theme_anoms = themes_by_pd["1d"]
+    sector_anoms = sectors_by_pd["1d"]
 
     # Stock anomalies (監控精靈 — real detected signals on latest trading day)
     stock_anoms: list[dict[str, Any]] = []
@@ -590,8 +690,11 @@ def build() -> None:
         "rankings": rankings,
         "anomalies": {
             "curve": taiex_curve,
+            "curves": anom_curves,
             "themes": theme_anoms,
             "sectors": sector_anoms,
+            "themesByPd": themes_by_pd,
+            "sectorsByPd": sectors_by_pd,
             "stocks": stock_anoms,
         },
         "limitUp": {

@@ -2244,7 +2244,9 @@
       gap: 6px;
       overflow-x: auto;
       scrollbar-width: none;
-      padding: 2px 0;
+      padding: 3px 0;
+      flex-shrink: 0;
+      min-height: 30px;
     }
     .tdx-scroll-tabs::-webkit-scrollbar { display: none; }
     .tdx-tab-pill {
@@ -2267,8 +2269,25 @@
       box-shadow: var(--lens-shadow);
     }
     .tdx-tab-pill.sm {
-      padding: 3px 9px;
-      font-size: 0.68rem;
+      padding: 4px 10px;
+      font-size: 0.70rem;
+      line-height: 1.25;
+    }
+    .tdx-anom-pd-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+      min-width: 0;
+      padding: 1px 0;
+    }
+    .tdx-anom-pd-wrap::-webkit-scrollbar { display: none; }
+    .tdx-tab-pill.xs {
+      padding: 2px 7px;
+      font-size: 0.66rem;
+      line-height: 1.25;
     }
     .tdx-seg-bar {
       display: grid;
@@ -2470,6 +2489,13 @@
       flex-direction: column;
       gap: 8px;
       padding: 12px 11px;
+    }
+    .tdx-sheet-card > :not(.tdx-sheet-scroll) {
+      flex-shrink: 0;
+    }
+    #luTierTabs {
+      padding: 10px 4px 4px !important;
+      min-height: 44px;
     }
     .tdx-sheet-scroll {
       flex: 1;
@@ -2717,8 +2743,15 @@
         <!-- 看板 2：行情異動（主題異動 / 板塊異動 / 個股異動 ＋ 監控精靈） -->
         <div class="tdx-board-card" id="homeAnomBoard">
           <div class="tdx-board-head">
-            <span class="tdx-board-title">行情異動</span>
-            <button class="tdx-more-btn" id="openMonitorModalBtn" type="button">監控精靈 ›</button>
+            <span class="tdx-board-title" style="flex-shrink:0;">行情異動</span>
+            <div class="tdx-anom-pd-wrap" id="anomPeriodTabs">
+              <button class="tdx-tab-pill xs active" data-apd="1d" type="button">今日</button>
+              <button class="tdx-tab-pill xs" data-apd="3d" type="button">3日</button>
+              <button class="tdx-tab-pill xs" data-apd="5d" type="button">5日</button>
+              <button class="tdx-tab-pill xs" data-apd="10d" type="button">10日</button>
+              <button class="tdx-tab-pill xs" data-apd="20d" type="button">20日</button>
+            </div>
+            <button class="tdx-more-btn" id="openMonitorModalBtn" type="button" style="flex-shrink:0;">監控精靈 ›</button>
           </div>
           <div class="tdx-seg-bar" id="anomModeTabs">
             <button class="tdx-seg-btn active" data-amode="themes" type="button">主題異動</button>
@@ -16709,7 +16742,7 @@
       let boardsData = null;
       const st = {
         rMkt: 'ALL', rBoard: 'up', rPd: '1d',
-        aMode: 'themes',
+        aMode: 'themes', aPd: '1d',
         luTier: '2',
         dtMode: 'netBuy',
         dtModalMkt: 'ALL', dtModalView: 'netBuy', dtSortBy: 'net', dtSortDesc: true,
@@ -16799,10 +16832,12 @@
 
       // === 行情異動 ===
       let anomHitBoxes = [];
-      function drawAnomTimeline(items) {
+      function drawAnomTimeline(items, curveObj) {
         const cvs = document.getElementById('anomTimelineCanvas');
         if (!cvs || !boardsData || !boardsData.anomalies) return;
-        const curve = boardsData.anomalies.curve || [];
+        const cObj = curveObj || (boardsData.anomalies.curves && boardsData.anomalies.curves[st.aPd]) || { pts: boardsData.anomalies.curve || [], prevClose: 0, intraday: false };
+        const curve = cObj.pts || [];
+        const prevClose = Number(cObj.prevClose || 0);
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = cvs.clientWidth || 320;
         const h = cvs.clientHeight || 172;
@@ -16831,23 +16866,48 @@
         const xOf = idx => padL + (curve.length > 1 ? (idx / (curve.length - 1)) * plotW : plotW / 2);
         const yOf = val => padT + plotH - ((val - mn) / span) * plotH * 0.72 - plotH * 0.14;
 
+        // Dashed prevClose baseline when within visible range
+        if (prevClose > 0 && prevClose >= mn && prevClose <= mx) {
+          const py0 = yOf(prevClose);
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = 'rgba(148,163,184,0.34)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(padL, py0); ctx.lineTo(w - padR, py0); ctx.stroke();
+          ctx.restore();
+        }
+
         // Draw TAIEX curve
         ctx.beginPath();
         curve.forEach((pt, i) => {
           const x = xOf(i), y = yOf(pt.c);
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
-        ctx.strokeStyle = 'rgba(226,232,240,0.82)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(226,232,240,0.86)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Axis labels
+        // Axis labels (left: index points, right: % vs prevClose)
         ctx.fillStyle = '#94a3b8';
         ctx.font = '10px -apple-system, sans-serif';
         ctx.fillText(mx.toFixed(0), padL + 2, 13);
         ctx.fillText(mn.toFixed(0), padL + 2, h - 6);
+        if (prevClose > 0) {
+          const maxPct = ((mx - prevClose) / prevClose) * 100;
+          const minPct = ((mn - prevClose) / prevClose) * 100;
+          const maxStr = `${maxPct > 0 ? '+' : ''}${maxPct.toFixed(2)}%`;
+          const minStr = `${minPct > 0 ? '+' : ''}${minPct.toFixed(2)}%`;
+          ctx.fillStyle = maxPct >= 0 ? '#f87171' : '#34d399';
+          ctx.fillText(maxStr, w - padR - ctx.measureText(maxStr).width - 2, 13);
+          ctx.fillStyle = minPct >= 0 ? '#f87171' : '#34d399';
+          ctx.fillText(minStr, w - padR - ctx.measureText(minStr).width - 2, h - 24);
+        }
+        ctx.fillStyle = '#94a3b8';
         if (curve[0]) ctx.fillText(curve[0].d, padL + 42, h - 6);
-        if (curve.length > 2) ctx.fillText(curve[Math.floor(curve.length / 2)].d, w / 2 - 14, h - 6);
+        if (curve.length > 2) {
+          const midD = curve[Math.floor(curve.length / 2)].d;
+          ctx.fillText(midD, w / 2 - ctx.measureText(midD).width / 2, h - 6);
+        }
         if (curve[curve.length - 1]) {
           const lastD = curve[curve.length - 1].d;
           ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 6);
@@ -16904,6 +16964,7 @@
       function renderAnomBoard() {
         if (!boardsData || !boardsData.anomalies) return;
         document.querySelectorAll('#anomModeTabs [data-amode]').forEach(b => b.classList.toggle('active', b.dataset.amode === st.aMode));
+        document.querySelectorAll('#anomPeriodTabs [data-apd]').forEach(b => b.classList.toggle('active', b.dataset.apd === st.aPd));
         const chartWrap = document.getElementById('anomChartWrap');
         const stkWrap = document.getElementById('anomStockListWrap');
         if (st.aMode === 'stocks') {
@@ -16925,16 +16986,20 @@
         } else {
           if (chartWrap) chartWrap.style.display = 'block';
           if (stkWrap) stkWrap.style.display = 'none';
-          const items = st.aMode === 'themes' ? (boardsData.anomalies.themes || []) : (boardsData.anomalies.sectors || []);
+          const items = st.aMode === 'themes'
+            ? ((boardsData.anomalies.themesByPd && boardsData.anomalies.themesByPd[st.aPd]) || boardsData.anomalies.themes || [])
+            : ((boardsData.anomalies.sectorsByPd && boardsData.anomalies.sectorsByPd[st.aPd]) || boardsData.anomalies.sectors || []);
+          const curveObj = (boardsData.anomalies.curves && boardsData.anomalies.curves[st.aPd]) || null;
           const top = items[0];
           const banner = document.getElementById('anomLatestBanner');
           const txtEl = document.getElementById('anomLatestTxt');
           if (top && txtEl) {
             const col = top.pct >= 0 ? 'var(--up)' : 'var(--down)';
-            txtEl.innerHTML = `${boardsData.date.slice(5)} <span style="color:#fff;">${top.name}</span> <span style="color:${col};">${top.tag} ${top.pct > 0 ? '+' : ''}${top.pct.toFixed(2)}%</span>`;
+            const pdLbl = st.aPd === '1d' ? `${boardsData.date.slice(5)} 當日` : `近${PD_NAMES[st.aPd]}`;
+            txtEl.innerHTML = `${pdLbl} <span style="color:#fff;">${top.name}</span> <span style="color:${col};">${top.tag} ${top.pct > 0 ? '+' : ''}${top.pct.toFixed(2)}%</span>`;
             if (banner) banner.onclick = () => { if (typeof openSectorListModal === 'function') openSectorListModal(top.sector, top.name); };
           }
-          setTimeout(() => drawAnomTimeline(items), 30);
+          setTimeout(() => drawAnomTimeline(items, curveObj), 30);
         }
       }
 
@@ -17189,6 +17254,8 @@
         }
         const am = t.closest('#anomModeTabs [data-amode]');
         if (am) { st.aMode = am.dataset.amode; renderAnomBoard(); return; }
+        const ap = t.closest('#anomPeriodTabs [data-apd]');
+        if (ap) { st.aPd = ap.dataset.apd; if (st.aMode === 'stocks') st.aMode = 'themes'; renderAnomBoard(); return; }
         if (t.closest('#openMonitorModalBtn')) {
           document.getElementById('tdxMonitorModal')?.classList.add('open');
           renderMonitorModal();
