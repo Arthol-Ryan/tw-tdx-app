@@ -2198,6 +2198,322 @@
       background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0.82) 45%, #050810 100%) !important;
     }
 
+  
+    /* === 通達信行情頁四大看板（磨砂透鏡版：排行榜 / 行情異動 / 漲停強度 / 龍虎看盤） === */
+    .tdx-board-card {
+      background: var(--glass-card);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid var(--glass-rim);
+      border-radius: 16px;
+      box-shadow: var(--glass-shadow);
+      padding: 11px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tdx-board-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .tdx-board-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tdx-more-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .tdx-scroll-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .tdx-scroll-tabs::-webkit-scrollbar { display: none; }
+    .tdx-tab-pill {
+      flex-shrink: 0;
+      border: 1px solid rgba(148, 163, 184, 0.20);
+      background: rgba(22, 32, 48, 0.54);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .tdx-tab-pill.active {
+      background: var(--glass-lens);
+      color: #ffffff;
+      border-color: var(--glass-rim-active);
+      box-shadow: var(--lens-shadow);
+    }
+    .tdx-tab-pill.sm {
+      padding: 3px 9px;
+      font-size: 0.68rem;
+    }
+    .tdx-seg-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .tdx-seg-bar.two { grid-template-columns: repeat(2, 1fr); }
+    .tdx-seg-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      border-radius: 999px;
+      padding: 5px 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .tdx-seg-btn.active {
+      background: var(--glass-lens);
+      color: #ffffff;
+      border-color: var(--glass-rim-active);
+      box-shadow: var(--lens-shadow);
+    }
+    .tdx-rank-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.72fr) minmax(0, 0.92fr) minmax(0, 0.86fr);
+      align-items: center;
+      gap: 4px;
+      padding: 7px 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.11);
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+    .tdx-rank-row:last-child { border-bottom: none; }
+    .tdx-rank-row:active { background: rgba(56, 189, 248, 0.10); border-radius: 8px; }
+    .tdx-rk-nm { font-size: 0.82rem; font-weight: 800; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tdx-rk-sub { font-size: 0.65rem; color: #94a3b8; display: flex; align-items: center; gap: 4px; margin-top: 1px; }
+    .tdx-mini-tag {
+      font-size: 0.58rem;
+      font-weight: 700;
+      padding: 0px 4px;
+      border-radius: 4px;
+      background: rgba(242, 54, 69, 0.20);
+      color: #fca5a5;
+      border: 1px solid rgba(242, 54, 69, 0.42);
+      white-space: nowrap;
+    }
+    .tdx-mini-tag.blue {
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+    .tdx-mini-tag.green {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+    .tdx-rk-price { text-align: right; font-size: 0.82rem; font-weight: 800; }
+    .tdx-rk-metric { text-align: right; }
+    .tdx-rk-metric .mv { font-size: 0.82rem; font-weight: 800; }
+    .tdx-rk-metric .ms { font-size: 0.62rem; color: #94a3b8; margin-top: 1px; }
+    .tdx-rk-sec { text-align: right; font-size: 0.72rem; font-weight: 700; color: #7dd3fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tdx-more-footer {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 0 2px;
+      cursor: pointer;
+      text-align: center;
+    }
+    /* 行情異動 */
+    .tdx-anom-banner {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .tdx-anom-canvas {
+      width: 100%;
+      height: 172px;
+      display: block;
+      border-radius: 12px;
+      background: rgba(6, 10, 18, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .tdx-anom-row {
+      display: grid;
+      grid-template-columns: 44px 66px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .tdx-anom-row:last-child { border-bottom: none; }
+    .tdx-anom-pill {
+      text-align: center;
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .tdx-anom-pill.up { background: rgba(242, 54, 69, 0.20); color: #fda4af; border: 1px solid rgba(242, 54, 69, 0.40); }
+    .tdx-anom-pill.dn { background: rgba(16, 185, 129, 0.20); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.40); }
+    /* 漲停強度 */
+    .tdx-lu-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .tdx-lu-kpi {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 7px 6px 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .tdx-lu-kpi .lk-t { font-size: 0.68rem; color: #cbd5e1; font-weight: 700; }
+    .tdx-lu-kpi .lk-v { font-size: 0.86rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .tdx-lu-kpi canvas { width: 100%; height: 34px; display: block; }
+    .tdx-lu-ladder {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(15, 23, 42, 0.54);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .tdx-lu-ladder > div:not(:last-child) { border-right: 1px solid rgba(148, 163, 184, 0.14); }
+    .tdx-lu-stocks {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.54);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 8px 6px;
+    }
+    .tdx-lu-stk {
+      text-align: center;
+      padding: 4px 2px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .tdx-lu-stk:active { background: rgba(56, 189, 248, 0.12); }
+    /* 龍虎看盤 */
+    .tdx-dt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .tdx-dt-cell {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .tdx-dt-cell:active { background: rgba(56, 189, 248, 0.12); }
+    .tdx-dt-cell .dn { font-size: 0.78rem; font-weight: 800; color: #f8fafc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tdx-dt-cell .dp { font-size: 0.84rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .tdx-dt-cell .db { font-size: 0.62rem; font-weight: 700; color: #fca5a5; display: inline-flex; align-items: center; gap: 3px; }
+    /* 彈窗細節樣式 */
+    .tdx-sheet-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 84dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 11px;
+    }
+    .tdx-sheet-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tdx-tier-tab {
+      position: relative;
+      flex-shrink: 0;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(22, 32, 48, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tdx-tier-tab.active {
+      background: var(--glass-lens);
+      color: #ffffff;
+      border-color: var(--glass-rim-active);
+      box-shadow: var(--lens-shadow);
+    }
+    .tdx-tier-badge {
+      position: absolute;
+      top: -5px;
+      right: -3px;
+      min-width: 16px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.58rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
   </style>
 </head>
 <body>
@@ -2364,6 +2680,107 @@
           </div>
           <div id="homeSectorHeatmap"></div>
         </div>
+
+        <!-- 看板 1：全市場排行榜（漲幅/跌幅/漲速/金額/換手/量比/主力淨額/主買淨額 × 今日~60日） -->
+        <div class="tdx-board-card" id="homeRankBoard">
+          <div class="tdx-board-head">
+            <div class="tdx-scroll-tabs" id="rankMktTabs" style="flex:1;">
+              <button class="tdx-tab-pill sm active" data-rmkt="ALL" type="button">全市場</button>
+              <button class="tdx-tab-pill sm" data-rmkt="市" type="button">上市</button>
+              <button class="tdx-tab-pill sm" data-rmkt="櫃" type="button">上櫃</button>
+              <button class="tdx-tab-pill sm" data-rmkt="ETF" type="button">ETF</button>
+            </div>
+            <button class="tdx-more-btn" id="openRankModalBtn" type="button">全部 ›</button>
+          </div>
+          <div class="tdx-scroll-tabs" id="rankMetricTabs">
+            <button class="tdx-tab-pill active" data-rboard="up" type="button">漲幅榜</button>
+            <button class="tdx-tab-pill" data-rboard="down" type="button">跌幅榜</button>
+            <button class="tdx-tab-pill" data-rboard="speed" type="button">漲速榜</button>
+            <button class="tdx-tab-pill" data-rboard="amount" type="button">金額榜</button>
+            <button class="tdx-tab-pill" data-rboard="turnover" type="button">換手榜</button>
+            <button class="tdx-tab-pill" data-rboard="volRatio" type="button">量比榜</button>
+            <button class="tdx-tab-pill" data-rboard="mainNet" type="button">主力淨額</button>
+            <button class="tdx-tab-pill" data-rboard="buyNet" type="button">主買淨額</button>
+          </div>
+          <div class="tdx-scroll-tabs" id="rankPeriodTabs">
+            <button class="tdx-tab-pill sm active" data-rpd="1d" type="button">今日</button>
+            <button class="tdx-tab-pill sm" data-rpd="3d" type="button">3日</button>
+            <button class="tdx-tab-pill sm" data-rpd="5d" type="button">5日</button>
+            <button class="tdx-tab-pill sm" data-rpd="10d" type="button">10日</button>
+            <button class="tdx-tab-pill sm" data-rpd="20d" type="button">20日</button>
+            <button class="tdx-tab-pill sm" data-rpd="60d" type="button">60日</button>
+          </div>
+          <div id="homeRankList"><div style="font-size:0.74rem;color:#94a3b8;text-align:center;padding:12px;">排行榜資料載入中…</div></div>
+          <button class="tdx-more-footer" id="rankViewMoreBtn" type="button">查看更多 ›</button>
+        </div>
+
+        <!-- 看板 2：行情異動（主題異動 / 板塊異動 / 個股異動 ＋ 監控精靈） -->
+        <div class="tdx-board-card" id="homeAnomBoard">
+          <div class="tdx-board-head">
+            <span class="tdx-board-title">行情異動</span>
+            <button class="tdx-more-btn" id="openMonitorModalBtn" type="button">監控精靈 ›</button>
+          </div>
+          <div class="tdx-seg-bar" id="anomModeTabs">
+            <button class="tdx-seg-btn active" data-amode="themes" type="button">主題異動</button>
+            <button class="tdx-seg-btn" data-amode="sectors" type="button">板塊異動</button>
+            <button class="tdx-seg-btn" data-amode="stocks" type="button">個股異動</button>
+          </div>
+          <div id="anomChartWrap">
+            <div class="tdx-anom-banner" id="anomLatestBanner">
+              <span class="tdx-mini-tag" style="background:rgba(245,158,11,0.2);color:#fbbf24;border-color:rgba(245,158,11,0.4);">最新異動</span>
+              <span id="anomLatestTxt" style="color:#e2e8f0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">載入中…</span>
+            </div>
+            <canvas class="tdx-anom-canvas" id="anomTimelineCanvas"></canvas>
+          </div>
+          <div id="anomStockListWrap" style="display:none;"></div>
+        </div>
+
+        <!-- 看板 3：漲停強度（漲跌停家數 / 封板率 / 昨漲停今收益 ＋ 連板天梯） -->
+        <div class="tdx-board-card" id="homeLimitUpBoard">
+          <div class="tdx-board-head">
+            <span class="tdx-board-title">漲停強度</span>
+            <span id="luHeadSummary" style="font-size:0.72rem;color:#cbd5e1;font-weight:700;margin-left:auto;">--</span>
+            <button class="tdx-more-btn" id="openLimitUpModalBtn" type="button">›</button>
+          </div>
+          <div class="tdx-lu-kpis" id="luKpiCards">
+            <div class="tdx-lu-kpi" data-open-lu="1">
+              <div class="lk-t">漲跌停家數</div>
+              <div class="lk-v" id="luKpiCnt">--</div>
+              <canvas id="luSparkCnt"></canvas>
+            </div>
+            <div class="tdx-lu-kpi" data-open-lu="1">
+              <div class="lk-t">封板率</div>
+              <div class="lk-v" id="luKpiSeal" style="color:#7dd3fc;">--</div>
+              <canvas id="luSparkSeal"></canvas>
+            </div>
+            <div class="tdx-lu-kpi" data-open-lu="1">
+              <div class="lk-t">昨漲停今收益</div>
+              <div class="lk-v" id="luKpiPrevRet">--</div>
+              <canvas id="luSparkRet"></canvas>
+            </div>
+          </div>
+          <div class="tdx-lu-ladder" id="luLadderSummary">
+            <div><div style="font-size:0.74rem;font-weight:800;color:#f8fafc;">二板</div><div id="luT2Info" style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">--</div></div>
+            <div><div style="font-size:0.74rem;font-weight:800;color:#f8fafc;">三板</div><div id="luT3Info" style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">--</div></div>
+            <div><div style="font-size:0.74rem;font-weight:800;color:#f8fafc;">高度板</div><div id="luTHighInfo" style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">--</div></div>
+          </div>
+          <div class="tdx-lu-stocks" id="luTopStreaksGrid"></div>
+        </div>
+
+        <!-- 看板 4：龍虎看盤（主力淨買 / 機構外投同買） -->
+        <div class="tdx-board-card" id="homeDragonTigerBoard">
+          <div class="tdx-board-head">
+            <span class="tdx-board-title">龍虎看盤</span>
+            <span id="dtDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">--</span>
+            <button class="tdx-more-btn" id="openDtModalBtn" type="button" style="margin-left:auto;">詳情 ›</button>
+          </div>
+          <div class="tdx-seg-bar two" id="dtModeTabs">
+            <button class="tdx-seg-btn active" data-dtmode="netBuy" type="button">淨買</button>
+            <button class="tdx-seg-btn" data-dtmode="inst" type="button">機構</button>
+          </div>
+          <div class="tdx-dt-grid" id="dtPreviewGrid"></div>
+        </div>
+
       </section>
 
       <!-- 0B. 自選股獨立分頁（多使用者 × 多自選群組） -->
@@ -16175,6 +16592,685 @@
   </script>
 
 
+
+
+  <!-- 詳情彈窗 1：排行榜完整榜單 -->
+  <div class="bz-modal-bg" id="tdxRankModal">
+    <div class="bz-modal-card tdx-sheet-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:0.94rem;font-weight:800;color:#fff;" id="tdxRankModalTitle">全市場排行榜</span>
+        <button class="home-mini-btn" id="closeTdxRankModalBtn" type="button">✕</button>
+      </div>
+      <div class="tdx-scroll-tabs" id="modalRankMktTabs">
+        <button class="tdx-tab-pill sm active" data-rmkt="ALL" type="button">全市場</button>
+        <button class="tdx-tab-pill sm" data-rmkt="市" type="button">上市</button>
+        <button class="tdx-tab-pill sm" data-rmkt="櫃" type="button">上櫃</button>
+        <button class="tdx-tab-pill sm" data-rmkt="ETF" type="button">ETF</button>
+      </div>
+      <div class="tdx-scroll-tabs" id="modalRankMetricTabs">
+        <button class="tdx-tab-pill sm active" data-rboard="up" type="button">漲幅榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="down" type="button">跌幅榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="speed" type="button">漲速榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="amount" type="button">金額榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="turnover" type="button">換手榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="volRatio" type="button">量比榜</button>
+        <button class="tdx-tab-pill sm" data-rboard="mainNet" type="button">主力淨額</button>
+        <button class="tdx-tab-pill sm" data-rboard="buyNet" type="button">主買淨額</button>
+      </div>
+      <div class="tdx-scroll-tabs" id="modalRankPeriodTabs">
+        <button class="tdx-tab-pill sm active" data-rpd="1d" type="button">今日</button>
+        <button class="tdx-tab-pill sm" data-rpd="3d" type="button">3日</button>
+        <button class="tdx-tab-pill sm" data-rpd="5d" type="button">5日</button>
+        <button class="tdx-tab-pill sm" data-rpd="10d" type="button">10日</button>
+        <button class="tdx-tab-pill sm" data-rpd="20d" type="button">20日</button>
+        <button class="tdx-tab-pill sm" data-rpd="60d" type="button">60日</button>
+      </div>
+      <div class="tdx-sheet-scroll" id="modalRankList"></div>
+    </div>
+  </div>
+
+  <!-- 詳情彈窗 2：監控精靈（個股異動完整清單） -->
+  <div class="bz-modal-bg" id="tdxMonitorModal">
+    <div class="bz-modal-card tdx-sheet-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:0.94rem;font-weight:800;color:#fff;">📡 監控精靈（行情異動）</span>
+        <button class="home-mini-btn" id="closeTdxMonitorModalBtn" type="button">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <select id="monMktSel" class="mkt-select" style="padding:5px 8px;font-size:0.74rem;">
+          <option value="ALL">全部市場</option>
+          <option value="市">上市</option>
+          <option value="櫃">上櫃</option>
+        </select>
+        <select id="monTypeSel" class="mkt-select" style="padding:5px 8px;font-size:0.74rem;">
+          <option value="ALL">全部異動類型</option>
+          <option value="漲停封板">漲停封板</option>
+          <option value="開板炸板">開板炸板</option>
+          <option value="大單托盤">大單托盤</option>
+          <option value="大單壓盤">大單壓盤</option>
+          <option value="尾盤拉升">尾盤拉升</option>
+          <option value="尾盤打壓">尾盤打壓</option>
+          <option value="放量創高">放量創高</option>
+        </select>
+        <input id="monSearchInput" class="search-input" type="text" placeholder="搜尋股號/股名" style="padding:5px 10px;font-size:0.74rem;" />
+      </div>
+      <div style="display:grid;grid-template-columns:44px 66px minmax(0,1fr) auto;gap:6px;font-size:0.66rem;color:#94a3b8;padding:2px 4px;border-bottom:1px solid rgba(148,163,184,0.16);">
+        <span>時間</span><span>異動類型</span><span>證券名稱</span><span style="text-align:right;">異動數據</span>
+      </div>
+      <div class="tdx-sheet-scroll" id="monListBody"></div>
+    </div>
+  </div>
+
+  <!-- 詳情彈窗 3：連板天梯詳情 -->
+  <div class="bz-modal-bg" id="tdxLimitUpModal">
+    <div class="bz-modal-card tdx-sheet-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:0.94rem;font-weight:800;color:#fff;">🔥 連板天梯</span>
+        <span id="luModalDateBadge" style="font-size:0.66rem;color:#7dd3fc;font-weight:700;">--</span>
+        <button class="home-mini-btn" id="closeTdxLimitUpModalBtn" type="button">✕</button>
+      </div>
+      <div id="luModalMktStrip" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(15,23,42,0.56);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:7px 6px;text-align:center;font-size:0.72rem;"></div>
+      <div class="tdx-scroll-tabs" id="luTierTabs" style="padding-top:7px;"></div>
+      <div class="tdx-sheet-scroll" id="luModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 詳情彈窗 4：龍虎看盤詳情 -->
+  <div class="bz-modal-bg" id="tdxDtModal">
+    <div class="bz-modal-card tdx-sheet-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <span style="font-size:0.94rem;font-weight:800;color:#fff;">🐉 龍虎看盤</span>
+        <span id="dtModalDateBadge" style="font-size:0.66rem;color:#7dd3fc;font-weight:700;">--</span>
+        <button class="home-mini-btn" id="closeTdxDtModalBtn" type="button">✕</button>
+      </div>
+      <div class="tdx-scroll-tabs" id="dtModalMktTabs">
+        <button class="tdx-tab-pill sm active" data-dtmkt="ALL" type="button">全部</button>
+        <button class="tdx-tab-pill sm" data-dtmkt="市" type="button">上市</button>
+        <button class="tdx-tab-pill sm" data-dtmkt="櫃" type="button">上櫃</button>
+        <button class="tdx-tab-pill sm" data-dtmkt="WL" type="button">⭐ 自選股</button>
+      </div>
+      <div class="tdx-seg-bar" id="dtModalViewTabs" style="grid-template-columns:repeat(4,1fr);">
+        <button class="tdx-seg-btn active" data-dtview="netBuy" type="button">淨買</button>
+        <button class="tdx-seg-btn" data-dtview="inst" type="button">機構</button>
+        <button class="tdx-seg-btn" data-dtview="netSell" type="button">淨賣</button>
+        <button class="tdx-seg-btn" data-dtview="hot" type="button">熱點</button>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1.4fr) 74px 86px;gap:4px;font-size:0.66rem;color:#94a3b8;padding:2px 4px;border-bottom:1px solid rgba(148,163,184,0.16);">
+        <span id="dtModalCol1">上榜證券</span>
+        <span id="dtSortPctBtn" style="text-align:right;cursor:pointer;">漲幅 ↕</span>
+        <span id="dtSortNetBtn" style="text-align:right;cursor:pointer;">淨買入 ↕</span>
+      </div>
+      <div class="tdx-sheet-scroll" id="dtModalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function initTdxHomeBoards() {
+      let boardsData = null;
+      const st = {
+        rMkt: 'ALL', rBoard: 'up', rPd: '1d',
+        aMode: 'themes',
+        luTier: '2',
+        dtMode: 'netBuy',
+        dtModalMkt: 'ALL', dtModalView: 'netBuy', dtSortBy: 'net', dtSortDesc: true,
+      };
+      const BOARD_NAMES = {
+        up: '漲幅榜', down: '跌幅榜', speed: '漲速榜', amount: '金額榜',
+        turnover: '換手榜', volRatio: '量比榜', mainNet: '主力淨額', buyNet: '主買淨額'
+      };
+      const PD_NAMES = { '1d': '今日', '3d': '3日', '5d': '5日', '10d': '10日', '20d': '20日', '60d': '60日' };
+
+      function jumpStock(code) {
+        if (!code) return;
+        document.querySelectorAll('#tdxRankModal,#tdxMonitorModal,#tdxLimitUpModal,#tdxDtModal').forEach(m => m.classList.remove('open'));
+        if (typeof selectStock === 'function') selectStock(String(code));
+        if (typeof switchTab === 'function') switchTab('panelChart');
+      }
+
+      function fmtYi(v) {
+        const n = Number(v || 0);
+        const sign = n > 0 ? '+' : '';
+        if (Math.abs(n) >= 1) return `${sign}${n.toFixed(2)}億`;
+        return `${sign}${Math.round(n * 10000)}萬`;
+      }
+
+      function fmtMetric(board, row) {
+        const v = Number(row.v || 0);
+        if (board === 'up' || board === 'down') return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+        if (board === 'speed') return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+        if (board === 'amount') return v >= 1 ? `${v.toFixed(1)}億` : `${Math.round(v * 10000)}萬`;
+        if (board === 'turnover') return `${v.toFixed(2)}%`;
+        if (board === 'volRatio') return `${v.toFixed(2)}倍`;
+        return fmtYi(v);
+      }
+
+      function pctColor(p) {
+        return p > 0 ? 'var(--up)' : (p < 0 ? 'var(--down)' : '#cbd5e1');
+      }
+
+      function renderRankRows(container, limit) {
+        if (!container || !boardsData || !boardsData.rankings) return;
+        const list = ((boardsData.rankings[st.rPd] || {})[st.rBoard] || []).filter(r => st.rMkt === 'ALL' || r.m === st.rMkt);
+        const rows = limit ? list.slice(0, limit) : list;
+        if (!rows.length) {
+          container.innerHTML = '<div style="font-size:0.74rem;color:#94a3b8;text-align:center;padding:14px;">此篩選條件無資料</div>';
+          return;
+        }
+        container.innerHTML = rows.map(r => {
+          const pc = pctColor(r.pct);
+          const mc = (st.rBoard === 'amount' || st.rBoard === 'turnover' || st.rBoard === 'volRatio')
+            ? '#fbbf24'
+            : (Number(r.v) > 0 ? 'var(--up)' : (Number(r.v) < 0 ? 'var(--down)' : '#cbd5e1'));
+          const tagHtml = r.tag ? `<span class="tdx-mini-tag ${r.tag === '創120高' ? 'blue' : (r.tag === '跌停' ? 'green' : '')}">${r.tag}</span>` : '';
+          const subVal = (st.rBoard === 'up' || st.rBoard === 'down') ? (r.tag || '') : `${r.pct > 0 ? '+' : ''}${Number(r.pct).toFixed(2)}%`;
+          return `<div class="tdx-rank-row" data-jcode="${r.c}">
+            <div>
+              <div class="tdx-rk-nm">${r.n}</div>
+              <div class="tdx-rk-sub"><span>${r.c}</span><span style="opacity:0.7;">${r.m}</span>${tagHtml}</div>
+            </div>
+            <div class="tdx-rk-price" style="color:${pc};">${Number(r.p).toFixed(2)}</div>
+            <div class="tdx-rk-metric">
+              <div class="mv" style="color:${mc};">${fmtMetric(st.rBoard, r)}</div>
+              ${subVal ? `<div class="ms">${subVal}</div>` : ''}
+            </div>
+            <div class="tdx-rk-sec">${r.s || ''}</div>
+          </div>`;
+        }).join('');
+        container.querySelectorAll('[data-jcode]').forEach(el => {
+          el.addEventListener('click', () => jumpStock(el.dataset.jcode));
+        });
+      }
+
+      function syncRankTabActive() {
+        document.querySelectorAll('#rankMktTabs [data-rmkt], #modalRankMktTabs [data-rmkt]').forEach(b => b.classList.toggle('active', b.dataset.rmkt === st.rMkt));
+        document.querySelectorAll('#rankMetricTabs [data-rboard], #modalRankMetricTabs [data-rboard]').forEach(b => b.classList.toggle('active', b.dataset.rboard === st.rBoard));
+        document.querySelectorAll('#rankPeriodTabs [data-rpd], #modalRankPeriodTabs [data-rpd]').forEach(b => b.classList.toggle('active', b.dataset.rpd === st.rPd));
+        const ttl = document.getElementById('tdxRankModalTitle');
+        if (ttl) ttl.textContent = `${BOARD_NAMES[st.rBoard] || '排行榜'}（${PD_NAMES[st.rPd] || st.rPd}）`;
+      }
+
+      function renderRankBoard() {
+        syncRankTabActive();
+        renderRankRows(document.getElementById('homeRankList'), 8);
+        if (document.getElementById('tdxRankModal')?.classList.contains('open')) {
+          renderRankRows(document.getElementById('modalRankList'), 0);
+        }
+      }
+
+      // === 行情異動 ===
+      let anomHitBoxes = [];
+      function drawAnomTimeline(items) {
+        const cvs = document.getElementById('anomTimelineCanvas');
+        if (!cvs || !boardsData || !boardsData.anomalies) return;
+        const curve = boardsData.anomalies.curve || [];
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = cvs.clientWidth || 320;
+        const h = cvs.clientHeight || 172;
+        cvs.width = Math.round(w * dpr);
+        cvs.height = Math.round(h * dpr);
+        const ctx = cvs.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 8, padR = 8, padT = 22, padB = 22;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        // Subtle horizontal grid
+        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 2; g++) {
+          const gy = padT + (plotH * g) / 2;
+          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+        }
+
+        if (!curve.length) return;
+        const vals = curve.map(x => Number(x.c));
+        const mn = Math.min(...vals), mx = Math.max(...vals);
+        const span = Math.max(1, mx - mn);
+        const xOf = idx => padL + (curve.length > 1 ? (idx / (curve.length - 1)) * plotW : plotW / 2);
+        const yOf = val => padT + plotH - ((val - mn) / span) * plotH * 0.72 - plotH * 0.14;
+
+        // Draw TAIEX curve
+        ctx.beginPath();
+        curve.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.c);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = 'rgba(226,232,240,0.82)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Axis labels
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px -apple-system, sans-serif';
+        ctx.fillText(mx.toFixed(0), padL + 2, 13);
+        ctx.fillText(mn.toFixed(0), padL + 2, h - 6);
+        if (curve[0]) ctx.fillText(curve[0].d, padL + 42, h - 6);
+        if (curve.length > 2) ctx.fillText(curve[Math.floor(curve.length / 2)].d, w / 2 - 14, h - 6);
+        if (curve[curve.length - 1]) {
+          const lastD = curve[curve.length - 1].d;
+          ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 6);
+        }
+
+        // Plot up to 8 callout pills distributed cleanly across the curve
+        anomHitBoxes = [];
+        const show = (items || []).slice(0, 8);
+        const placedRects = [];
+        ctx.font = 'bold 10px -apple-system, "Noto Sans TC", sans-serif';
+        show.forEach((it, idx) => {
+          const ci = Math.min(curve.length - 1, Math.max(1, Math.round(((idx + 0.6) / (show.length + 0.2)) * (curve.length - 1))));
+          const px = xOf(ci);
+          const py = yOf(curve[ci].c);
+          const isUp = Number(it.pct) >= 0;
+          const label = it.name.length > 6 ? it.name.slice(0, 6) : it.name;
+          const tw = ctx.measureText(label).width + 10;
+          const th = 18;
+          let bx = Math.max(padL + 2, Math.min(w - padR - tw - 2, px - tw / 2));
+          // Alternate top/bottom bands with simple collision avoidance
+          const preferTop = (idx % 2 === 0);
+          let by = preferTop ? Math.max(16, py - 42) : Math.min(h - 22 - th, py + 18);
+          for (let tries = 0; tries < 5; tries++) {
+            const clash = placedRects.some(rc => !(bx + tw + 3 < rc.x || bx > rc.x + rc.w + 3 || by + th + 3 < rc.y || by > rc.y + rc.h + 3));
+            if (!clash) break;
+            by += preferTop ? -19 : 19;
+            if (by < 14) by = py + 18;
+            if (by + th > h - 18) by = Math.max(14, py - 42);
+          }
+          placedRects.push({ x: bx, y: by, w: tw, h: th });
+
+          // Stem line + anchor dot
+          const stemY = (by + th / 2 < py) ? (by + th) : by;
+          ctx.strokeStyle = isUp ? 'rgba(242,54,69,0.75)' : 'rgba(16,185,129,0.75)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, stemY); ctx.stroke();
+          ctx.fillStyle = isUp ? '#f23645' : '#10b981';
+          ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
+
+          // Frosted pill tag
+          ctx.fillStyle = isUp ? 'rgba(127, 29, 29, 0.85)' : 'rgba(6, 78, 59, 0.85)';
+          ctx.strokeStyle = isUp ? 'rgba(248, 113, 113, 0.85)' : 'rgba(52, 211, 153, 0.85)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bx, by, tw, th, 5); else ctx.rect(bx, by, tw, th);
+          ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = isUp ? '#fecaca' : '#a7f3d0';
+          ctx.fillText(label, bx + 5, by + 12.5);
+          anomHitBoxes.push({ x: bx, y: by, w: tw, h: th, item: it });
+        });
+      }
+
+      function renderAnomBoard() {
+        if (!boardsData || !boardsData.anomalies) return;
+        document.querySelectorAll('#anomModeTabs [data-amode]').forEach(b => b.classList.toggle('active', b.dataset.amode === st.aMode));
+        const chartWrap = document.getElementById('anomChartWrap');
+        const stkWrap = document.getElementById('anomStockListWrap');
+        if (st.aMode === 'stocks') {
+          if (chartWrap) chartWrap.style.display = 'none';
+          if (stkWrap) {
+            stkWrap.style.display = 'block';
+            const rows = (boardsData.anomalies.stocks || []).slice(0, 6);
+            stkWrap.innerHTML = rows.map(r => {
+              const col = r.side === 'up' ? 'var(--up)' : 'var(--down)';
+              return `<div class="tdx-anom-row" data-jcode="${r.c}">
+                <span style="color:${col};font-weight:700;">${r.t}</span>
+                <span class="tdx-anom-pill ${r.side}">${r.type}</span>
+                <span style="color:${col};font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.n}</span>
+                <span style="color:${col};font-weight:700;text-align:right;white-space:nowrap;">${r.val}</span>
+              </div>`;
+            }).join('');
+            stkWrap.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+          }
+        } else {
+          if (chartWrap) chartWrap.style.display = 'block';
+          if (stkWrap) stkWrap.style.display = 'none';
+          const items = st.aMode === 'themes' ? (boardsData.anomalies.themes || []) : (boardsData.anomalies.sectors || []);
+          const top = items[0];
+          const banner = document.getElementById('anomLatestBanner');
+          const txtEl = document.getElementById('anomLatestTxt');
+          if (top && txtEl) {
+            const col = top.pct >= 0 ? 'var(--up)' : 'var(--down)';
+            txtEl.innerHTML = `${boardsData.date.slice(5)} <span style="color:#fff;">${top.name}</span> <span style="color:${col};">${top.tag} ${top.pct > 0 ? '+' : ''}${top.pct.toFixed(2)}%</span>`;
+            if (banner) banner.onclick = () => { if (typeof openSectorListModal === 'function') openSectorListModal(top.sector, top.name); };
+          }
+          setTimeout(() => drawAnomTimeline(items), 30);
+        }
+      }
+
+      function renderMonitorModal() {
+        if (!boardsData || !boardsData.anomalies) return;
+        const mkt = document.getElementById('monMktSel')?.value || 'ALL';
+        const typ = document.getElementById('monTypeSel')?.value || 'ALL';
+        const kw = (document.getElementById('monSearchInput')?.value || '').trim().toLowerCase();
+        const rows = (boardsData.anomalies.stocks || []).filter(r =>
+          (mkt === 'ALL' || r.m === mkt) &&
+          (typ === 'ALL' || r.type === typ) &&
+          (!kw || r.c.includes(kw) || r.n.toLowerCase().includes(kw))
+        );
+        const body = document.getElementById('monListBody');
+        if (!body) return;
+        body.innerHTML = rows.length ? rows.map(r => {
+          const col = r.side === 'up' ? 'var(--up)' : 'var(--down)';
+          return `<div class="tdx-anom-row" data-jcode="${r.c}">
+            <span style="color:${col};font-weight:700;">${r.t}</span>
+            <span class="tdx-anom-pill ${r.side}">${r.type}</span>
+            <span style="color:${col};font-weight:800;">${r.n} <span style="font-size:0.64rem;color:#94a3b8;font-weight:500;">${r.c}</span></span>
+            <span style="color:${col};font-weight:700;text-align:right;white-space:nowrap;">${r.val}</span>
+          </div>`;
+        }).join('') : '<div style="font-size:0.76rem;color:#94a3b8;text-align:center;padding:18px;">無符合條件之異動個股</div>';
+        body.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+      }
+
+      // === 漲停強度 ===
+      function drawMiniSpark(cvsId, seriesList) {
+        const cvs = document.getElementById(cvsId);
+        if (!cvs) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = cvs.clientWidth || 96;
+        const h = cvs.clientHeight || 34;
+        cvs.width = Math.round(w * dpr);
+        cvs.height = Math.round(h * dpr);
+        const ctx = cvs.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        const allVals = seriesList.flatMap(s => s.data);
+        if (!allVals.length) return;
+        const mn = Math.min(...allVals), mx = Math.max(...allVals);
+        const span = Math.max(0.01, mx - mn);
+        seriesList.forEach(s => {
+          const arr = s.data;
+          if (arr.length < 2) return;
+          ctx.beginPath();
+          arr.forEach((v, i) => {
+            const x = 2 + (i / (arr.length - 1)) * (w - 4);
+            const y = h - 3 - ((v - mn) / span) * (h - 6);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+      }
+
+      function renderLimitUpBoard() {
+        if (!boardsData || !boardsData.limitUp) return;
+        const lu = boardsData.limitUp;
+        const hd = document.getElementById('luHeadSummary');
+        if (hd) hd.innerHTML = `最高板 <span style="color:#fbbf24;">${lu.maxBoard}連板</span>　首板 <span style="color:#fbbf24;">${lu.firstBoardCnt}家</span>`;
+        const cEl = document.getElementById('luKpiCnt');
+        if (cEl) cEl.innerHTML = `<span style="color:var(--up);">${lu.luCnt}</span> : <span style="color:var(--down);">${lu.ldCnt}</span>`;
+        const sEl = document.getElementById('luKpiSeal');
+        if (sEl) sEl.textContent = `${Number(lu.sealRate).toFixed(2)}%`;
+        const rEl = document.getElementById('luKpiPrevRet');
+        if (rEl) {
+          rEl.textContent = `${lu.prevRet > 0 ? '+' : ''}${Number(lu.prevRet).toFixed(2)}%`;
+          rEl.style.color = pctColor(lu.prevRet);
+        }
+        const t2 = document.getElementById('luT2Info');
+        const t3 = document.getElementById('luT3Info');
+        const th = document.getElementById('luTHighInfo');
+        if (t2) t2.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t2.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t2.rate}%</b>`;
+        if (t3) t3.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t3.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t3.rate}%</b>`;
+        if (th) th.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.high.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.high.rate}%</b>`;
+
+        const grid = document.getElementById('luTopStreaksGrid');
+        if (grid) {
+          grid.innerHTML = (lu.topStreaks || []).map(x => `
+            <div class="tdx-lu-stk" data-jcode="${x.c}">
+              <div style="font-size:0.78rem;font-weight:800;color:#f8fafc;">${x.n}</div>
+              <span class="tdx-mini-tag">${x.streak >= 2 ? x.streak + '連板' : '首板'}</span>
+            </div>
+          `).join('');
+          grid.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+        }
+
+        const hist = lu.hist || [];
+        setTimeout(() => {
+          drawMiniSpark('luSparkCnt', [
+            { data: hist.map(x => x.lu), color: '#f23645' },
+            { data: hist.map(x => x.ld), color: '#10b981' },
+          ]);
+          drawMiniSpark('luSparkSeal', [{ data: hist.map(x => x.seal), color: '#38bdf8' }]);
+          drawMiniSpark('luSparkRet', [{ data: hist.map(x => x.prevRet), color: '#f59e0b' }]);
+        }, 40);
+      }
+
+      function renderLimitUpModal() {
+        if (!boardsData || !boardsData.limitUp) return;
+        const lu = boardsData.limitUp;
+        const dEl = document.getElementById('luModalDateBadge');
+        if (dEl) dEl.textContent = boardsData.date;
+
+        const strip = document.getElementById('luModalMktStrip');
+        if (strip && typeof marketData !== 'undefined' && marketData) {
+          const tx = marketData.taiex || {};
+          const tp = marketData.tpex || {};
+          strip.innerHTML = `
+            <div><div style="color:#94a3b8;font-size:0.64rem;">加權指數</div><div style="font-weight:800;color:${pctColor(tx.pct)};">${Number(tx.close || 0).toLocaleString()} (${tx.pct > 0 ? '+' : ''}${Number(tx.pct || 0).toFixed(2)}%)</div></div>
+            <div><div style="color:#94a3b8;font-size:0.64rem;">櫃買指數</div><div style="font-weight:800;color:${pctColor(tp.pct)};">${Number(tp.close || 0).toFixed(2)} (${tp.pct > 0 ? '+' : ''}${Number(tp.pct || 0).toFixed(2)}%)</div></div>
+            <div><div style="color:#94a3b8;font-size:0.64rem;">漲停 / 跌停</div><div style="font-weight:800;"><span style="color:var(--up);">${lu.luCnt}</span> / <span style="color:var(--down);">${lu.ldCnt}</span></div></div>
+          `;
+        }
+
+        const tierMeta = [
+          ['1', '一板'], ['2', '二板'], ['3', '三板'], ['4', '四板'], ['high', '更高']
+        ];
+        const tabsEl = document.getElementById('luTierTabs');
+        if (tabsEl) {
+          tabsEl.innerHTML = tierMeta.map(([k, lbl]) => {
+            const cnt = (lu.tiers[k] || []).length;
+            return `<button class="tdx-tier-tab ${st.luTier === k ? 'active' : ''}" data-ltier="${k}" type="button">${lbl}${cnt ? `<span class="tdx-tier-badge">${cnt}</span>` : ''}</button>`;
+          }).join('');
+          tabsEl.querySelectorAll('[data-ltier]').forEach(b => b.addEventListener('click', () => {
+            st.luTier = b.dataset.ltier;
+            renderLimitUpModal();
+          }));
+        }
+
+        const body = document.getElementById('luModalBody');
+        if (!body) return;
+        const curList = (lu.tiers[st.luTier] || []);
+        const curHtml = curList.length ? curList.map(x => `
+          <div class="tdx-rank-row" data-jcode="${x.c}" style="grid-template-columns:minmax(0,1.25fr) 62px 66px minmax(0,1.2fr);">
+            <div>
+              <div class="tdx-rk-nm">${x.n}</div>
+              <div class="tdx-rk-sub"><span>${x.c}</span><span class="tdx-mini-tag">${x.streak >= 2 ? x.streak + '連板' : '首板'}</span></div>
+            </div>
+            <div class="tdx-rk-price" style="color:var(--up);">${Number(x.p).toFixed(2)}</div>
+            <div class="tdx-rk-price" style="color:var(--up);">+${Number(x.pct).toFixed(2)}%</div>
+            <div class="tdx-rk-sec" style="color:#cbd5e1;font-weight:600;white-space:normal;line-height:1.2;font-size:0.66rem;">${x.themes || x.s}</div>
+          </div>
+        `).join('') : '<div style="font-size:0.74rem;color:#94a3b8;text-align:center;padding:12px;">此梯隊今日無個股</div>';
+
+        const failed = lu.failedPrevLu || [];
+        const failedHtml = `
+          <div style="margin-top:10px;padding:6px 4px 4px;border-top:1px solid rgba(148,163,184,0.20);font-size:0.74rem;font-weight:800;color:#94a3b8;">未漲停的昨日漲停個股 (${failed.length})</div>
+          ${failed.map(x => `
+            <div class="tdx-rank-row" data-jcode="${x.c}" style="grid-template-columns:minmax(0,1.3fr) 68px 72px minmax(0,0.9fr);">
+              <div><div class="tdx-rk-nm">${x.n}</div><div class="tdx-rk-sub"><span>${x.c}</span><span>${x.m}</span></div></div>
+              <div class="tdx-rk-price" style="color:${pctColor(x.pct)};">${Number(x.p).toFixed(2)}</div>
+              <div class="tdx-rk-price" style="color:${pctColor(x.pct)};">${x.pct > 0 ? '+' : ''}${Number(x.pct).toFixed(2)}%</div>
+              <div class="tdx-rk-sec">${x.s}</div>
+            </div>
+          `).join('')}
+        `;
+        body.innerHTML = curHtml + failedHtml;
+        body.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+      }
+
+      // === 龍虎看盤 ===
+      function renderDtBoard() {
+        if (!boardsData || !boardsData.dragonTiger) return;
+        const dEl = document.getElementById('dtDateBadge');
+        if (dEl) dEl.textContent = boardsData.date;
+        document.querySelectorAll('#dtModeTabs [data-dtmode]').forEach(b => b.classList.toggle('active', b.dataset.dtmode === st.dtMode));
+        const list = (boardsData.dragonTiger[st.dtMode] || []).slice(0, 6);
+        const grid = document.getElementById('dtPreviewGrid');
+        if (!grid) return;
+        grid.innerHTML = list.map(x => `
+          <div class="tdx-dt-cell" data-jcode="${x.c}">
+            <div class="dn">${x.n}</div>
+            <div class="dp" style="color:${pctColor(x.pct)};">${x.pct > 0 ? '+' : ''}${Number(x.pct).toFixed(2)}%</div>
+            <div class="db"><span class="tdx-mini-tag">淨買</span><span>${fmtYi(x.net).replace('+', '')}</span></div>
+          </div>
+        `).join('');
+        grid.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+      }
+
+      function renderDtModal() {
+        if (!boardsData || !boardsData.dragonTiger) return;
+        const dEl = document.getElementById('dtModalDateBadge');
+        if (dEl) dEl.textContent = boardsData.date;
+        document.querySelectorAll('#dtModalMktTabs [data-dtmkt]').forEach(b => b.classList.toggle('active', b.dataset.dtmkt === st.dtModalMkt));
+        document.querySelectorAll('#dtModalViewTabs [data-dtview]').forEach(b => b.classList.toggle('active', b.dataset.dtview === st.dtModalView));
+        const body = document.getElementById('dtModalBody');
+        const c1 = document.getElementById('dtModalCol1');
+        if (!body) return;
+
+        if (st.dtModalView === 'hot') {
+          const hot = boardsData.dragonTiger.hot || [];
+          if (c1) c1.textContent = `熱門板塊資金淨流入 (${hot.length})`;
+          body.innerHTML = hot.map(h => `
+            <div class="tdx-rank-row" data-secjump="${h.s}" style="grid-template-columns:minmax(0,1.4fr) 74px 86px;">
+              <div><div class="tdx-rk-nm">${h.s}</div><div class="tdx-rk-sub"><span>共 ${h.cnt} 檔 · 上漲 ${h.up}</span></div></div>
+              <div class="tdx-rk-price" style="color:${pctColor(h.pct)};">${h.pct > 0 ? '+' : ''}${Number(h.pct).toFixed(2)}%</div>
+              <div class="tdx-rk-price" style="color:${pctColor(h.net)};">${fmtYi(h.net)}</div>
+            </div>
+          `).join('');
+          body.querySelectorAll('[data-secjump]').forEach(el => el.addEventListener('click', () => {
+            document.getElementById('tdxDtModal')?.classList.remove('open');
+            if (typeof openSectorListModal === 'function') openSectorListModal(el.dataset.secjump, el.dataset.secjump);
+          }));
+          return;
+        }
+
+        const wlSet = new Set((typeof getActiveWatchlist === 'function' ? getActiveWatchlist() : []) || []);
+        let list = [...(boardsData.dragonTiger[st.dtModalView] || [])];
+        if (st.dtModalMkt === 'WL') list = list.filter(x => wlSet.has(x.c));
+        else if (st.dtModalMkt !== 'ALL') list = list.filter(x => x.m === st.dtModalMkt);
+
+        list.sort((a, b) => {
+          const av = st.dtSortBy === 'pct' ? Number(a.pct) : Number(a.net);
+          const bv = st.dtSortBy === 'pct' ? Number(b.pct) : Number(b.net);
+          return st.dtSortDesc ? (bv - av) : (av - bv);
+        });
+        if (c1) c1.textContent = `上榜證券 (共 ${list.length} 檔)`;
+        body.innerHTML = list.length ? list.map(x => `
+          <div class="tdx-rank-row" data-jcode="${x.c}" style="grid-template-columns:minmax(0,1.4fr) 74px 86px;">
+            <div>
+              <div class="tdx-rk-nm">${x.n} ${(x.tags || []).map(t => `<span class="tdx-mini-tag ${t.includes('賣') ? 'green' : (t.includes('同買') ? 'blue' : '')}">${t}</span>`).join(' ')}</div>
+              <div class="tdx-rk-sub"><span>${x.c}</span><span>${x.s}</span></div>
+            </div>
+            <div class="tdx-rk-price" style="color:${pctColor(x.pct)};">${x.pct > 0 ? '+' : ''}${Number(x.pct).toFixed(2)}%</div>
+            <div class="tdx-rk-price" style="color:${pctColor(x.net)};">${fmtYi(x.net)}</div>
+          </div>
+        `).join('') : '<div style="font-size:0.74rem;color:#94a3b8;text-align:center;padding:16px;">無符合條件之上榜個股</div>';
+        body.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
+      }
+
+      // Bind interactions
+      document.addEventListener('click', ev => {
+        const t = ev.target;
+        const rm = t.closest('#rankMktTabs [data-rmkt], #modalRankMktTabs [data-rmkt]');
+        if (rm) { st.rMkt = rm.dataset.rmkt; renderRankBoard(); return; }
+        const rb = t.closest('#rankMetricTabs [data-rboard], #modalRankMetricTabs [data-rboard]');
+        if (rb) { st.rBoard = rb.dataset.rboard; renderRankBoard(); return; }
+        const rp = t.closest('#rankPeriodTabs [data-rpd], #modalRankPeriodTabs [data-rpd]');
+        if (rp) { st.rPd = rp.dataset.rpd; renderRankBoard(); return; }
+        if (t.closest('#openRankModalBtn, #rankViewMoreBtn')) {
+          document.getElementById('tdxRankModal')?.classList.add('open');
+          renderRankBoard();
+          return;
+        }
+        if (t.closest('#closeTdxRankModalBtn') || t.id === 'tdxRankModal') {
+          document.getElementById('tdxRankModal')?.classList.remove('open');
+          return;
+        }
+        const am = t.closest('#anomModeTabs [data-amode]');
+        if (am) { st.aMode = am.dataset.amode; renderAnomBoard(); return; }
+        if (t.closest('#openMonitorModalBtn')) {
+          document.getElementById('tdxMonitorModal')?.classList.add('open');
+          renderMonitorModal();
+          return;
+        }
+        if (t.closest('#closeTdxMonitorModalBtn') || t.id === 'tdxMonitorModal') {
+          document.getElementById('tdxMonitorModal')?.classList.remove('open');
+          return;
+        }
+        if (t.closest('#openLimitUpModalBtn, [data-open-lu], #luLadderSummary')) {
+          document.getElementById('tdxLimitUpModal')?.classList.add('open');
+          renderLimitUpModal();
+          return;
+        }
+        if (t.closest('#closeTdxLimitUpModalBtn') || t.id === 'tdxLimitUpModal') {
+          document.getElementById('tdxLimitUpModal')?.classList.remove('open');
+          return;
+        }
+        const dm = t.closest('#dtModeTabs [data-dtmode]');
+        if (dm) { st.dtMode = dm.dataset.dtmode; renderDtBoard(); return; }
+        if (t.closest('#openDtModalBtn')) {
+          st.dtModalView = st.dtMode;
+          document.getElementById('tdxDtModal')?.classList.add('open');
+          renderDtModal();
+          return;
+        }
+        if (t.closest('#closeTdxDtModalBtn') || t.id === 'tdxDtModal') {
+          document.getElementById('tdxDtModal')?.classList.remove('open');
+          return;
+        }
+        const dtm = t.closest('#dtModalMktTabs [data-dtmkt]');
+        if (dtm) { st.dtModalMkt = dtm.dataset.dtmkt; renderDtModal(); return; }
+        const dtv = t.closest('#dtModalViewTabs [data-dtview]');
+        if (dtv) { st.dtModalView = dtv.dataset.dtview; renderDtModal(); return; }
+        if (t.closest('#dtSortPctBtn')) {
+          if (st.dtSortBy === 'pct') st.dtSortDesc = !st.dtSortDesc; else { st.dtSortBy = 'pct'; st.dtSortDesc = true; }
+          renderDtModal(); return;
+        }
+        if (t.closest('#dtSortNetBtn')) {
+          if (st.dtSortBy === 'net') st.dtSortDesc = !st.dtSortDesc; else { st.dtSortBy = 'net'; st.dtSortDesc = true; }
+          renderDtModal(); return;
+        }
+      });
+
+      ['monMktSel', 'monTypeSel', 'monSearchInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(id === 'monSearchInput' ? 'input' : 'change', renderMonitorModal);
+      });
+
+      const anomCvs = document.getElementById('anomTimelineCanvas');
+      if (anomCvs) {
+        anomCvs.addEventListener('click', ev => {
+          const rect = anomCvs.getBoundingClientRect();
+          const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+          const hit = anomHitBoxes.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+          if (hit && hit.item && typeof openSectorListModal === 'function') {
+            openSectorListModal(hit.item.sector, hit.item.name);
+          }
+        });
+      }
+
+      async function loadBoards() {
+        try {
+          const r = await fetch('./data/market_boards.json?t=' + Date.now());
+          if (!r.ok) return;
+          boardsData = await r.json();
+          renderRankBoard();
+          renderAnomBoard();
+          renderLimitUpBoard();
+          renderDtBoard();
+        } catch (e) {}
+      }
+
+      setTimeout(loadBoards, 180);
+      window.addEventListener('resize', () => {
+        if (boardsData && document.getElementById('panelHome')?.classList.contains('active')) {
+          renderAnomBoard();
+          renderLimitUpBoard();
+        }
+      });
+    })();
+  </script>
 
 </body>
 </html>
