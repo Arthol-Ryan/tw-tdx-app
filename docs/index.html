@@ -886,7 +886,6 @@
     .bz-top-tabs { display:flex; gap:14px; }
     .bz-top-tab { background:none; border:none; color:#94a3b8; font-size:0.95rem; font-weight:800; padding:4px 2px; cursor:pointer; position:relative; }
     .bz-top-tab.active { color:#fff; }
-    .bz-top-tab.active::after { content:''; position:absolute; left:20%; right:20%; bottom:-2px; height:3px; border-radius:2px; background:#38bdf8; }
     .bz-bal-pill { background:linear-gradient(135deg,#1e3a8a,#2563eb); color:#fff; border:1px solid #60a5fa; border-radius:999px; padding:4px 10px; font-size:0.74rem; font-weight:700; }
     .bz-stats-banner { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; background:linear-gradient(135deg,#0f172a,#172554); border:1px solid #1e3a8a; border-radius:12px; padding:10px 6px; text-align:center; }
     .bz-sb-val { font-size:0.9rem; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
@@ -2546,14 +2545,14 @@
       <section class="panel" id="panelSim">
         <!-- 畫面 A：暴竹 K 線大廳 -->
         <div id="simSetupView" style="display:flex;flex-direction:column;gap:9px;">
-          <div class="bz-top-bar" style="gap:6px;flex-wrap:wrap;">
-            <div class="bz-top-tabs">
-              <button class="bz-top-tab active" data-bzlobby="random" type="button">模擬訓練</button>
+          <div class="bz-top-bar" style="gap:6px;flex-wrap:nowrap;align-items:center;justify-content:space-between;">
+            <div class="bz-top-tabs" style="flex-shrink:0;">
+              <button class="bz-top-tab active" data-bzlobby="random" type="button" title="模擬訓練" aria-label="模擬訓練" style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M7.5 12.5h3"/><path d="M9 11v3"/><circle cx="15.5" cy="11.5" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13.5" r="0.8" fill="currentColor"/></svg></button>
             </div>
-            <div style="display:flex;align-items:center;gap:5px;margin-left:auto;">
-              <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:3px 9px;font-size:0.7rem;border-color:#475569;color:#e2e8f0;">👤 預設使用者 ▾</button>
-              <button class="home-mini-btn" id="simRankBtn" type="button" style="border-radius:999px;padding:3px 9px;font-size:0.7rem;border-color:#ca8a04;color:#fde047;">🏆 排行榜</button>
-              <div class="bz-bal-pill" id="simBalPill">資金 1,000,000</div>
+            <div style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:nowrap;min-width:0;">
+              <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.68rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">👤 預設使用者 ▾</button>
+              <button class="home-mini-btn" id="simRankBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.68rem;border-color:#ca8a04;color:#fde047;white-space:nowrap;">🏆 排行榜</button>
+              <div class="bz-bal-pill" id="simBalPill" style="white-space:nowrap;font-size:0.68rem;padding:4px 8px;">資金 1,000,000</div>
             </div>
           </div>
 
@@ -12528,10 +12527,15 @@
 
       const activeItems = useTheme ? hotThemes : allSecs;
       const allBoardsCnt = (window._subSectorsData && Array.isArray(window._subSectorsData.all_boards)) ? window._subSectorsData.all_boards.length : hotThemes.length;
-      if (cntEl) cntEl.textContent = useTheme ? `強弱前10 · 全市場${allBoardsCnt}細分` : `共 ${allSecs.length} 大類`;
+      if (cntEl) cntEl.textContent = useTheme ? '強弱前10' : `共 ${allSecs.length} 大類`;
 
-      const upSecs = activeItems.filter(x => x.avgPct > 0).sort((a, b) => b.avgPct - a.avgPct).slice(0, 10);
-      const dnSecs = activeItems.filter(x => x.avgPct < 0).sort((a, b) => a.avgPct - b.avgPct).slice(0, 10).reverse();
+      const _sortedDesc = [...activeItems].sort((a, b) => b.avgPct - a.avgPct);
+      const upSecs = useTheme
+        ? _sortedDesc.slice(0, 10)
+        : activeItems.filter(x => x.avgPct > 0).sort((a, b) => b.avgPct - a.avgPct).slice(0, 10);
+      const dnSecs = useTheme
+        ? _sortedDesc.slice(10).slice(-10)
+        : activeItems.filter(x => x.avgPct < 0).sort((a, b) => a.avgPct - b.avgPct).slice(0, 10).reverse();
 
       const upStyle = p => {
         if (p >= 2.5) return 'background:#e5484d;color:#ffffff;';
@@ -12558,10 +12562,11 @@
       }).join('');
 
       let out = '';
-      if (upSecs.length) out += `<div class="hm-grid-up">${renderTiles(upSecs, upStyle)}</div>`;
-      if (dnSecs.length) out += `<div class="hm-grid-dn">${renderTiles(dnSecs, dnStyle)}</div>`;
+      const autoTileStyle = p => p > 0 ? upStyle(p) : (p < 0 ? dnStyle(p) : 'background:#334155;color:#e2e8f0;');
+      if (upSecs.length) out += `<div class="hm-grid-up">${renderTiles(upSecs, autoTileStyle)}</div>`;
+      if (dnSecs.length) out += `<div class="hm-grid-dn">${renderTiles(dnSecs, autoTileStyle)}</div>`;
       if (useTheme) {
-        out += `<button id="hmAllThemesBtn" type="button" style="width:100%;margin-top:6px;padding:7px 8px;border-radius:8px;border:1px solid rgba(245,158,11,0.32);background:rgba(245,158,11,0.1);color:#fbbf24;font-size:0.74rem;font-weight:700;cursor:pointer;">📋 查看全部細分板塊（核心 ${hotThemes.length} 類 / 全市場 ${allBoardsCnt} 類 · 100%涵蓋） ›</button>`;
+        out += `<button id="hmAllThemesBtn" type="button" style="width:100%;margin-top:6px;padding:7px 10px;border-radius:12px;border:1px solid rgba(245,158,11,0.34);background:rgba(245,158,11,0.10);color:#fbbf24;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.25;"><span style="font-size:0.75rem;font-weight:800;">📋 查看全部細分板塊 ›</span><span style="font-size:0.65rem;font-weight:600;color:rgba(253,224,71,0.82);">（核心 ${hotThemes.length} 類 ／ 全市場 ${allBoardsCnt} 類）</span></button>`;
       }
       box.innerHTML = out;
 
