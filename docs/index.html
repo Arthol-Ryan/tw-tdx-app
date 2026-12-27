@@ -870,7 +870,7 @@
 
     /* Merged Screener/Formula Sub-tabs */
     .sf-subtabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
       margin-bottom: 7px; flex-shrink: 0;
     }
     .sf-sub-btn {
@@ -1054,7 +1054,7 @@
 
     /* Polished dark-mode 選股公式 / 維加斯通道 & 公式編譯 */
     .sf-subtabs {
-      display: grid !important; grid-template-columns: 1fr 1fr !important;
+      display: grid !important; grid-template-columns: repeat(3, 1fr) !important;
       gap: 8px !important; margin-bottom: 8px !important;
     }
     .sf-sub-btn {
@@ -2540,7 +2540,269 @@
       justify-content: center;
     }
 
-  </style>
+  
+    /* === 指標選股分頁 (#panelIndScreener) 04｜磨砂透鏡風格 === */
+    #panelIndScreener {
+      gap: 8px;
+      padding: 4px 2px 12px;
+      overflow-y: auto;
+    }
+    .ind-glass-card {
+      background: var(--glass-card);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid var(--glass-rim);
+      border-radius: 16px;
+      box-shadow: var(--glass-shadow);
+      padding: 10px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ind-preset-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .ind-preset-strip::-webkit-scrollbar { display: none; }
+    .ind-preset-chip {
+      flex-shrink: 0;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(22, 32, 48, 0.58);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s ease;
+    }
+    .ind-preset-chip.active {
+      background: var(--glass-lens);
+      color: #ffffff;
+      border-color: var(--glass-rim-active);
+      box-shadow: var(--lens-shadow);
+    }
+    .ind-preset-del {
+      font-size: 0.68rem;
+      color: #fca5a5;
+      margin-left: 3px;
+      padding: 0 2px;
+    }
+    .ind-base-row {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr 1.25fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .ind-base-cell {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ind-base-cell label {
+      font-size: 0.63rem;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .ind-base-cell select,
+    .ind-base-cell input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 0.76rem;
+      font-weight: 700;
+      outline: none;
+      padding: 0;
+    }
+    .ind-cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .ind-cat-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      border-radius: 999px;
+      padding: 4px 4px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ind-cat-btn.active {
+      background: var(--glass-lens);
+      color: #fff;
+      border-color: var(--glass-rim-active);
+      box-shadow: var(--lens-shadow);
+    }
+    .ind-cond-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .ind-cond-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 7px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.50);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      transition: all 0.18s ease;
+      min-width: 0;
+    }
+    .ind-cond-item.on {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(125, 211, 252, 0.52);
+      color: #ffffff;
+    }
+    .ind-cond-item input[type="checkbox"] {
+      accent-color: #38bdf8;
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .ind-cond-lbl {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .ind-cond-num {
+      width: 44px;
+      background: rgba(8, 13, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 6px;
+      color: #7dd3fc;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-align: center;
+      padding: 2px 3px;
+      flex-shrink: 0;
+    }
+    .ind-cond-sel {
+      max-width: 82px;
+      background: rgba(8, 13, 24, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 6px;
+      color: #7dd3fc;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 3px;
+      flex-shrink: 0;
+    }
+    .ind-act-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ind-act-btn {
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(22, 32, 48, 0.62);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ind-act-btn.primary {
+      background: var(--glass-lens);
+      border-color: var(--glass-rim-active);
+      color: #fff;
+    }
+    .ind-res-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 2px 4px;
+    }
+    .ind-res-card {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .ind-res-card:active {
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .ind-res-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ind-res-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .ind-metric-pill {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      white-space: nowrap;
+    }
+    .ind-metric-pill.up {
+      background: rgba(242, 54, 69, 0.16);
+      color: #fecaca;
+      border-color: rgba(242, 54, 69, 0.34);
+    }
+    .ind-metric-pill.gold {
+      background: rgba(250, 204, 21, 0.15);
+      color: #fde68a;
+      border-color: rgba(250, 204, 21, 0.34);
+    }
+    .ind-star-btn {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    .ind-star-btn.starred {
+      color: #facc15;
+      border-color: rgba(250, 204, 21, 0.5);
+      background: rgba(250, 204, 21, 0.12);
+    }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -2884,10 +3146,127 @@
         <div id="infoContent" style="flex:1;min-height:0;overflow-y:auto;"></div>
       </section>
 
+      <!-- 3B. 指標選股分頁（估值財報 + 技術指標 + 籌碼主力自由組合） -->
+      <section class="panel" id="panelIndScreener">
+        <div class="sf-subtabs">
+          <button class="sf-sub-btn" data-sf="panelScreener" type="button">策略選股</button>
+          <button class="sf-sub-btn active" data-sf="panelIndScreener" type="button">指標選股</button>
+          <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
+        </div>
+
+        <div class="ind-glass-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:0.84rem;font-weight:800;color:#f8fafc;">🎯 實戰組合範本</span>
+            <span id="indDataDateBadge" style="font-size:0.65rem;color:#7dd3fc;font-weight:700;">載入中…</span>
+          </div>
+          <div class="ind-preset-strip" id="indPresetStrip">
+            <button class="ind-preset-chip active" data-ind-preset="value_turn" type="button">💎 價值低估轉折</button>
+            <button class="ind-preset-chip" data-ind-preset="growth_darkhorse" type="button">🚀 成長潛力黑馬</button>
+            <button class="ind-preset-chip" data-ind-preset="bottom_vol" type="button">🌱 底部帶量起漲</button>
+            <button class="ind-preset-chip" data-ind-preset="whale_buy" type="button">🐋 法人大戶吸籌</button>
+            <button class="ind-preset-chip" data-ind-preset="tri_growth" type="button">🔥 三率三升＋成長</button>
+            <button class="ind-preset-chip" data-ind-preset="fund_tianyan" type="button">👁️ 基本面＋天眼</button>
+          </div>
+          <div class="ind-preset-strip" id="indCustomPresetStrip" style="display:none;"></div>
+        </div>
+
+        <div class="ind-glass-card" id="indBuilderCard">
+          <div class="ind-act-bar">
+            <span style="font-size:0.82rem;font-weight:800;color:#f8fafc;">⚙️ 自訂篩選條件 <span id="indActiveCnt" style="font-size:0.68rem;color:#7dd3fc;font-weight:700;">(0項啟用)</span></span>
+            <button class="ind-act-btn" id="indToggleBuilderBtn" type="button">收合條件 ▲</button>
+          </div>
+          <div id="indBuilderBody" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="ind-base-row">
+              <div class="ind-base-cell">
+                <label>市場範圍</label>
+                <select id="indMktSel">
+                  <option value="NO_ETF" selected>上市＋上櫃</option>
+                  <option value="ALL">全市場(含ETF)</option>
+                  <option value="市">僅上市</option>
+                  <option value="櫃">僅上櫃</option>
+                </select>
+              </div>
+              <div class="ind-base-cell">
+                <label>5日均量 ≥ (張)</label>
+                <input id="indMinV5" type="number" value="300" min="0" step="100" />
+              </div>
+              <div class="ind-base-cell">
+                <label>股價區間 (元)</label>
+                <div style="display:flex;align-items:center;gap:3px;">
+                  <input id="indMinP" type="number" placeholder="低" style="width:45%;" />
+                  <span style="color:#64748b;font-size:0.68rem;">~</span>
+                  <input id="indMaxP" type="number" placeholder="高" style="width:45%;" />
+                </div>
+              </div>
+            </div>
+
+            <div class="ind-cat-tabs" id="indCatTabs">
+              <button class="ind-cat-btn active" data-icat="all" type="button">全部</button>
+              <button class="ind-cat-btn" data-icat="fund" type="button">估值財報</button>
+              <button class="ind-cat-btn" data-icat="tech" type="button">技術指標</button>
+              <button class="ind-cat-btn" data-icat="chip" type="button">籌碼主力</button>
+            </div>
+
+            <div class="ind-cond-grid" id="indCondGrid">
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_pe" /><span class="ind-cond-lbl">PE ≤</span><input class="ind-cond-num" id="v_pe" type="number" value="15" step="1" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_pb" /><span class="ind-cond-lbl">PB ≤</span><input class="ind-cond-num" id="v_pb" type="number" value="2.0" step="0.1" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_dy" /><span class="ind-cond-lbl">殖利率 ≥%</span><input class="ind-cond-num" id="v_dy" type="number" value="4" step="0.5" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_ry" /><span class="ind-cond-lbl">營收YoY ≥%</span><input class="ind-cond-num" id="v_ry" type="number" value="15" step="5" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_rm" /><span class="ind-cond-lbl">營收MoM ≥%</span><input class="ind-cond-num" id="v_rm" type="number" value="0" step="5" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_rs" /><span class="ind-cond-lbl">營收連增≥月</span><input class="ind-cond-num" id="v_rs" type="number" value="3" step="1" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_ey" /><span class="ind-cond-lbl">EPS年增 ≥%</span><input class="ind-cond-num" id="v_ey" type="number" value="10" step="5" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_gm" /><span class="ind-cond-lbl">毛利率 ≥%</span><input class="ind-cond-num" id="v_gm" type="number" value="25" step="5" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_roe" /><span class="ind-cond-lbl">ROE ≥%</span><input class="ind-cond-num" id="v_roe" type="number" value="10" step="1" /></label>
+              <label class="ind-cond-item" data-cat="fund"><input type="checkbox" id="c_tri" /><span class="ind-cond-lbl">三率三升</span></label>
+
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_kdj" /><span class="ind-cond-lbl">KDJ</span><select class="ind-cond-sel" id="v_kdj"><option value="low_gx">低檔金叉</option><option value="gx">任意金叉</option><option value="j20">J&lt;20超賣</option><option value="k30">K&lt;30低檔</option></select></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_macd" /><span class="ind-cond-lbl">MACD</span><select class="ind-cond-sel" id="v_macd"><option value="any_gx">金叉</option><option value="under_gx">水下金叉</option><option value="above_gx">零軸上金叉</option><option value="red">柱狀翻紅</option><option value="rising">柱狀轉強</option></select></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_rsi" /><span class="ind-cond-lbl">RSI6</span><select class="ind-cond-sel" id="v_rsi"><option value="lt30">超賣&lt;30</option><option value="gt50">強勢&gt;50</option><option value="gt70">過熱&gt;70</option></select></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_ma" /><span class="ind-cond-lbl">均線</span><select class="ind-cond-sel" id="v_ma"><option value="abv20">站上MA20</option><option value="abv60">站上MA60</option><option value="bull">多頭排列</option><option value="blw240">年線下低位</option></select></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_vr" /><span class="ind-cond-lbl">量比 ≥倍</span><input class="ind-cond-num" id="v_vr" type="number" value="1.5" step="0.1" /></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_p60" /><span class="ind-cond-lbl">距60低 ≤%</span><input class="ind-cond-num" id="v_p60" type="number" value="15" step="5" /></label>
+              <label class="ind-cond-item" data-cat="tech"><input type="checkbox" id="c_brk" /><span class="ind-cond-lbl">突破</span><select class="ind-cond-sel" id="v_brk"><option value="nh20">創20日新高</option><option value="nh60">創60日新高</option><option value="bbu">破布林上軌</option></select></label>
+
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_fs" /><span class="ind-cond-lbl">外資連買≥日</span><input class="ind-cond-num" id="v_fs" type="number" value="3" step="1" /></label>
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_ts" /><span class="ind-cond-lbl">投信連買≥日</span><input class="ind-cond-num" id="v_ts" type="number" value="2" step="1" /></label>
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_i5" /><span class="ind-cond-lbl">三大法人5日買超</span></label>
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_tdcc" /><span class="ind-cond-lbl">大戶持股</span><select class="ind-cond-sel" id="v_tdcc"><option value="w1">本週增加</option><option value="w2">連2週增</option><option value="w3">連3週增</option></select></label>
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_rdn" /><span class="ind-cond-lbl">散戶人數減少</span></label>
+              <label class="ind-cond-item" data-cat="chip"><input type="checkbox" id="c_ty" /><span class="ind-cond-lbl">天眼扣沖</span><select class="ind-cond-sel" id="v_ty"><option value="abv20">站上均20</option><option value="gt0">大於零軸</option></select></label>
+            </div>
+
+            <div class="ind-act-bar" style="padding-top:2px;">
+              <div style="display:flex;gap:6px;">
+                <button class="ind-act-btn" id="indResetBtn" type="button">🔄 清空條件</button>
+                <button class="ind-act-btn" id="indSavePresetBtn" type="button">💾 存成組合</button>
+              </div>
+              <button class="ind-act-btn primary" id="indRunBtn" type="button">▶ 立即篩選</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ind-glass-card">
+          <div class="ind-res-head">
+            <span id="indResultSummary" style="font-size:0.80rem;font-weight:800;color:#f8fafc;">命中 0 檔</span>
+            <select id="indSortSel" class="mkt-select" style="padding:4px 8px;font-size:0.72rem;">
+              <option value="pct_desc">漲跌幅 高→低</option>
+              <option value="pe_asc">PE 本益比 低→高</option>
+              <option value="pb_asc">PB 淨值比 低→高</option>
+              <option value="dy_desc">殖利率 高→低</option>
+              <option value="ry_desc">營收 YoY 高→低</option>
+              <option value="vr_desc">量比 高→低</option>
+              <option value="p60_asc">距60日低點 近→遠</option>
+            </select>
+          </div>
+          <div id="indResultList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </section>
+
       <!-- 3. 自訂公式頁面（與選股合併為第 5 分頁） -->
       <section class="panel" id="panelFormula">
         <div class="sf-subtabs">
           <button class="sf-sub-btn" data-sf="panelScreener" type="button">策略選股</button>
+          <button class="sf-sub-btn" data-sf="panelIndScreener" type="button">指標選股</button>
           <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="tri-tabs">
@@ -2918,6 +3297,7 @@
       <section class="panel" id="panelScreener">
         <div class="sf-subtabs">
           <button class="sf-sub-btn active" data-sf="panelScreener" type="button">策略選股</button>
+          <button class="sf-sub-btn" data-sf="panelIndScreener" type="button">指標選股</button>
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="sf-three-col-row">
@@ -13058,7 +13438,7 @@
       document.querySelectorAll('.panel').forEach(p => { p.classList.remove('active'); p.style.display = ''; });
       const target = document.getElementById(tabId);
       if (target) target.classList.add('active');
-      const navMatch = (tabId === 'panelFormula') ? 'panelScreener' : tabId;
+      const navMatch = (tabId === 'panelFormula' || tabId === 'panelIndScreener') ? 'panelScreener' : tabId;
       const _navBtns = Array.from(document.querySelectorAll('.nav-btn'));
       let _activeNavIdx = 0;
       _navBtns.forEach((b, idx) => {
@@ -13070,7 +13450,7 @@
       if (_lens) _lens.style.transform = `translateX(${_activeNavIdx * 100}%)`;
       document.body.classList.toggle('on-home', tabId === 'panelWatch');
       document.body.classList.toggle('on-chart', tabId === 'panelChart');
-      document.body.classList.toggle('hide-stock-header', tabId === 'panelHome' || tabId === 'panelFormula' || tabId === 'panelScreener' || tabId === 'panelSim');
+      document.body.classList.toggle('hide-stock-header', tabId === 'panelHome' || tabId === 'panelFormula' || tabId === 'panelScreener' || tabId === 'panelIndScreener' || tabId === 'panelSim');
       if (tabId === 'panelHome') setTimeout(renderHome, 30);
       if (tabId === 'panelWatch') setTimeout(renderHomeWatchlist, 30);
       if (tabId === 'panelChart') setTimeout(drawChart, 30);
@@ -15342,11 +15722,14 @@
         const target = btn.dataset.sf;
         if (!target) return;
         const pScr = document.getElementById('panelScreener');
+        const pInd = document.getElementById('panelIndScreener');
         const pFor = document.getElementById('panelFormula');
         if (pScr) pScr.style.display = '';
+        if (pInd) pInd.style.display = '';
         if (pFor) pFor.style.display = '';
         if (typeof switchTab === 'function') switchTab(target);
         if (target === 'panelFormula' && typeof renderFormulaCompiler === 'function') renderFormulaCompiler();
+        if (target === 'panelIndScreener' && typeof window.ensureIndScreenerLoaded === 'function') window.ensureIndScreenerLoaded();
       });
 
       window.addEventListener('resize', () => { if (simState.active) drawSimChart(); });
@@ -17385,5 +17768,399 @@
     })();
   </script>
 
+
+  <script>
+    (function initIndicatorScreener() {
+      const PRESET_STORAGE_KEY = 'tw_tdx_ind_custom_presets_v1';
+      let indData = null;
+      let loading = false;
+      let activePresetId = 'value_turn';
+      let currentCat = 'all';
+
+      const BUILTIN_PRESETS = {
+        value_turn: {
+          mkt: 'NO_ETF', v5: 300, minP: '', maxP: '', sort: 'pe_asc',
+          conds: { c_pe: [true, 15], c_dy: [true, 4], c_ry: [true, 0], c_kdj: [true, 'k30'] }
+        },
+        growth_darkhorse: {
+          mkt: 'NO_ETF', v5: 500, minP: '', maxP: '', sort: 'ry_desc',
+          conds: { c_ry: [true, 20], c_rm: [true, 0], c_macd: [true, 'rising'], c_vr: [true, 1.3] }
+        },
+        bottom_vol: {
+          mkt: 'NO_ETF', v5: 300, minP: '', maxP: '', sort: 'vr_desc',
+          conds: { c_p60: [true, 18], c_ma: [true, 'abv20'], c_vr: [true, 1.5], c_macd: [true, 'rising'] }
+        },
+        whale_buy: {
+          mkt: 'NO_ETF', v5: 300, minP: '', maxP: '', sort: 'pb_asc',
+          conds: { c_pb: [true, 2.2], c_tdcc: [true, 'w1'], c_i5: [true] }
+        },
+        tri_growth: {
+          mkt: 'NO_ETF', v5: 300, minP: '', maxP: '', sort: 'ry_desc',
+          conds: { c_tri: [true], c_ey: [true, 0], c_ry: [true, 15], c_ma: [true, 'abv20'] }
+        },
+        fund_tianyan: {
+          mkt: 'NO_ETF', v5: 500, minP: '', maxP: '', sort: 'pct_desc',
+          conds: { c_ry: [true, 10], c_ty: [true, 'abv20'] }
+        }
+      };
+
+      const ALL_CID = [
+        'c_pe','c_pb','c_dy','c_ry','c_rm','c_rs','c_ey','c_gm','c_roe','c_tri',
+        'c_kdj','c_macd','c_rsi','c_ma','c_vr','c_p60','c_brk',
+        'c_fs','c_ts','c_i5','c_tdcc','c_rdn','c_ty'
+      ];
+
+      function readCustomPresets() {
+        try { return JSON.parse(localStorage.getItem(PRESET_STORAGE_KEY) || '[]') || []; }
+        catch (_) { return []; }
+      }
+      function writeCustomPresets(list) {
+        try { localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(list)); } catch (_) {}
+      }
+
+      function captureConfig() {
+        const conds = {};
+        ALL_CID.forEach(cid => {
+          const cb = document.getElementById(cid);
+          if (cb && cb.checked) {
+            const vid = 'v_' + cid.slice(2);
+            const vel = document.getElementById(vid);
+            conds[cid] = vel ? [true, vel.value] : [true];
+          }
+        });
+        return {
+          mkt: document.getElementById('indMktSel')?.value || 'NO_ETF',
+          v5: Number(document.getElementById('indMinV5')?.value || 0),
+          minP: document.getElementById('indMinP')?.value || '',
+          maxP: document.getElementById('indMaxP')?.value || '',
+          sort: document.getElementById('indSortSel')?.value || 'pct_desc',
+          conds
+        };
+      }
+
+      function applyConfig(cfg, presetKey) {
+        activePresetId = presetKey || '';
+        const mktEl = document.getElementById('indMktSel');
+        const v5El = document.getElementById('indMinV5');
+        const minPEl = document.getElementById('indMinP');
+        const maxPEl = document.getElementById('indMaxP');
+        const sortEl = document.getElementById('indSortSel');
+        if (mktEl) mktEl.value = cfg.mkt || 'NO_ETF';
+        if (v5El) v5El.value = cfg.v5 != null ? cfg.v5 : 300;
+        if (minPEl) minPEl.value = cfg.minP || '';
+        if (maxPEl) maxPEl.value = cfg.maxP || '';
+        if (sortEl && cfg.sort) sortEl.value = cfg.sort;
+
+        ALL_CID.forEach(cid => {
+          const cb = document.getElementById(cid);
+          const item = cb && cb.closest('.ind-cond-item');
+          const spec = cfg.conds && cfg.conds[cid];
+          if (cb) cb.checked = !!(spec && spec[0]);
+          if (item) item.classList.toggle('on', !!(cb && cb.checked));
+          if (spec && spec.length > 1) {
+            const vel = document.getElementById('v_' + cid.slice(2));
+            if (vel) vel.value = spec[1];
+          }
+        });
+        syncPresetHighlight();
+        runFilter();
+      }
+
+      function syncPresetHighlight() {
+        document.querySelectorAll('#indPresetStrip [data-ind-preset], #indCustomPresetStrip [data-ind-custom]').forEach(el => {
+          const k = el.dataset.indPreset || ('custom:' + el.dataset.indCustom);
+          el.classList.toggle('active', k === activePresetId);
+        });
+      }
+
+      function renderCustomPresets() {
+        const strip = document.getElementById('indCustomPresetStrip');
+        if (!strip) return;
+        const list = readCustomPresets();
+        if (!list.length) { strip.style.display = 'none'; strip.innerHTML = ''; return; }
+        strip.style.display = 'flex';
+        strip.innerHTML = list.map((p, idx) =>
+          `<button class="ind-preset-chip ${activePresetId === 'custom:' + idx ? 'active' : ''}" data-ind-custom="${idx}" type="button">⭐ ${p.name}<span class="ind-preset-del" data-del-custom="${idx}">✕</span></button>`
+        ).join('');
+      }
+
+      function syncCondStyles() {
+        let cnt = 0;
+        ALL_CID.forEach(cid => {
+          const cb = document.getElementById(cid);
+          const item = cb && cb.closest('.ind-cond-item');
+          if (cb && cb.checked) cnt++;
+          if (item) {
+            item.classList.toggle('on', !!(cb && cb.checked));
+            const cat = item.dataset.cat;
+            item.style.display = (currentCat === 'all' || cat === currentCat) ? '' : 'none';
+          }
+        });
+        const cntEl = document.getElementById('indActiveCnt');
+        if (cntEl) cntEl.textContent = `(${cnt}項啟用)`;
+      }
+
+      function getWatchlistSet() {
+        try {
+          if (typeof watchlist !== 'undefined' && Array.isArray(watchlist)) return new Set(watchlist.map(String));
+          const raw = JSON.parse(localStorage.getItem('tw_tdx_watchlist_v1') || '[]');
+          return new Set(raw.map(String));
+        } catch (_) { return new Set(); }
+      }
+
+      function runFilter() {
+        syncCondStyles();
+        const listEl = document.getElementById('indResultList');
+        const sumEl = document.getElementById('indResultSummary');
+        if (!indData || !Array.isArray(indData.stocks)) {
+          if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:18px;">正在載入全市場指標快照…</div>';
+          return;
+        }
+        const cfg = captureConfig();
+        const conds = cfg.conds;
+        const minP = cfg.minP !== '' ? Number(cfg.minP) : null;
+        const maxP = cfg.maxP !== '' ? Number(cfg.maxP) : null;
+
+        const hits = indData.stocks.filter(s => {
+          if (cfg.mkt === 'NO_ETF' && s.m === 'ETF') return false;
+          if ((cfg.mkt === '市' || cfg.mkt === '櫃') && s.m !== cfg.mkt) return false;
+          if (cfg.v5 > 0 && (s.v5 || 0) < cfg.v5) return false;
+          if (minP !== null && isFinite(minP) && s.p < minP) return false;
+          if (maxP !== null && isFinite(maxP) && s.p > maxP) return false;
+
+          if (conds.c_pe && !(s.pe != null && s.pe > 0 && s.pe <= Number(conds.c_pe[1]))) return false;
+          if (conds.c_pb && !(s.pb != null && s.pb > 0 && s.pb <= Number(conds.c_pb[1]))) return false;
+          if (conds.c_dy && !(s.dy != null && s.dy >= Number(conds.c_dy[1]))) return false;
+          if (conds.c_ry && !(s.ry != null && s.ry >= Number(conds.c_ry[1]))) return false;
+          if (conds.c_rm && !(s.rm != null && s.rm >= Number(conds.c_rm[1]))) return false;
+          if (conds.c_rs && !((s.rs || 0) >= Number(conds.c_rs[1]))) return false;
+          if (conds.c_ey && !(s.ey != null && s.ey >= Number(conds.c_ey[1]))) return false;
+          if (conds.c_gm && !(s.gm != null && s.gm >= Number(conds.c_gm[1]))) return false;
+          if (conds.c_roe && !(s.roe != null && s.roe >= Number(conds.c_roe[1]))) return false;
+          if (conds.c_tri && s.tri !== 1) return false;
+
+          if (conds.c_kdj) {
+            const m = conds.c_kdj[1];
+            if (m === 'low_gx' && s.kgx !== 2) return false;
+            if (m === 'gx' && !(s.kgx === 1 || s.kgx === 2)) return false;
+            if (m === 'j20' && !(s.j != null && s.j < 20)) return false;
+            if (m === 'k30' && !(s.k != null && s.k < 30)) return false;
+          }
+          if (conds.c_macd) {
+            const m = conds.c_macd[1];
+            if (m === 'any_gx' && !(s.mgx === 1 || s.mgx === 2)) return false;
+            if (m === 'under_gx' && s.mgx !== 1) return false;
+            if (m === 'above_gx' && s.mgx !== 2) return false;
+            if (m === 'red' && s.mr !== 1) return false;
+            if (m === 'rising' && !(s.mr === 1 || s.mr === 2)) return false;
+          }
+          if (conds.c_rsi) {
+            const m = conds.c_rsi[1];
+            if (m === 'lt30' && !(s.r6 != null && s.r6 < 30)) return false;
+            if (m === 'gt50' && !(s.r6 != null && s.r6 > 50)) return false;
+            if (m === 'gt70' && !(s.r6 != null && s.r6 > 70)) return false;
+          }
+          if (conds.c_ma) {
+            const m = conds.c_ma[1];
+            if (m === 'abv20' && s.a20 !== 1) return false;
+            if (m === 'abv60' && s.a60 !== 1) return false;
+            if (m === 'bull' && s.mb !== 1) return false;
+            if (m === 'blw240' && s.b240 !== 1) return false;
+          }
+          if (conds.c_vr && !((s.vr || 0) >= Number(conds.c_vr[1]))) return false;
+          if (conds.c_p60 && !(s.p60 != null && s.p60 <= Number(conds.c_p60[1]))) return false;
+          if (conds.c_brk) {
+            const m = conds.c_brk[1];
+            if (m === 'nh20' && s.nh20 !== 1) return false;
+            if (m === 'nh60' && s.nh60 !== 1) return false;
+            if (m === 'bbu' && s.bbu !== 1) return false;
+          }
+          if (conds.c_fs && !((s.fs || 0) >= Number(conds.c_fs[1]))) return false;
+          if (conds.c_ts && !((s.ts || 0) >= Number(conds.c_ts[1]))) return false;
+          if (conds.c_i5 && !((s.i5 || 0) > 0)) return false;
+          if (conds.c_tdcc) {
+            const m = conds.c_tdcc[1];
+            if (m === 'w1' && !(s.tw != null && s.tw > 0)) return false;
+            if (m === 'w2' && !((s.tstr || 0) >= 2)) return false;
+            if (m === 'w3' && !((s.tstr || 0) >= 3)) return false;
+          }
+          if (conds.c_rdn && s.rdn !== 1) return false;
+          if (conds.c_ty) {
+            const m = conds.c_ty[1];
+            if (m === 'abv20' && s.tya !== 1) return false;
+            if (m === 'gt0' && !(s.ty != null && s.ty > 0)) return false;
+          }
+          return true;
+        });
+
+        const srt = cfg.sort || 'pct_desc';
+        hits.sort((a, b) => {
+          if (srt === 'pe_asc') return (a.pe ?? 9999) - (b.pe ?? 9999);
+          if (srt === 'pb_asc') return (a.pb ?? 9999) - (b.pb ?? 9999);
+          if (srt === 'dy_desc') return (b.dy ?? -999) - (a.dy ?? -999);
+          if (srt === 'ry_desc') return (b.ry ?? -9999) - (a.ry ?? -9999);
+          if (srt === 'vr_desc') return (b.vr ?? 0) - (a.vr ?? 0);
+          if (srt === 'p60_asc') return (a.p60 ?? 9999) - (b.p60 ?? 9999);
+          return (b.pct ?? -999) - (a.pct ?? -999);
+        });
+
+        if (sumEl) sumEl.textContent = `命中 ${hits.length} / ${indData.count} 檔`;
+        if (!listEl) return;
+        if (!hits.length) {
+          listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:20px;">無符合目前條件組合之個股，可放寬數值門檻或切換範本</div>';
+          return;
+        }
+        const wlSet = getWatchlistSet();
+        const show = hits.slice(0, 120);
+        listEl.innerHTML = show.map(s => {
+          const col = s.pct > 0 ? 'var(--up)' : (s.pct < 0 ? 'var(--down)' : '#cbd5e1');
+          const tags = [];
+          if (s.pe != null) tags.push(`<span class="ind-metric-pill ${conds.c_pe ? 'gold' : ''}">PE ${s.pe}</span>`);
+          if (conds.c_pb && s.pb != null) tags.push(`<span class="ind-metric-pill gold">PB ${s.pb}</span>`);
+          if ((conds.c_dy || (s.dy && s.dy >= 4)) && s.dy != null) tags.push(`<span class="ind-metric-pill gold">殖利率 ${s.dy}%</span>`);
+          if (s.ry != null) tags.push(`<span class="ind-metric-pill ${s.ry > 0 ? 'up' : ''}">營收YoY ${s.ry > 0 ? '+' : ''}${s.ry}%</span>`);
+          if (conds.c_ey && s.ey != null) tags.push(`<span class="ind-metric-pill up">EPS年增 ${s.ey > 0 ? '+' : ''}${s.ey}%</span>`);
+          if (conds.c_tri && s.tri === 1) tags.push(`<span class="ind-metric-pill up">三率三升</span>`);
+          if (s.kgx === 2) tags.push(`<span class="ind-metric-pill up">KDJ低檔金叉</span>`);
+          else if (conds.c_kdj && s.k != null) tags.push(`<span class="ind-metric-pill">K:${s.k} J:${s.j}</span>`);
+          if (s.mgx === 1) tags.push(`<span class="ind-metric-pill up">MACD水下金叉</span>`);
+          else if (s.mgx === 2) tags.push(`<span class="ind-metric-pill up">MACD零軸金叉</span>`);
+          if (conds.c_vr || (s.vr && s.vr >= 1.5)) tags.push(`<span class="ind-metric-pill">量比 ${s.vr}x</span>`);
+          if (conds.c_p60 && s.p60 != null) tags.push(`<span class="ind-metric-pill">距60低 +${s.p60}%</span>`);
+          if (conds.c_tdcc && s.tw != null) tags.push(`<span class="ind-metric-pill up">大戶 ${s.tw > 0 ? '+' : ''}${s.tw}%</span>`);
+          if (conds.c_ty && s.ty != null) tags.push(`<span class="ind-metric-pill gold">天眼 ${s.ty}</span>`);
+          const isSt = wlSet.has(s.c);
+          return `<div class="ind-res-card" data-ind-jump="${s.c}">
+            <div class="ind-res-top">
+              <div style="min-width:0;">
+                <div style="font-size:0.86rem;font-weight:800;color:#f8fafc;">${s.n} <span style="font-size:0.70rem;color:#94a3b8;font-weight:600;">${s.c} · ${s.m}${s.s ? ' · ' + s.s : ''}</span></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <div style="text-align:right;font-variant-numeric:tabular-nums;">
+                  <div style="font-size:0.86rem;font-weight:800;color:${col};">${s.p.toFixed(2)}</div>
+                  <div style="font-size:0.70rem;font-weight:700;color:${col};">${s.pct > 0 ? '+' : ''}${s.pct.toFixed(2)}%</div>
+                </div>
+                <button class="ind-star-btn ${isSt ? 'starred' : ''}" data-ind-star="${s.c}" type="button" title="加入/移除自選">${isSt ? '★' : '☆'}</button>
+              </div>
+            </div>
+            <div class="ind-res-tags">${tags.slice(0, 6).join('')}</div>
+          </div>`;
+        }).join('') + (hits.length > 120 ? `<div style="text-align:center;color:#94a3b8;font-size:0.72rem;padding:8px;">已顯示前 120 檔（共命中 ${hits.length} 檔），建議增加條件縮小範圍</div>` : '');
+      }
+
+      async function ensureLoaded() {
+        if (indData) { runFilter(); return; }
+        if (loading) return;
+        loading = true;
+        try {
+          const resp = await fetch('data/indicator_screener.json?v=' + Date.now());
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          indData = await resp.json();
+          const db = document.getElementById('indDataDateBadge');
+          if (db) db.textContent = `${indData.date} 盤後 · ${indData.count}檔`;
+          renderCustomPresets();
+          applyConfig(BUILTIN_PRESETS.value_turn, 'value_turn');
+        } catch (e) {
+          const listEl = document.getElementById('indResultList');
+          if (listEl) listEl.innerHTML = `<div style="text-align:center;color:#fca5a5;font-size:0.78rem;padding:18px;">載入指標快照失敗：${e.message}</div>`;
+        } finally {
+          loading = false;
+        }
+      }
+      window.ensureIndScreenerLoaded = ensureLoaded;
+
+      const panel = document.getElementById('panelIndScreener');
+      if (panel) {
+        panel.addEventListener('click', (ev) => {
+          const t = ev.target;
+          const delBtn = t.closest('[data-del-custom]');
+          if (delBtn) {
+            ev.stopPropagation();
+            const idx = Number(delBtn.dataset.delCustom);
+            const list = readCustomPresets();
+            list.splice(idx, 1);
+            writeCustomPresets(list);
+            renderCustomPresets();
+            return;
+          }
+          const pb = t.closest('[data-ind-preset]');
+          if (pb && BUILTIN_PRESETS[pb.dataset.indPreset]) {
+            applyConfig(BUILTIN_PRESETS[pb.dataset.indPreset], pb.dataset.indPreset);
+            return;
+          }
+          const cb = t.closest('[data-ind-custom]');
+          if (cb) {
+            const idx = Number(cb.dataset.indCustom);
+            const list = readCustomPresets();
+            if (list[idx]) applyConfig(list[idx].cfg, 'custom:' + idx);
+            return;
+          }
+          const catBtn = t.closest('#indCatTabs [data-icat]');
+          if (catBtn) {
+            currentCat = catBtn.dataset.icat;
+            panel.querySelectorAll('#indCatTabs [data-icat]').forEach(b => b.classList.toggle('active', b === catBtn));
+            syncCondStyles();
+            return;
+          }
+          if (t.closest('#indToggleBuilderBtn')) {
+            const body = document.getElementById('indBuilderBody');
+            const btn = document.getElementById('indToggleBuilderBtn');
+            if (body && btn) {
+              const hidden = body.style.display === 'none';
+              body.style.display = hidden ? 'flex' : 'none';
+              btn.textContent = hidden ? '收合條件 ▲' : '展開條件 ▼';
+            }
+            return;
+          }
+          if (t.closest('#indResetBtn')) {
+            applyConfig({ mkt: 'NO_ETF', v5: 300, minP: '', maxP: '', sort: 'pct_desc', conds: {} }, '');
+            return;
+          }
+          if (t.closest('#indSavePresetBtn')) {
+            const nm = prompt('輸入這組篩選條件的名稱（例如：我的低估成長股）：');
+            if (nm && nm.trim()) {
+              const list = readCustomPresets();
+              list.unshift({ name: nm.trim().slice(0, 14), cfg: captureConfig() });
+              writeCustomPresets(list.slice(0, 12));
+              activePresetId = 'custom:0';
+              renderCustomPresets();
+            }
+            return;
+          }
+          if (t.closest('#indRunBtn')) {
+            runFilter();
+            return;
+          }
+          const starBtn = t.closest('[data-ind-star]');
+          if (starBtn) {
+            ev.stopPropagation();
+            const code = starBtn.dataset.indStar;
+            if (typeof toggleWatchlist === 'function') {
+              toggleWatchlist(code);
+              runFilter();
+            }
+            return;
+          }
+          const card = t.closest('[data-ind-jump]');
+          if (card) {
+            const code = card.dataset.indJump;
+            if (typeof selectStock === 'function') selectStock(code);
+            if (typeof switchTab === 'function') switchTab('panelChart');
+          }
+        });
+
+        panel.addEventListener('change', (ev) => {
+          const el = ev.target;
+          if (el.classList.contains('ind-cond-num') || el.classList.contains('ind-cond-sel')) {
+            const item = el.closest('.ind-cond-item');
+            const cb = item && item.querySelector('input[type="checkbox"]');
+            if (cb && !cb.checked) cb.checked = true;
+          }
+          if (el.id !== 'indSortSel') { activePresetId = ''; syncPresetHighlight(); }
+          runFilter();
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

@@ -43,6 +43,8 @@ jobs:
         run: python3 scripts/build_screener.py
       - name: Precompute home market boards (rankings, anomalies, limit-up ladder, dragon-tiger)
         run: python3 scripts/build_market_boards.py
+      - name: Build multi-factor indicator screener snapshot JSON
+        run: python3 scripts/build_indicator_screener.py
       - name: 自動更新 GitHub Pages 資料庫
         run: |
           git config user.name "github-actions[bot]"
