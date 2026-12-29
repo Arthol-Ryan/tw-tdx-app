@@ -643,7 +643,7 @@
     #panelHome { gap: 10px; padding: 4px 2px 10px; overflow-y: auto; }
 
     /* Top 2 Index Cards (加權指數 / 櫃買指數) */
-    .idx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .idx-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .idx-card {
       position: relative; overflow: hidden; cursor: pointer;
       background: #0d1117; border: 1px solid var(--border); border-radius: 10px;
@@ -1003,7 +1003,11 @@
   
     /* Compact Home page (#panelHome) — fit key info on one mobile screen */
     #panelHome { gap: 5px !important; padding: 3px 2px 6px !important; }
-    #panelHome .idx-row { gap: 6px !important; }
+    #panelHome .idx-row { gap: 5px !important; }
+    #panelHome .idx-card { min-width: 0; overflow: hidden; }
+    #panelHome .idx-name { font-size: 0.68rem !important; white-space: nowrap; }
+    #panelHome .idx-val { font-size: 0.92rem !important; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.02em; }
+    #panelHome .idx-chg { font-size: 0.60rem !important; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.02em; }
     #panelHome .idx-card { padding: 6px 8px 4px !important; border-radius: 9px !important; }
     #panelHome .idx-name { font-size: 0.76rem !important; }
     #panelHome .idx-val { font-size: 1.18rem !important; margin-top: 1px !important; line-height: 1.1 !important; }
@@ -3682,7 +3686,7 @@
       <section class="panel active" id="panelHome">
         <!-- 上方：加權指數 & 櫃買指數 -->
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#94a3b8;padding:0 2px;">
-          <span>大盤／櫃買指數</span>
+          <span>大盤／櫃買／台指夜盤</span>
           <span id="homeIdxLiveBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">盤後資料</span>
         </div>
         <div class="idx-row">
@@ -3697,6 +3701,12 @@
             <div class="idx-val" id="valTpex">--</div>
             <div class="idx-chg" id="chgTpex">載入中…</div>
             <canvas class="idx-spark" id="sparkTpex"></canvas>
+          </div>
+          <div class="idx-card" id="cardTxfNight" title="點擊重新整理台指期夜盤即時報價">
+            <div class="idx-name" id="nameTxfNight">台指夜盤</div>
+            <div class="idx-val" id="valTxfNight">--</div>
+            <div class="idx-chg" id="chgTxfNight">載入中…</div>
+            <canvas class="idx-spark" id="sparkTxfNight"></canvas>
           </div>
         </div>
 
@@ -20079,6 +20089,128 @@
       };
       setTimeout(loadAiPicks, 400);
       setTimeout(ensureScreenerMap, 1200);
+    })();
+  </script>
+
+
+  <script>
+    (function initTxfNightCard() {
+      const QUOTE_URL = 'https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWF:TXF:FUTURES';
+      const CHART_BASE = 'https://ws.api.cnyes.com/ws/api/v1/charting/history?symbol=TWF:TXF:FUTURES&resolution=5';
+
+      function getTwMinutesNow() {
+        const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Taipei' }));
+        return d.getHours() * 60 + d.getMinutes();
+      }
+
+      function drawTxfSpark(closes, prevClose, isUp, isDown) {
+        const cv = document.getElementById('sparkTxfNight');
+        if (!cv || !Array.isArray(closes) || closes.length < 2) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = cv.clientWidth || 96;
+        const h = cv.clientHeight || 26;
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+        const ctx = cv.getContext('2d');
+        if (!ctx) return;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const ref = (prevClose && prevClose > 0) ? prevClose : closes[0];
+        const minV = Math.min(...closes, ref);
+        const maxV = Math.max(...closes, ref);
+        const span = Math.max(maxV - minV, ref * 0.002, 1);
+        const yOf = v => h - 3 - ((v - minV) / span) * (h - 6);
+        const xOf = i => (i / (closes.length - 1)) * (w - 2) + 1;
+
+        // Baseline prevClose dashed line
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        const ry = yOf(ref);
+        ctx.moveTo(0, ry);
+        ctx.lineTo(w, ry);
+        ctx.stroke();
+        ctx.restore();
+
+        const strokeCol = isUp ? '#f23645' : (isDown ? '#22c55e' : '#94a3b8');
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.4;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        closes.forEach((v, i) => {
+          const x = xOf(i), y = yOf(v);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      let lastChartFetch = 0;
+      let cachedCloses = [];
+
+      async function refreshTxfNight(forceChart) {
+        const card = document.getElementById('cardTxfNight');
+        const nmEl = document.getElementById('nameTxfNight');
+        const vEl = document.getElementById('valTxfNight');
+        const cEl = document.getElementById('chgTxfNight');
+        if (!card || !vEl || !cEl) return;
+
+        const mins = getTwMinutesNow();
+        const isDay = mins >= 525 && mins <= 825; // 08:45 - 13:45 TW
+        if (nmEl) nmEl.textContent = isDay ? '台指期' : '台指夜盤';
+
+        try {
+          const r = await fetch(`${QUOTE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) return;
+          const j = await r.json();
+          const q = j && Array.isArray(j.data) ? j.data[0] : null;
+          if (!q) return;
+
+          const px = Number(q['6'] || q['21'] || 0);
+          const chg = Number(q['11'] || 0);
+          const pct = Number(q['56'] || 0);
+          const prevC = Number(q['21'] || (px - chg) || 0);
+          if (!(px > 0)) return;
+
+          const isUp = chg > 0;
+          const isDown = chg < 0;
+          card.classList.toggle('is-up', isUp);
+          card.classList.toggle('is-down', isDown);
+          const col = isUp ? 'var(--up)' : (isDown ? 'var(--down)' : '#cbd5e1');
+
+          vEl.textContent = Math.round(px).toLocaleString('en-US');
+          vEl.style.color = col;
+          const sign = chg > 0 ? '+' : '';
+          cEl.textContent = `${sign}${Math.round(chg)} (${sign}${pct.toFixed(2)}%)`;
+          cEl.style.color = col;
+
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (forceChart || !cachedCloses.length || (nowSec - lastChartFetch) >= 60) {
+            lastChartFetch = nowSec;
+            const fromSec = nowSec - (isDay ? 5 * 3600 : 10 * 3600);
+            fetch(`${CHART_BASE}&from=${fromSec}&to=${nowSec}`, { cache: 'no-store' })
+              .then(cr => cr.ok ? cr.json() : null)
+              .then(cj => {
+                const rawC = (cj && cj.data && Array.isArray(cj.data.c)) ? cj.data.c : [];
+                if (rawC.length >= 2) {
+                  cachedCloses = rawC.map(Number).filter(x => Number.isFinite(x) && x > 0).slice(-60);
+                  drawTxfSpark(cachedCloses, prevC, isUp, isDown);
+                }
+              }).catch(() => {});
+          } else {
+            drawTxfSpark(cachedCloses, prevC, isUp, isDown);
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById('cardTxfNight')?.addEventListener('click', () => refreshTxfNight(true));
+      refreshTxfNight(true);
+      setInterval(() => {
+        if (!document.hidden) refreshTxfNight(false);
+      }, 15000);
     })();
   </script>
 
