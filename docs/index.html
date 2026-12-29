@@ -5413,7 +5413,8 @@
         const aggMap = new Map();
         const pushBucket = (dtStr, hhmm, o, h, l, c, v) => {
           const parts = String(hhmm || '09:00').split(':');
-          const tot = (parseInt(parts[0], 10) || 9) * 60 + (parseInt(parts[1], 10) || 0);
+          const _ph = parseInt(parts[0], 10), _pm = parseInt(parts[1], 10);
+          const tot = (Number.isFinite(_ph) ? _ph : 9) * 60 + (Number.isFinite(_pm) ? _pm : 0);
           if (stock.code !== 'TXF' && (tot < 540 || tot > 810)) return;
           const bStart = (stock.code === 'TXF') ? (Math.floor(tot / mins) * mins) : (540 + Math.floor((tot - 540) / mins) * mins);
           const bKey = `${dtStr} ${String(Math.floor(bStart / 60)).padStart(2, '0')}:${String(bStart % 60).padStart(2, '0')}`;
@@ -8095,7 +8096,7 @@
         _compactSrcCol = _openNow ? '#2dd4bf' : '#7dd3fc';
         _compactSrcBg = _openNow ? 'rgba(45,212,191,0.12)' : 'rgba(125,211,252,0.12)';
       } else if (_lastDForHdr) {
-        _compactSrcTxt = `${_lastDForHdr.slice(5)} 13:30`;
+        _compactSrcTxt = (s.code === 'TXF' && s._txfLastTime) ? s._txfLastTime : `${_lastDForHdr.slice(5)} 13:30`;
         _compactSrcCol = '#7dd3fc';
         _compactSrcBg = 'rgba(125,211,252,0.12)';
       }
@@ -8542,14 +8543,25 @@
       const plotW = totalW - padL - padR;
       const mainH = Math.max(90, mainPaneH - padT - padB);
 
+      const _isTxfFs = (stock && stock.code === 'TXF');
+      const _firstH = pts.length ? parseInt(String(pts[0].time || '09:00').split(':')[0], 10) : 9;
+      const _isTxfNightFs = _isTxfFs && (Number.isFinite(_firstH) && (_firstH >= 15 || _firstH < 6));
+      const _fsMaxSlot = _isTxfNightFs ? 840 : (_isTxfFs ? 300 : 270);
       const fsSlotOf = tStr => {
         const ps = String(tStr || '09:00').split(':');
         const hh = parseInt(ps[0], 10), mm = parseInt(ps[1], 10);
         if (!isFinite(hh) || !isFinite(mm)) return 0;
+        if (_isTxfNightFs) {
+          const s = hh >= 15 ? ((hh - 15) * 60 + mm) : ((hh + 9) * 60 + mm);
+          return Math.max(0, Math.min(840, s));
+        }
+        if (_isTxfFs) {
+          return Math.max(0, Math.min(300, (hh - 8) * 60 + (mm - 45)));
+        }
         return Math.max(0, Math.min(270, (hh - 9) * 60 + mm));
       };
       const xOf = !isMulti
-        ? (i => padL + (fsSlotOf(pts[i] && pts[i].time) / 270) * plotW)
+        ? (i => padL + (fsSlotOf(pts[i] && pts[i].time) / _fsMaxSlot) * plotW)
         : (i => padL + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2));
       const idx = (hoverIdx >= 0 && hoverIdx < n) ? hoverIdx : n - 1;
       const curPt = pts[idx];
@@ -8774,7 +8786,10 @@
       // 中間固定 X 軸時間／日期標籤列（永遠鎖在主圖與可捲動副圖之間）
       if (dateBarEl) {
         if (!isMulti) {
-          dateBarEl.innerHTML = ['09:00', '10:30', '12:00', '13:30'].map(t => `<span>${t}</span>`).join('');
+          const _fsAxisLbls = _isTxfNightFs
+            ? ['15:00', '18:30', '22:00', '01:30', '05:00']
+            : (_isTxfFs ? ['08:45', '10:00', '11:15', '12:30', '13:45'] : ['09:00', '10:30', '12:00', '13:30']);
+          dateBarEl.innerHTML = _fsAxisLbls.map(t => `<span>${t}</span>`).join('');
         } else {
           const maxTicks = Math.min(5, fs.dayMeta.length);
           const lbls = [];
@@ -14567,11 +14582,19 @@
         const len = pts.length || 1;
         const plotW = Math.max(10, rect.width - 8);
         if (fs.daysCount <= 1 && pts.length) {
+          const _isTxfP = (currentCode === 'TXF');
+          const _fhP = parseInt(String(pts[0].time || '09:00').split(':')[0], 10);
+          const _isTxfNightP = _isTxfP && (Number.isFinite(_fhP) && (_fhP >= 15 || _fhP < 6));
+          const _maxSlotP = _isTxfNightP ? 840 : (_isTxfP ? 300 : 270);
           const slotOf = tStr => {
             const ps = String(tStr || '09:00').split(':');
-            return Math.max(0, Math.min(270, ((parseInt(ps[0], 10) || 9) - 9) * 60 + (parseInt(ps[1], 10) || 0)));
+            const hh = parseInt(ps[0], 10), mm = parseInt(ps[1], 10);
+            if (!isFinite(hh) || !isFinite(mm)) return 0;
+            if (_isTxfNightP) return Math.max(0, Math.min(840, hh >= 15 ? ((hh - 15) * 60 + mm) : ((hh + 9) * 60 + mm)));
+            if (_isTxfP) return Math.max(0, Math.min(300, (hh - 8) * 60 + (mm - 45)));
+            return Math.max(0, Math.min(270, (hh - 9) * 60 + mm));
           };
-          const targetSlot = Math.round(((clientX - rect.left - 4) / plotW) * 270);
+          const targetSlot = Math.round(((clientX - rect.left - 4) / plotW) * _maxSlotP);
           const lastSlot = slotOf(pts[pts.length - 1].time);
           if (targetSlot > lastSlot + 1 || targetSlot < 0) {
             hoverIdx = -1;
@@ -20592,14 +20615,13 @@
 
           const b1 = parseCnyesBars(m1j && m1j.data, false);
           if (b1.length) {
-            const byDay = {};
-            for (const x of b1) {
-              const sp = x.date.split(/\s+/);
-              if (sp.length < 2) continue;
-              if (!byDay[sp[0]]) byDay[sp[0]] = [];
-              byDay[sp[0]].push([sp[1], x.close, x.volume || 0]);
-            }
-            st.intraday1m = byDay;
+            const sessKey = b1[b1.length - 1].date.slice(0, 10) || todayStr;
+            st._txfLastTime = b1[b1.length - 1].date.slice(5, 16);
+            st.intraday1m = {
+              [sessKey]: b1.map(x => [x.date.slice(11, 16), x.close, x.volume || 0])
+            };
+          } else if (b5.length) {
+            st._txfLastTime = b5[b5.length - 1].date.slice(5, 16);
           }
 
           const q = qj && Array.isArray(qj.data) ? qj.data[0] : null;
