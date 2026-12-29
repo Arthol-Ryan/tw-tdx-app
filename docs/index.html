@@ -3302,6 +3302,189 @@
       padding: 14px 12px !important;
     }
 
+  
+    /* 9. 自選頁內「我的自選 / 精選推薦」雙子分頁與 AI 精選推薦卡片 */
+    .wl-subtabs {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      background: rgba(12, 19, 34, 0.72) !important;
+      border: 1px solid var(--ui-border-soft) !important;
+      border-radius: 999px !important;
+      padding: 3px !important;
+      gap: 3px !important;
+      flex-shrink: 0 !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    }
+    .wl-sub-btn {
+      height: 30px !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: var(--ui-text-secondary) !important;
+      font-size: 0.78rem !important;
+      font-weight: 700 !important;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+    }
+    .wl-sub-btn.active {
+      background: var(--glass-lens) !important;
+      color: #ffffff !important;
+      border-color: var(--glass-rim-active) !important;
+      box-shadow: var(--lens-shadow) !important;
+    }
+    .aip-note-box {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 0.72rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .aip-card {
+      background: var(--glass-card);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid var(--ui-border-soft);
+      border-radius: 16px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+    }
+    .aip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--ui-hairline);
+    }
+    .aip-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .aip-nm-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .aip-nm {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .aip-cd {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+    .aip-tier {
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+    .aip-price-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .aip-px-col {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .aip-px {
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .aip-pct {
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .aip-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .aip-kpi {
+      background: var(--ui-surface-inset);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 6px 6px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .aip-kpi .k {
+      font-size: 0.61rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .aip-kpi .v {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
+    .aip-plan-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .aip-plan-cell {
+      background: rgba(9, 14, 26, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 6px 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .aip-plan-cell .k {
+      font-size: 0.60rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .aip-plan-cell .v {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-top: 2px;
+    }
+    .aip-sec {
+      background: rgba(13, 20, 36, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 0.73rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .aip-sec b {
+      color: #f8fafc;
+    }
+    .aip-sec.risk {
+      border-color: rgba(245, 158, 11, 0.24);
+      background: rgba(245, 158, 11, 0.06);
+    }
+    .aip-sec.plan {
+      border-color: rgba(56, 189, 248, 0.24);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
   </style>
 </head>
 <body>
@@ -3582,18 +3765,34 @@
 
       <!-- 0B. 自選股獨立分頁（多使用者 × 多自選群組） -->
       <section class="panel" id="panelWatch">
-        <div class="wl-group-bar" id="wlGroupBar"></div>
-        <div class="home-block">
-          <div class="home-block-head">
-            <span>⭐ <span id="wlGroupTitle">預設自選</span> <span class="sub" id="wlCount">(3)</span></span>
-            <button class="home-mini-btn" id="wlEditGroupBtn" type="button">✏️ 編輯</button>
+        <div class="wl-subtabs" id="wlSubTabs">
+          <button class="wl-sub-btn active" data-wlview="mine" type="button">⭐ 我的自選</button>
+          <button class="wl-sub-btn" data-wlview="picks" type="button">🎯 精選推薦</button>
+        </div>
+        <div id="wlViewMine" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="wl-group-bar" id="wlGroupBar"></div>
+          <div class="home-block">
+            <div class="home-block-head">
+              <span>⭐ <span id="wlGroupTitle">預設自選</span> <span class="sub" id="wlCount">(3)</span></span>
+              <button class="home-mini-btn" id="wlEditGroupBtn" type="button">✏️ 編輯</button>
+            </div>
+            <div class="wl-qadd-wrap">
+              <input class="wl-qadd-input" id="wlQuickAddInput" type="search" autocomplete="off" placeholder="🔍 輸入股號或股名，一鍵快速加入自選…">
+              <button class="wl-qadd-clear" id="wlQuickAddClear" type="button" aria-label="清除搜尋">✕</button>
+              <div class="wl-qadd-res" id="wlQuickAddRes"></div>
+            </div>
+            <div class="wl-list" id="homeWatchlist"></div>
           </div>
-          <div class="wl-qadd-wrap">
-            <input class="wl-qadd-input" id="wlQuickAddInput" type="search" autocomplete="off" placeholder="🔍 輸入股號或股名，一鍵快速加入自選…">
-            <button class="wl-qadd-clear" id="wlQuickAddClear" type="button" aria-label="清除搜尋">✕</button>
-            <div class="wl-qadd-res" id="wlQuickAddRes"></div>
+        </div>
+        <div id="wlViewPicks" style="display:none;flex-direction:column;gap:10px;">
+          <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="home-block-head">
+              <span class="title">🎯 AI 精選入場推薦</span>
+              <span id="aipDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">載入中…</span>
+            </div>
+            <div class="aip-note-box" id="aipMarketNote">正在載入三重視角分析報告…</div>
           </div>
-          <div class="wl-list" id="homeWatchlist"></div>
+          <div id="aipCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
       </section>
 
@@ -18548,6 +18747,7 @@
         if (document.getElementById('tdxMonitorModal')?.classList.contains('open')) renderMonitorModal();
         renderLimitUpBoard();
         renderDtBoard();
+        if (typeof window.refreshAiPicksLive === 'function') window.refreshAiPicksLive();
       };
 
       async function loadBoards() {
@@ -18966,5 +19166,134 @@
       }
     })();
   </script>
+
+  <script>
+    (function initAiPicksSubtab() {
+      let picksData = null;
+      let currentWlView = 'mine';
+
+      function switchWlView(view) {
+        currentWlView = view === 'picks' ? 'picks' : 'mine';
+        document.querySelectorAll('#wlSubTabs [data-wlview]').forEach(b => {
+          b.classList.toggle('active', b.dataset.wlview === currentWlView);
+        });
+        const mineEl = document.getElementById('wlViewMine');
+        const picksEl = document.getElementById('wlViewPicks');
+        if (mineEl) mineEl.style.display = currentWlView === 'mine' ? 'flex' : 'none';
+        if (picksEl) picksEl.style.display = currentWlView === 'picks' ? 'flex' : 'none';
+        if (currentWlView === 'picks') {
+          if (!picksData) loadAiPicks();
+          else renderAiPicks();
+        }
+      }
+
+      document.querySelectorAll('#wlSubTabs [data-wlview]').forEach(btn => {
+        btn.addEventListener('click', () => switchWlView(btn.dataset.wlview));
+      });
+
+      function isInWl(code) {
+        try {
+          if (typeof getWatchlist === 'function') return getWatchlist().includes(String(code));
+          return false;
+        } catch (_) { return false; }
+      }
+
+      function renderAiPicks() {
+        if (!picksData) return;
+        const badge = document.getElementById('aipDateBadge');
+        const note = document.getElementById('aipMarketNote');
+        const listEl = document.getElementById('aipCardsList');
+        if (badge) {
+          const snap = window._latestIntradaySnap;
+          if (snap && typeof isValidTodayIntradaySnap === 'function' && typeof getTwTodayStr === 'function' && isValidTodayIntradaySnap(snap, getTwTodayStr())) {
+            const mt = (typeof window.clampTwMarketTime === 'function') ? window.clampTwMarketTime(snap.time) : { time: '13:30', isClosed: true, tag: '盤後' };
+            badge.textContent = `${snap.date} ${mt.time}（${mt.isClosed ? '盤後即時' : '盤中即時'}）`;
+          } else {
+            badge.textContent = `${picksData.updated_date || ''} 分析基準`;
+          }
+        }
+        if (note) {
+          note.innerHTML = `<div style="color:#7dd3fc;font-weight:800;margin-bottom:3px;">${picksData.framework || ''}</div><div>${picksData.market_note || ''}</div>`;
+        }
+        if (!listEl) return;
+        const picks = picksData.picks || [];
+        listEl.innerHTML = picks.map(p => {
+          const s = (typeof stockDB === 'object' && stockDB) ? stockDB[p.code] : null;
+          const q = (s && typeof getStockLatestQuote === 'function') ? getStockLatestQuote(s) : null;
+          const px = (q && q.close > 0) ? q.close : Number(p.ref_price || 0);
+          const pct = (q && q.hasPct) ? q.pct : null;
+          const col = pct == null ? '#f8fafc' : (pct > 0 ? 'var(--up)' : (pct < 0 ? 'var(--down)' : '#cbd5e1'));
+          const pctTxt = pct == null ? '--' : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
+          const starred = isInWl(p.code);
+          const m = p.metrics || {};
+          return `<div class="aip-card">
+            <div class="aip-head">
+              <div class="aip-title-wrap" data-aip-jump="${p.code}">
+                <div class="aip-nm-row">
+                  <span class="aip-nm">${p.name}</span>
+                  <span class="aip-cd">${p.code} ${p.market || ''}</span>
+                  <span class="aip-tier">${p.tier || ''}</span>
+                </div>
+                <div style="font-size:0.66rem;color:#94a3b8;">${p.sector || ''} · 建議：${p.rating || ''}</div>
+              </div>
+              <div class="aip-price-box">
+                <div class="aip-px-col" data-aip-jump="${p.code}">
+                  <div class="aip-px" style="color:${col};">${px > 0 ? px.toFixed(2) : '--'}</div>
+                  <div class="aip-pct" style="color:${col};">${pctTxt}</div>
+                </div>
+                <button class="ind-star-btn ${starred ? 'starred' : ''}" data-aip-star="${p.code}" type="button" title="加入或移除自選">${starred ? '★' : '☆'}</button>
+              </div>
+            </div>
+            <div class="aip-kpi-grid">
+              <div class="aip-kpi"><div class="k">本益比 PE</div><div class="v">${m.pe != null ? m.pe.toFixed(1) + 'x' : '-'}</div></div>
+              <div class="aip-kpi"><div class="k">殖利率</div><div class="v" style="color:#fbbf24;">${m.dy != null ? m.dy.toFixed(1) + '%' : '-'}</div></div>
+              <div class="aip-kpi"><div class="k">營收 YoY</div><div class="v" style="color:var(--up);">${m.rev_yoy != null ? '+' + m.rev_yoy.toFixed(1) + '%' : '-'}</div></div>
+              <div class="aip-kpi"><div class="k">投信／大戶</div><div class="v" style="color:#7dd3fc;">連${m.trust_streak || 0}買/${m.tdcc_streak || 0}週</div></div>
+            </div>
+            <div class="aip-plan-row">
+              <div class="aip-plan-cell"><div class="k">建議入場區間</div><div class="v" style="color:#7dd3fc;">${p.entry_zone || '-'}</div></div>
+              <div class="aip-plan-cell"><div class="k">目標參考價</div><div class="v" style="color:var(--up);">${p.target_zone || '-'}</div></div>
+              <div class="aip-plan-cell"><div class="k">停損防守</div><div class="v" style="color:#fbbf24;">${p.stop_loss || '-'}</div></div>
+            </div>
+            <div class="aip-sec">${p.bull_case || ''}</div>
+            <div class="aip-sec risk">${p.bear_case || ''}</div>
+            <div class="aip-sec plan">${p.valuation_plan || ''}</div>
+          </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('[data-aip-jump]').forEach(el => {
+          el.addEventListener('click', () => {
+            const c = el.dataset.aipJump;
+            if (typeof selectStock === 'function') selectStock(c);
+            if (typeof switchTab === 'function') switchTab('panelChart');
+          });
+        });
+        listEl.querySelectorAll('[data-aip-star]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const c = btn.dataset.aipStar;
+            if (typeof toggleWatchlist === 'function') toggleWatchlist(c);
+            else if (typeof addToWatchlist === 'function') addToWatchlist(c);
+            renderAiPicks();
+          });
+        });
+      }
+
+      async function loadAiPicks() {
+        try {
+          const r = await fetch('./data/ai_picks.json?t=' + Date.now());
+          if (!r.ok) return;
+          picksData = await r.json();
+          renderAiPicks();
+        } catch (e) {}
+      }
+
+      window.refreshAiPicksLive = function() {
+        if (picksData && currentWlView === 'picks') renderAiPicks();
+      };
+      setTimeout(loadAiPicks, 500);
+    })();
+  </script>
+
 </body>
 </html>
