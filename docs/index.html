@@ -1705,8 +1705,49 @@
       gap: 8px !important;
     }
     .wl-left { min-width: 0; flex: 1 1 auto; }
-    .wl-spark { flex: 0 0 60px; display: flex; align-items: center; justify-content: center; }
-    .wl-right { flex: 0 0 118px; width: 118px; text-align: right; }
+    .wl-spark { flex: 0 0 52px; display: flex; align-items: center; justify-content: center; }
+    .wl-right { flex: 0 0 82px; width: 82px; text-align: right; }
+    .wl-ana-btn {
+      flex: 0 0 auto;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.34);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.16), rgba(30, 58, 138, 0.22));
+      color: #bae6fd;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .wl-ana-btn:active { transform: scale(0.95); }
+    .top-fav-btn.top-ana-btn {
+      font-size: 0.68rem !important;
+      font-weight: 800 !important;
+      padding: 0 8px !important;
+      color: #bae6fd !important;
+      border-color: rgba(125, 211, 252, 0.42) !important;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.20), rgba(30, 58, 138, 0.24)) !important;
+      letter-spacing: 0.02em;
+    }
+    .aip-tier.warn {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+    .aip-tier.danger {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.42);
+    }
+    .aip-tier.neutral {
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.34);
+    }
     #subChartsScrollWrap {
       border: 1px solid #242f3f !important;
       border-radius: 8px !important;
@@ -3573,6 +3614,7 @@
             <span>👤</span><span class="u-nm" id="activeUserName">預設使用者</span><span>▾</span>
           </button>
         </div>
+        <button class="top-fav-btn top-ana-btn" id="topAnalyzeBtn" type="button" title="查看三重視角深度分析">分析</button>
         <button class="top-fav-btn" id="topFavBtn" type="button" title="加入或移除自選">＋</button>
         <div class="top-search">
           <input class="search-input" id="stockSearchInput" type="text" readonly inputmode="none" placeholder="🔍 搜尋" autocomplete="off" aria-label="開啟搜尋視窗" />
@@ -13275,8 +13317,14 @@
     }
     function updateTopFavBtn() {
       const btn = document.getElementById('topFavBtn');
-      if (!btn) return;
+      const anaBtn = document.getElementById('topAnalyzeBtn');
       const key = getCurrentWatchKey();
+      const isIndivStock = !!(key && !String(key).startsWith('SEC:') && !String(key).startsWith('SUB:') && !String(key).startsWith('SEC_') && key !== 'TAIEX' && key !== 'TPEX');
+      if (anaBtn) {
+        anaBtn.classList.toggle('show', isIndivStock);
+        anaBtn.dataset.code = isIndivStock ? String(key) : '';
+      }
+      if (!btn) return;
       if (!key) {
         btn.classList.remove('show', 'is-fav');
         return;
@@ -14095,10 +14143,19 @@
             <span class="wl-price ${cls}" style="font-size:0.86rem;font-weight:800;line-height:1.15;">${pTxt}</span>
             <span class="wl-pct ${cls}" style="font-size:0.65rem;line-height:1.15;white-space:nowrap;">${pctTxt}</span>
           </div>
+          <button class="wl-ana-btn" data-wl-ana="${code}" type="button" title="查看三重視角深度分析">分析</button>
         </div>`;
       }).join('');
       el.querySelectorAll('.wl-item').forEach(row => {
         row.addEventListener('click', e => {
+          const anaEl = e.target && e.target.closest ? e.target.closest('[data-wl-ana]') : null;
+          if (anaEl && anaEl.dataset && anaEl.dataset.wlAna) {
+            e.stopPropagation();
+            if (typeof window.openStockAnalysisModal === 'function') {
+              window.openStockAnalysisModal(anaEl.dataset.wlAna);
+            }
+            return;
+          }
           if (e.target && e.target.dataset && e.target.dataset.del) {
             e.stopPropagation();
             removeFromWatchlist(e.target.dataset.del);
@@ -19268,6 +19325,10 @@
   <script>
     (function initAiPicksSubtab() {
       let picksData = null;
+      let screenerMap = null;
+      let screenerDate = '';
+      let screenerLoading = null;
+      const stockDetailCache = {};
       let currentWlView = 'mine';
       let activeModalCode = null;
 
@@ -19290,6 +19351,11 @@
         btn.addEventListener('click', () => switchWlView(btn.dataset.wlview));
       });
 
+      document.getElementById('topAnalyzeBtn')?.addEventListener('click', () => {
+        const c = document.getElementById('topAnalyzeBtn')?.dataset?.code || (typeof currentCode !== 'undefined' ? currentCode : '');
+        if (c) window.openStockAnalysisModal(c);
+      });
+
       function isInWl(code) {
         try {
           if (typeof getWatchlist === 'function') return getWatchlist().includes(String(code));
@@ -19297,36 +19363,328 @@
         } catch (_) { return false; }
       }
 
-      function getPickQuote(p) {
-        const s = (typeof stockDB === 'object' && stockDB) ? stockDB[p.code] : null;
+      function getLiveQuoteForCode(code, fallbackPx) {
+        const c = String(code);
+        const s = (typeof stockDB === 'object' && stockDB) ? stockDB[c] : null;
         const snap = window._latestIntradaySnap;
         if (snap && snap.quotes && typeof isValidTodayIntradaySnap === 'function' && typeof getTwTodayStr === 'function' && isValidTodayIntradaySnap(snap, getTwTodayStr())) {
-          const lq = snap.quotes[String(p.code)];
+          const lq = snap.quotes[c];
           if (Array.isArray(lq) && lq.length >= 2 && Number(lq[0]) > 0 && Number.isFinite(Number(lq[1]))) {
             const px = Number(lq[0]);
             const pct = (typeof window.sanitizeLivePct === 'function' && s)
               ? window.sanitizeLivePct(s, px, Number(lq[1]), snap.date)
               : Number(lq[1]);
-            return { px, pct, hasPct: true };
+            return { px, pct, hasPct: true, isLive: true, date: snap.date };
           }
         }
         if (s && typeof getStockLatestQuote === 'function') {
           const q = getStockLatestQuote(s);
-          if (q && q.close > 0) return { px: q.close, pct: q.pct, hasPct: !!q.hasPct };
+          if (q && q.close > 0) return { px: q.close, pct: q.pct, hasPct: !!q.hasPct, isLive: false, date: q.date || '' };
         }
-        return { px: Number(p.ref_price || 0), pct: null, hasPct: false };
+        return { px: Number(fallbackPx || 0), pct: null, hasPct: false, isLive: false, date: '' };
       }
 
-      function openPickModal(code) {
-        if (!picksData) return;
-        const p = (picksData.picks || []).find(x => String(x.code) === String(code));
-        if (!p) return;
-        activeModalCode = p.code;
+      async function ensureScreenerMap() {
+        if (screenerMap) return screenerMap;
+        if (screenerLoading) return screenerLoading;
+        screenerLoading = (async () => {
+          try {
+            const r = await fetch('./data/indicator_screener.json?t=' + Date.now());
+            if (!r.ok) return {};
+            const j = await r.json();
+            screenerDate = j.date || '';
+            const map = {};
+            (j.stocks || []).forEach(it => {
+              if (it && it.c) map[String(it.c)] = it;
+            });
+            screenerMap = map;
+            return screenerMap;
+          } catch (_) {
+            return {};
+          } finally {
+            screenerLoading = null;
+          }
+        })();
+        return screenerLoading;
+      }
+
+      async function fetchStockDetail(code) {
+        const c = String(code);
+        if (stockDetailCache[c]) return stockDetailCache[c];
+        const s = (typeof stockDB === 'object' && stockDB) ? stockDB[c] : null;
+        if (s && Array.isArray(s.dailyBars) && s.dailyBars.length >= 20) {
+          stockDetailCache[c] = s;
+          return s;
+        }
+        try {
+          const r = await fetch(`./data/stocks/${encodeURIComponent(c)}.json`);
+          if (!r.ok) return s || null;
+          const j = await r.json();
+          stockDetailCache[c] = j;
+          return j;
+        } catch (_) {
+          return s || null;
+        }
+      }
+
+      function fmtPx(v) {
+        if (!Number.isFinite(v) || v <= 0) return '-';
+        if (v >= 1000) return v.toFixed(0);
+        if (v >= 100) return v.toFixed(1);
+        return v.toFixed(2);
+      }
+
+      function fmtSignPct(v, digits = 1) {
+        if (v == null || !Number.isFinite(Number(v))) return '-';
+        const n = Number(v);
+        return `${n > 0 ? '+' : ''}${n.toFixed(digits)}%`;
+      }
+
+      function buildDynamicAnalysis(code, sc, detail, q) {
+        const c = String(code);
+        const s = (typeof stockDB === 'object' && stockDB) ? stockDB[c] : null;
+        const name = (sc && sc.n) || (detail && detail.name) || (s && s.name) || c;
+        const market = (sc && sc.m) || (detail && detail.market) || (s && s.market) || '';
+        const sector = (sc && sc.s) || (detail && detail.sector) || (s && s.sector) || '台股個股';
+        const isEtf = market === 'ETF' || sector === 'ETF' || /^00\d+/.test(c);
+
+        const px = q.px > 0 ? q.px : Number((sc && sc.p) || 0);
+        const bars = (detail && Array.isArray(detail.dailyBars)) ? detail.dailyBars : ((s && Array.isArray(s.dailyBars)) ? s.dailyBars : []);
+        const lastBar = bars.length ? bars[bars.length - 1] : null;
+        const recent60 = bars.length ? bars.slice(-60) : [];
+        let low60 = 0, high60 = 0;
+        if (recent60.length) {
+          low60 = Math.min(...recent60.map(b => Number(b.low || b.close || 0)).filter(x => x > 0));
+          high60 = Math.max(...recent60.map(b => Number(b.high || b.close || 0)).filter(x => x > 0));
+        }
+
+        const pe = sc && sc.pe != null ? Number(sc.pe) : (detail && detail.pe != null ? Number(detail.pe) : null);
+        const pb = sc && sc.pb != null ? Number(sc.pb) : (detail && detail.pb != null ? Number(detail.pb) : null);
+        const dy = sc && sc.dy != null ? Number(sc.dy) : (detail && detail.dy != null ? Number(detail.dy) : null);
+        const ry = sc && sc.ry != null ? Number(sc.ry) : null;
+        const rm = sc && sc.rm != null ? Number(sc.rm) : null;
+        const rs = sc && sc.rs != null ? Number(sc.rs) : 0;
+        const ey = sc && sc.ey != null ? Number(sc.ey) : null;
+        const gm = sc && sc.gm != null ? Number(sc.gm) : null;
+        const om = sc && sc.om != null ? Number(sc.om) : null;
+        const roe = sc && sc.roe != null ? Number(sc.roe) : null;
+        const eps = sc && sc.eps != null ? Number(sc.eps) : null;
+        const tri = sc && sc.tri ? 1 : 0;
+        const kVal = sc && sc.k != null ? Number(sc.k) : null;
+        const dVal = sc && sc.d != null ? Number(sc.d) : null;
+        const r6 = sc && sc.r6 != null ? Number(sc.r6) : null;
+        const b20 = sc && sc.b20 != null ? Number(sc.b20) : null;
+        const p60 = sc && sc.p60 != null ? Number(sc.p60) : (low60 > 0 && px > 0 ? ((px - low60) / low60) * 100 : null);
+        const v5 = sc && sc.v5 != null ? Number(sc.v5) : null;
+        const vr = sc && sc.vr != null ? Number(sc.vr) : null;
+        const fs = sc && sc.fs != null ? Number(sc.fs) : 0;
+        const ts = sc && sc.ts != null ? Number(sc.ts) : 0;
+        const i5 = sc && sc.i5 != null ? Number(sc.i5) : null;
+        const tstr = sc && sc.tstr != null ? Number(sc.tstr) : 0;
+        const rdn = sc && sc.rdn ? 1 : 0;
+        const a20 = sc && sc.a20 ? 1 : 0;
+        const a60 = sc && sc.a60 ? 1 : 0;
+        const b240 = sc && sc.b240 ? 1 : 0;
+        const nh20 = sc && sc.nh20 ? 1 : 0;
+        const nh60 = sc && sc.nh60 ? 1 : 0;
+        const dtRatio = lastBar && lastBar.dayTradeRatio != null ? Number(lastBar.dayTradeRatio) : null;
+        const l2Ratio = lastBar && lastBar.l2Ratio != null ? Number(lastBar.l2Ratio) : null;
+
+        const ma20 = (px > 0 && b20 != null && (1 + b20 / 100) > 0.1) ? (px / (1 + b20 / 100)) : (px > 0 ? px * 0.98 : 0);
+
+        // Compute dynamic Entry / Target / Stop Loss
+        let entryLow = px > 0 ? Math.min(px * 0.96, ma20 * 0.985) : 0;
+        let entryHigh = px > 0 ? (b20 != null && b20 > 6 ? ma20 * 1.015 : px * 1.005) : 0;
+        if (entryLow > entryHigh) { const t = entryLow; entryLow = entryHigh * 0.97; entryHigh = t; }
+        let stopVal = 0;
+        if (low60 > 0 && px > 0) {
+          const s60 = low60 * 0.97;
+          stopVal = (s60 < px * 0.85) ? px * 0.91 : Math.min(s60, px * 0.93);
+        } else if (px > 0) {
+          stopVal = px * 0.91;
+        }
+
+        let targetLow = 0, targetHigh = 0, targetNote = '';
+        if (!isEtf && eps != null && eps > 0 && pe != null && pe > 0) {
+          const fairPe = Math.min(Math.max(pe * 1.25, 11), 22);
+          const mosTarget = eps * fairPe * 0.88; // conservative band
+          targetLow = Math.max(px * 1.10, mosTarget * 0.95);
+          targetHigh = Math.max(targetLow * 1.08, high60 > px * 1.12 ? high60 : px * 1.22);
+          targetNote = '（含安全邊際折價）';
+        } else if (px > 0) {
+          targetLow = Math.max(px * 1.08, high60 > px * 1.05 ? high60 : px * 1.10);
+          targetHigh = Math.max(targetLow * 1.06, px * 1.18);
+          targetNote = isEtf ? '（波段區間參考）' : '（技術前高參考）';
+        }
+
+        const entryZone = px > 0 ? `${fmtPx(entryLow)} – ${fmtPx(entryHigh)}` : '-';
+        const targetZone = px > 0 ? `${fmtPx(targetLow)} – ${fmtPx(targetHigh)} ${targetNote}` : '-';
+        const stopLoss = stopVal > 0 ? `${fmtPx(stopVal)}（跌破波段支撐）` : '-';
+
+        // ETF branch
+        if (isEtf) {
+          let tier = '指數配置', rating = '分批定期', tierCls = '';
+          if (b20 != null && b20 > 5 && kVal != null && kVal > 80) {
+            tier = '短線偏熱'; rating = '逢回布局'; tierCls = 'warn';
+          } else if (p60 != null && p60 <= 10 && b20 != null && b20 <= 0) {
+            tier = '低檔位階'; rating = '分批承接'; tierCls = '';
+          } else if (a20 && b240) {
+            tier = '多頭趨勢'; rating = '順勢續抱'; tierCls = '';
+          } else {
+            tier = '中性整理'; rating = '定期定額'; tierCls = 'neutral';
+          }
+
+          const bullParts = [];
+          bullParts.push(`<strong>【趨勢與位階】</strong>${name}（${c}）屬 ETF 標的，現價 ${fmtPx(px)}。`);
+          bullParts.push(b240 ? '目前站穩年線（240MA）之上，中長期結構偏多；' : '目前位於年線下方整理，屬左側分批觀察區；');
+          if (a20) bullParts.push('站上月線（20MA）短線動能轉強。');
+          else if (b20 != null) bullParts.push(`與月線乖離 ${fmtSignPct(b20, 2)}，短線處於均線整理格局。`);
+          if (v5 != null) bullParts.push(`近 5 日均量約 ${Math.round(v5).toLocaleString()} 張（量比 ${vr != null ? vr.toFixed(2) : '-'}x），流動性${v5 >= 1000 ? '充裕' : '偏溫和'}。`);
+
+          const riskParts = [];
+          riskParts.push(`<strong>【風險排雷】</strong>`);
+          if (b20 != null && b20 > 5) riskParts.push(`月線正乖離達 ${fmtSignPct(b20, 2)}，短線追高易遇回檔。`);
+          else if (p60 != null && p60 > 25) riskParts.push(`距 60 日低點已反彈 +${p60.toFixed(1)}%，宜留意高檔震盪與折溢價變化。`);
+          else riskParts.push(`短線漲幅未過度發散（距 60 日低 ${p60 != null ? '+' + p60.toFixed(1) + '%' : '-'}），主要風險為大盤系統性回檔與除息後貼息風險。`);
+          if (i5 != null && i5 < 0) riskParts.push(`近 5 日三大法人淨賣超 ${Math.abs(Math.round(i5)).toLocaleString()} 張，短線籌碼偏調節。`);
+          if (kVal != null && kVal > 80) riskParts.push(`日 KD 的 K 值達 ${kVal.toFixed(1)}，技術面偏超買。`);
+
+          const planParts = [];
+          planParts.push(`<strong>【配置紀律】</strong>ETF 適合以「定期定額＋逢回加碼」取代單筆重壓。`);
+          planParts.push(`建議於 ${entryZone} 區間分 2–3 批布局；`);
+          if (i5 != null && i5 > 0) planParts.push(`近 5 日法人淨買超 +${Math.round(i5).toLocaleString()} 張提供下檔支撐，`);
+          planParts.push(`若跌破波段防守 ${fmtPx(stopVal)} 則放緩加碼節奏、等待季線/前低止穩。`);
+
+          return {
+            code: c, name, market: 'ETF', sector: 'ETF 指數型基金',
+            tier, rating, tierCls, isEtf: true,
+            entry_zone: entryZone, target_zone: targetZone, stop_loss: stopLoss,
+            kpis: [
+              { k: '5日均量', v: v5 != null ? `${Math.round(v5).toLocaleString()}張` : '-' },
+              { k: '成交量比', v: vr != null ? `${vr.toFixed(2)}x` : '-' },
+              { k: '20日乖離', v: fmtSignPct(b20, 2), col: b20 > 0 ? 'var(--up)' : (b20 < 0 ? 'var(--down)' : '') },
+              { k: '距60日低', v: p60 != null ? `+${p60.toFixed(1)}%` : '-' },
+              { k: '日 KD (K/D)', v: (kVal != null && dVal != null) ? `${kVal.toFixed(0)} / ${dVal.toFixed(0)}` : '-' },
+              { k: 'RSI(6)', v: r6 != null ? r6.toFixed(1) : '-' },
+              { k: '5日法人', v: i5 != null ? `${i5 > 0 ? '+' : ''}${Math.round(i5).toLocaleString()}張` : '-', col: i5 > 0 ? 'var(--up)' : (i5 < 0 ? 'var(--down)' : '') },
+              { k: '均線位階', v: `${a20 ? '站月線' : '月線下'} / ${b240 ? '站年線' : '年線下'}`, col: '#7dd3fc' },
+            ],
+            bull_case: bullParts.join(''),
+            bear_case: riskParts.join(''),
+            valuation_plan: planParts.join(''),
+            sourceLabel: `全市場即時量化三重視角（基準日 ${screenerDate || q.date || '最新'}）`
+          };
+        }
+
+        // Individual Stock Scoring
+        let score = 50;
+        if (pe != null && pe > 0 && pe <= 14) score += 14;
+        else if (pe != null && pe > 0 && pe <= 20) score += 7;
+        else if (pe != null && pe > 35) score -= 12;
+        else if (pe == null || pe <= 0) score -= 10;
+
+        if (dy != null && dy >= 4.5) score += 10;
+        else if (dy != null && dy >= 3.0) score += 5;
+
+        if (ry != null && ry >= 20) score += 12;
+        else if (ry != null && ry > 0) score += 6;
+        else if (ry != null && ry <= -15) score -= 12;
+        else if (ry != null && ry < 0) score -= 6;
+
+        if (ey != null && ey >= 20) score += 10;
+        else if (ey != null && ey > 0) score += 4;
+        else if (ey != null && ey < -15) score -= 10;
+
+        if (tri) score += 6;
+        if (ts >= 3 || fs >= 3 || (i5 != null && i5 > 500)) score += 7;
+        if (tstr >= 2 || rdn) score += 5;
+        if (p60 != null && p60 > 45) score -= 14;
+        if (b20 != null && b20 > 12) score -= 10;
+        if (dtRatio != null && dtRatio >= 50) score -= 10;
+
+        let tier = '中性觀察', rating = '等待轉強', tierCls = 'neutral';
+        if ((p60 != null && p60 > 45) || (b20 != null && b20 > 13) || (dtRatio != null && dtRatio >= 55)) {
+          tier = '高檔警戒'; rating = '勿追高・等回測'; tierCls = 'danger';
+        } else if (score >= 76 && (p60 == null || p60 <= 32)) {
+          tier = '優質潛力'; rating = '分批布局'; tierCls = '';
+        } else if (pe != null && pe > 0 && pe <= 16 && (p60 != null && p60 <= 18) && (ry == null || ry >= -5)) {
+          tier = '低檔價值'; rating = '左側試單'; tierCls = '';
+        } else if ((a20 && (ry != null && ry > 10)) || (nh20 && i5 != null && i5 > 0)) {
+          tier = '強勢動能'; rating = '順勢觀察'; tierCls = 'warn';
+        } else if (score <= 38 || ((ry != null && ry < -10) && (ey != null && ey < -10))) {
+          tier = '基本面偏弱'; rating = '觀望為主'; tierCls = 'danger';
+        }
+
+        // 1) Goldman Industry Lens
+        const bull = [`<strong>【高盛產業視角】</strong>${name}（${c}）隸屬「${sector}」。`];
+        if (ry != null) {
+          bull.push(`最新單月營收 YoY ${fmtSignPct(ry, 1)}${rm != null ? `（MoM ${fmtSignPct(rm, 1)}）` : ''}${rs >= 3 ? `，已連續 ${rs} 個月年增` : ''}；`);
+        } else {
+          bull.push('最新營收年增率資料待補齊；');
+        }
+        if (ey != null || gm != null || roe != null) {
+          const fp = [];
+          if (ey != null) fp.push(`EPS YoY ${fmtSignPct(ey, 1)}`);
+          if (gm != null) fp.push(`毛利率 ${gm.toFixed(1)}%`);
+          if (om != null) fp.push(`營益率 ${om.toFixed(1)}%`);
+          if (roe != null) fp.push(`ROE ${roe.toFixed(1)}%`);
+          bull.push(`獲利面呈現 ${fp.join('、')}${tri ? '，且達成「三率三升」體質改善' : ''}。`);
+        }
+        bull.push(`技術結構上${a20 ? '站穩月線（20MA）' : '位於月線下方'}${a60 ? '且站上季線' : ''}${b240 ? '，中長線維持年線之上多頭架構' : '，中長線仍待收復年線'}。`);
+
+        // 2) Michael Burry Short-Seller / Risk Audit Lens
+        const risks = [];
+        if (p60 != null && p60 > 35) risks.push(`距 60 日低點已大漲 +${p60.toFixed(1)}%，波段漲幅偏大、追價安全邊際不足`);
+        if (b20 != null && b20 > 10) risks.push(`月線正乖離高達 ${fmtSignPct(b20, 1)}，短線過熱易面臨獲利了結`);
+        if (dtRatio != null && dtRatio >= 40) risks.push(`當沖比偏高（${dtRatio.toFixed(1)}%），短線籌碼浮躁、日內震盪劇烈`);
+        if (pe != null && pe > 30) risks.push(`本益比達 ${pe.toFixed(1)}x，市場已高度定價成長預期，若財報不及預期易殺估值`);
+        else if (pe == null || pe <= 0) risks.push('目前本益比無效或處於虧損狀態，缺乏基本面獲利護城河');
+        if (ry != null && ry < 0) risks.push(`營收年減 ${ry.toFixed(1)}%，需確認產業庫存調整是否結束`);
+        if (ey != null && ey < 0) risks.push(`EPS 年減 ${ey.toFixed(1)}%，獲利動能承壓`);
+        if (i5 != null && i5 < -500) risks.push(`近 5 日三大法人淨賣超 ${Math.abs(Math.round(i5)).toLocaleString()} 張，法人籌碼站在賣方`);
+        if (v5 != null && v5 < 300) risks.push(`5 日均量僅 ${Math.round(v5)} 張，流動性偏低須留意進出滑價`);
+        if (!risks.length) {
+          risks.push(`目前估值與短線位階尚稱溫和（距 60 日低 ${p60 != null ? '+' + p60.toFixed(1) + '%' : '-'}，月線乖離 ${fmtSignPct(b20, 1)}），主要風險為大盤系統性回檔與產業景氣反轉，仍須嚴守停損`);
+        }
+        const bearCase = `<strong>【Michael Burry 做空排雷】</strong>${risks.join('；')}。`;
+
+        // 3) Fund Manager Valuation & Execution Discipline Lens
+        const valParts = [`<strong>【基金經理人估值與操作紀律】</strong>`];
+        valParts.push(`目前估值 PE ${pe != null && pe > 0 ? pe.toFixed(1) + 'x' : '虧損/無'}、PB ${pb != null ? pb.toFixed(2) + 'x' : '-'}、現金殖利率 ${dy != null ? dy.toFixed(1) + '%' : '-'}。`);
+        const chipNotes = [];
+        if (ts >= 2) chipNotes.push(`投信連 ${ts} 買`);
+        if (fs >= 2) chipNotes.push(`外資連 ${fs} 買`);
+        if (tstr >= 2) chipNotes.push(`大戶連 ${tstr} 週增持`);
+        if (rdn) chipNotes.push('散戶減碼');
+        if (i5 != null) chipNotes.push(`近 5 日法人${i5 >= 0 ? '淨買超 +' : '淨賣超 '}${Math.round(i5).toLocaleString()} 張`);
+        if (chipNotes.length) valParts.push(`籌碼面：${chipNotes.join('、')}。`);
+        valParts.push(`操作紀律：${tier === '高檔警戒' ? '切忌市價追高，耐心等待回測月線或 ' + entryZone + ' 縮量止穩再評估' : tier === '基本面偏弱' ? '建議先觀望，待營收轉正或站回月線再介入' : '建議採 2–3 批於 ' + entryZone + ' 區間分批進場'}，嚴格以 ${fmtPx(stopVal)} 作為停損防守線。`);
+
+        return {
+          code: c, name, market, sector,
+          tier, rating, tierCls, isEtf: false,
+          entry_zone: entryZone, target_zone: targetZone, stop_loss: stopLoss,
+          kpis: [
+            { k: '本益比 PE', v: pe != null && pe > 0 ? pe.toFixed(1) + 'x' : '-' },
+            { k: '淨值比 PB', v: pb != null ? pb.toFixed(2) + 'x' : '-' },
+            { k: '現金殖利率', v: dy != null ? dy.toFixed(1) + '%' : '-', col: '#fbbf24' },
+            { k: '營收 YoY', v: fmtSignPct(ry, 1), col: ry > 0 ? 'var(--up)' : (ry < 0 ? 'var(--down)' : '') },
+            { k: 'EPS YoY', v: fmtSignPct(ey, 1), col: ey > 0 ? 'var(--up)' : (ey < 0 ? 'var(--down)' : '') },
+            { k: '毛利率', v: gm != null ? gm.toFixed(1) + '%' : '-' },
+            { k: '投信／大戶', v: `連${ts}買/${tstr}週`, col: '#7dd3fc' },
+            { k: '當沖比 / 距60低', v: `${dtRatio != null ? dtRatio.toFixed(0) + '%' : '-'} / ${p60 != null ? p60.toFixed(0) + '%' : '-'}` },
+          ],
+          bull_case: bull.join(''),
+          bear_case: bearCase,
+          valuation_plan: valParts.join(''),
+          sourceLabel: `全市場即時量化三重視角（基準日 ${screenerDate || q.date || '最新'}）`
+        };
+      }
+
+      function renderModalContent(data, q) {
         const modal = document.getElementById('aiPickDetailModal');
-        const q = getPickQuote(p);
         const col = !q.hasPct ? '#f8fafc' : (q.pct > 0 ? 'var(--up)' : (q.pct < 0 ? 'var(--down)' : '#cbd5e1'));
         const pctTxt = !q.hasPct ? '--' : `${q.pct > 0 ? '+' : ''}${q.pct.toFixed(2)}%`;
-        const m = p.metrics || {};
 
         const nmEl = document.getElementById('aipModName');
         const cdEl = document.getElementById('aipModCode');
@@ -19336,52 +19694,120 @@
         const klineBtn = document.getElementById('aipModKlineBtn');
         const body = document.getElementById('aipModBody');
 
-        if (nmEl) nmEl.textContent = p.name;
-        if (cdEl) cdEl.textContent = `${p.code} ${p.market || ''}`;
-        if (trEl) trEl.textContent = `${p.tier || ''} · ${p.rating || ''}`;
-        if (subEl) subEl.innerHTML = `${p.sector || ''}　<span style="color:${col};font-weight:800;">現價 ${q.px > 0 ? q.px.toFixed(2) : '--'} (${pctTxt})</span>`;
+        if (nmEl) nmEl.textContent = data.name;
+        if (cdEl) cdEl.textContent = `${data.code} ${data.market || ''}`;
+        if (trEl) {
+          trEl.className = 'aip-tier' + (data.tierCls ? ' ' + data.tierCls : '');
+          trEl.textContent = `${data.tier || ''} · ${data.rating || ''}`;
+        }
+        if (subEl) {
+          subEl.innerHTML = `${data.sector || ''}　<span style="color:${col};font-weight:800;">現價 ${q.px > 0 ? fmtPx(q.px) : '--'} (${pctTxt})</span>`;
+        }
         if (starBtn) {
-          const st = isInWl(p.code);
+          const st = isInWl(data.code);
           starBtn.classList.toggle('starred', st);
           starBtn.textContent = st ? '★' : '☆';
           starBtn.onclick = () => {
-            if (typeof toggleWatchlist === 'function') toggleWatchlist(p.code);
-            else if (typeof addToWatchlist === 'function') addToWatchlist(p.code);
+            if (typeof toggleWatchlist === 'function') toggleWatchlist(data.code);
+            else if (typeof addToWatchlist === 'function') addToWatchlist(data.code);
+            if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
+            if (typeof updateTopFavBtn === 'function') updateTopFavBtn();
             renderAiPicks();
-            openPickModal(p.code);
+            renderModalContent(data, getLiveQuoteForCode(data.code, q.px));
           };
         }
         if (klineBtn) {
           klineBtn.onclick = () => {
             if (modal) modal.classList.remove('open');
-            if (typeof selectStock === 'function') selectStock(p.code);
+            if (typeof selectStock === 'function') selectStock(data.code);
             if (typeof switchTab === 'function') switchTab('panelChart');
           };
         }
         if (body) {
+          const kpiHtml = (data.kpis || []).map(x =>
+            `<div class="aip-kpi"><div class="k">${x.k}</div><div class="v"${x.col ? ` style="color:${x.col};"` : ''}>${x.v}</div></div>`
+          ).join('');
           body.innerHTML = `
-            <div class="aip-kpi-grid">
-              <div class="aip-kpi"><div class="k">本益比 PE</div><div class="v">${m.pe != null ? m.pe.toFixed(1) + 'x' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">淨值比 PB</div><div class="v">${m.pb != null ? m.pb.toFixed(2) + 'x' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">現金殖利率</div><div class="v" style="color:#fbbf24;">${m.dy != null ? m.dy.toFixed(1) + '%' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">營收 YoY</div><div class="v" style="color:var(--up);">${m.rev_yoy != null ? '+' + m.rev_yoy.toFixed(1) + '%' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">EPS YoY</div><div class="v" style="color:var(--up);">${m.eps_yoy != null ? '+' + m.eps_yoy.toFixed(1) + '%' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">毛利率</div><div class="v">${m.gm != null ? m.gm.toFixed(1) + '%' : '-'}</div></div>
-              <div class="aip-kpi"><div class="k">投信／大戶</div><div class="v" style="color:#7dd3fc;">連${m.trust_streak || 0}買/${m.tdcc_streak || 0}週</div></div>
-              <div class="aip-kpi"><div class="k">當沖比 / 距60低</div><div class="v">${m.dt_ratio != null ? m.dt_ratio.toFixed(0) + '%' : '-'} / ${m.dist_60low != null ? m.dist_60low.toFixed(0) + '%' : '-'}</div></div>
+            <div style="font-size:0.63rem;color:#94a3b8;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span>${data.sourceLabel || ''}</span>
+              ${q.isLive ? '<span style="color:#7dd3fc;font-weight:700;">● 即時報價</span>' : ''}
             </div>
+            <div class="aip-kpi-grid">${kpiHtml}</div>
             <div class="aip-plan-row">
-              <div class="aip-plan-cell"><div class="k">建議入場區間</div><div class="v" style="color:#7dd3fc;">${p.entry_zone || '-'}</div></div>
-              <div class="aip-plan-cell"><div class="k">目標參考價</div><div class="v" style="color:var(--up);">${p.target_zone || '-'}</div></div>
-              <div class="aip-plan-cell"><div class="k">停損防守</div><div class="v" style="color:#fbbf24;">${p.stop_loss || '-'}</div></div>
+              <div class="aip-plan-cell"><div class="k">建議入場區間</div><div class="v" style="color:#7dd3fc;">${data.entry_zone || '-'}</div></div>
+              <div class="aip-plan-cell"><div class="k">目標參考價</div><div class="v" style="color:var(--up);">${data.target_zone || '-'}</div></div>
+              <div class="aip-plan-cell"><div class="k">停損防守</div><div class="v" style="color:#fbbf24;">${data.stop_loss || '-'}</div></div>
             </div>
-            <div class="aip-sec">${p.bull_case || ''}</div>
-            <div class="aip-sec risk">${p.bear_case || ''}</div>
-            <div class="aip-sec plan">${p.valuation_plan || ''}</div>
+            <div class="aip-sec">${data.bull_case || ''}</div>
+            <div class="aip-sec risk">${data.bear_case || ''}</div>
+            <div class="aip-sec plan">${data.valuation_plan || ''}</div>
           `;
         }
         if (modal) modal.classList.add('open');
       }
+
+      async function openStockAnalysisModal(code) {
+        const c = String(code || '').trim();
+        if (!c || c === 'TAIEX' || c === 'TPEX' || c.startsWith('SEC_') || c.startsWith('SEC:') || c.startsWith('SUB:')) return;
+        activeModalCode = c;
+
+        // 1) Check curated AI Picks first
+        const curated = picksData && Array.isArray(picksData.picks)
+          ? picksData.picks.find(x => String(x.code) === c)
+          : null;
+        if (curated) {
+          const m = curated.metrics || {};
+          const q = getLiveQuoteForCode(c, curated.ref_price);
+          renderModalContent({
+            code: curated.code,
+            name: curated.name,
+            market: curated.market,
+            sector: curated.sector,
+            tier: curated.tier,
+            rating: curated.rating,
+            tierCls: '',
+            entry_zone: curated.entry_zone,
+            target_zone: curated.target_zone,
+            stop_loss: curated.stop_loss,
+            bull_case: curated.bull_case,
+            bear_case: curated.bear_case,
+            valuation_plan: curated.valuation_plan,
+            sourceLabel: `🎯 AI 精選深度研究（基準日 ${picksData.updated_date || ''}）`,
+            kpis: [
+              { k: '本益比 PE', v: m.pe != null ? m.pe.toFixed(1) + 'x' : '-' },
+              { k: '淨值比 PB', v: m.pb != null ? m.pb.toFixed(2) + 'x' : '-' },
+              { k: '現金殖利率', v: m.dy != null ? m.dy.toFixed(1) + '%' : '-', col: '#fbbf24' },
+              { k: '營收 YoY', v: fmtSignPct(m.rev_yoy, 1), col: m.rev_yoy > 0 ? 'var(--up)' : (m.rev_yoy < 0 ? 'var(--down)' : '') },
+              { k: 'EPS YoY', v: fmtSignPct(m.eps_yoy, 1), col: m.eps_yoy > 0 ? 'var(--up)' : (m.eps_yoy < 0 ? 'var(--down)' : '') },
+              { k: '毛利率', v: m.gm != null ? m.gm.toFixed(1) + '%' : '-' },
+              { k: '投信／大戶', v: `連${m.trust_streak || 0}買/${m.tdcc_streak || 0}週`, col: '#7dd3fc' },
+              { k: '當沖比 / 距60低', v: `${m.dt_ratio != null ? m.dt_ratio.toFixed(0) + '%' : '-'} / ${m.dist_60low != null ? m.dist_60low.toFixed(0) + '%' : '-'}` },
+            ]
+          }, q);
+          return;
+        }
+
+        // 2) Universal Full-Market Dynamic Analysis (all 2,342+ stocks)
+        const map = await ensureScreenerMap();
+        const sc = map[c] || null;
+        const q = getLiveQuoteForCode(c, sc ? sc.p : 0);
+        const cachedDetail = stockDetailCache[c] || ((typeof stockDB === 'object' && stockDB && stockDB[c] && Array.isArray(stockDB[c].dailyBars) && stockDB[c].dailyBars.length >= 20) ? stockDB[c] : null);
+
+        // Render immediately with available screener + live quote
+        const initialData = buildDynamicAnalysis(c, sc, cachedDetail, q);
+        renderModalContent(initialData, q);
+
+        // If detailed bars weren't cached yet, fetch individual stock JSON to enrich dayTradeRatio & exact 60d low/high
+        if (!cachedDetail) {
+          const detail = await fetchStockDetail(c);
+          if (detail && activeModalCode === c && document.getElementById('aiPickDetailModal')?.classList.contains('open')) {
+            const q2 = getLiveQuoteForCode(c, sc ? sc.p : 0);
+            renderModalContent(buildDynamicAnalysis(c, sc, detail, q2), q2);
+          }
+        }
+      }
+
+      window.openStockAnalysisModal = openStockAnalysisModal;
 
       document.getElementById('closeAiPickModalBtn')?.addEventListener('click', () => {
         document.getElementById('aiPickDetailModal')?.classList.remove('open');
@@ -19410,7 +19836,7 @@
         if (!listEl) return;
         const picks = picksData.picks || [];
         listEl.innerHTML = picks.map(p => {
-          const q = getPickQuote(p);
+          const q = getLiveQuoteForCode(p.code, p.ref_price);
           const col = !q.hasPct ? '#f8fafc' : (q.pct > 0 ? 'var(--up)' : (q.pct < 0 ? 'var(--down)' : '#cbd5e1'));
           const pctTxt = !q.hasPct ? '--' : `${q.pct > 0 ? '+' : ''}${q.pct.toFixed(2)}%`;
           const starred = isInWl(p.code);
@@ -19436,7 +19862,7 @@
         }).join('');
 
         listEl.querySelectorAll('[data-aip-open]').forEach(el => {
-          el.addEventListener('click', () => openPickModal(el.dataset.aipOpen));
+          el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aipOpen));
         });
         listEl.querySelectorAll('[data-aip-star]').forEach(btn => {
           btn.addEventListener('click', e => {
@@ -19461,12 +19887,13 @@
       window.refreshAiPicksLive = function() {
         if (picksData && currentWlView === 'picks') {
           renderAiPicks();
-          if (activeModalCode && document.getElementById('aiPickDetailModal')?.classList.contains('open')) {
-            openPickModal(activeModalCode);
-          }
+        }
+        if (activeModalCode && document.getElementById('aiPickDetailModal')?.classList.contains('open')) {
+          openStockAnalysisModal(activeModalCode);
         }
       };
       setTimeout(loadAiPicks, 400);
+      setTimeout(ensureScreenerMap, 1200);
     })();
   </script>
 
