@@ -11801,6 +11801,59 @@
           return;
         }
         if (infoTab === 'chips') {
+          const hist = Array.isArray(md.inst_history) ? md.inst_history.slice(-60) : [];
+          let chartHtml = '';
+          let tableHtml = '';
+          if (hist.length >= 2) {
+            const maxAbs = Math.max(10, ...hist.map(x => Math.max(Math.abs(Number(x.total_yi || 0)), Math.abs(Number(x.foreign_yi || 0)))));
+            const W = 340, H = 108, midY = 54, padX = 6, usableH = 44;
+            const bw = Math.max(2, ((W - padX * 2) / hist.length) - 1.2);
+            const barsSvg = hist.map((x, i) => {
+              const v = Number(x.total_yi || 0);
+              const bh = Math.max(1, (Math.abs(v) / maxAbs) * usableH);
+              const rx = (padX + i * ((W - padX * 2) / hist.length)).toFixed(1);
+              const ry = (v >= 0 ? midY - bh : midY).toFixed(1);
+              const col = v >= 0 ? '#f23645' : '#22c55e';
+              return `<rect x="${rx}" y="${ry}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="0.8" fill="${col}" opacity="0.88"/>`;
+            }).join('');
+            const dFirst = hist[0].date || '', dLast = hist[hist.length - 1].date || '';
+            chartHtml = `
+              <div style="margin-top:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.74rem;color:#cbd5e1;margin-bottom:5px;">
+                  <b>三大法人合計買賣超（近 ${hist.length} 日，億元）</b>
+                  <span style="font-size:0.66rem;color:#94a3b8;">${dFirst.slice(5)} ~ ${dLast.slice(5)}</span>
+                </div>
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:110px;display:block;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.16);border-radius:8px;">
+                  <line x1="${padX}" y1="${midY}" x2="${W - padX}" y2="${midY}" stroke="rgba(148,163,184,0.45)" stroke-width="0.8"/>
+                  <text x="${padX + 2}" y="12" fill="#94a3b8" font-size="8">+${Math.round(maxAbs)}億</text>
+                  <text x="${padX + 2}" y="${H - 4}" fill="#94a3b8" font-size="8">-${Math.round(maxAbs)}億</text>
+                  ${barsSvg}
+                </svg>
+              </div>`;
+            const rows = hist.slice().reverse().map(x => {
+              const tv = Number(x.total_yi || 0), fv = Number(x.foreign_yi || 0);
+              const tCol = tv > 0 ? 'var(--up)' : (tv < 0 ? 'var(--down)' : '#cbd5e1');
+              const fCol = fv > 0 ? 'var(--up)' : (fv < 0 ? 'var(--down)' : '#cbd5e1');
+              return `<tr style="border-bottom:1px solid rgba(148,163,184,0.10);">
+                <td style="padding:5px 4px;color:#cbd5e1;font-variant-numeric:tabular-nums;">${x.date || ''}</td>
+                <td style="padding:5px 4px;text-align:right;font-weight:700;color:${tCol};font-variant-numeric:tabular-nums;">${tv > 0 ? '+' : ''}${tv.toFixed(2)}</td>
+                <td style="padding:5px 4px;text-align:right;font-weight:700;color:${fCol};font-variant-numeric:tabular-nums;">${fv > 0 ? '+' : ''}${fv.toFixed(2)}</td>
+              </tr>`;
+            }).join('');
+            tableHtml = `
+              <div style="margin-top:10px;max-height:240px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:8px;">
+                <table style="width:100%;border-collapse:collapse;font-size:0.72rem;">
+                  <thead style="position:sticky;top:0;background:#0f172a;color:#94a3b8;">
+                    <tr>
+                      <th style="text-align:left;padding:6px 4px;">日期</th>
+                      <th style="text-align:right;padding:6px 4px;">三大法人(億)</th>
+                      <th style="text-align:right;padding:6px 4px;">外資(億)</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>`;
+          }
           box.innerHTML = `
             <div class="card" style="padding:12px;">
               <div style="font-size:0.9rem;font-weight:800;margin-bottom:10px;">三大法人買賣超金額（集中市場 · ${md.date || last.date}）</div>
@@ -11810,7 +11863,9 @@
                 <div class="kpi"><div class="kl">投信</div><div class="kv">${fYi(md.trust_net_yi || 0)}</div></div>
                 <div class="kpi"><div class="kl">自營商合計</div><div class="kv">${fYi(md.dealer_net_yi || 0)}</div></div>
               </div>
-              <p style="font-size:0.76rem;color:var(--muted);margin-top:10px;line-height:1.5;">註：大盤指數無單一公司集保千張大戶分級表；三大法人金額來自臺灣證券交易所 BFI82U 每日盤後官方統計。</p>
+              ${chartHtml}
+              ${tableHtml}
+              <p style="font-size:0.72rem;color:var(--muted);margin-top:10px;line-height:1.45;">註：大盤指數無單一公司集保千張大戶分級表；三大法人金額來自臺灣證券交易所 BFI82U 每日盤後官方統計（最高顯示近 60 日，隨每日更新持續累積）。</p>
             </div>`;
           return;
         }
@@ -17915,26 +17970,36 @@
         const curCode = (typeof currentStock !== 'undefined' && currentStock && currentStock.code) ? String(currentStock.code) : '';
         const stkAnns = (curCode && en.announcements && en.announcements[curCode]) || [];
         const stkEx = (curCode && en.exDividends && en.exDividends[curCode]) || [];
-        const showList = (en.latestAnnouncements || []).slice(0, 8);
-        const listTitle = '全市場最新重大訊息（TWSE OpenAPI）';
+        const showList = (en.latestAnnouncements || []).slice(0, 12);
+        const listTitle = '全市場最新重大訊息';
         const exHtml = stkEx.length
           ? `<div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:4px;">${stkEx.map(x => `<span style="font-size:0.68rem;padding:2px 6px;border-radius:999px;background:rgba(250,204,21,0.16);color:#fde047;border:1px solid rgba(250,204,21,0.35);">除 ${x.date} ${x.title}</span>`).join('')}</div>`
           : '';
-        const rowsHtml = showList.map(it =>
-          `<div style="padding:5px 0;border-bottom:1px solid #162033;font-size:0.73rem;line-height:1.35;">
-            <span style="color:#7dd3fc;font-weight:700;">${it.date}</span>
-            <span style="color:#fbbf24;font-weight:700;margin:0 4px;">${it.name || it.code}</span>
-            <span style="color:#e2e8f0;">${it.title}</span>
+        window._homeAnnListCache = showList;
+        const rowsHtml = showList.map((it, idx) =>
+          `<div data-ann-idx="${idx}" style="padding:6px 4px;border-bottom:1px solid #162033;font-size:0.73rem;line-height:1.38;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;border-radius:6px;">
+            <div style="min-width:0;flex:1;">
+              <span style="color:#7dd3fc;font-weight:700;font-variant-numeric:tabular-nums;">${it.date}</span>
+              <span style="color:#fbbf24;font-weight:700;margin:0 4px;">${it.name || it.code}</span>
+              <span style="color:#e2e8f0;">${it.title}</span>
+            </div>
+            <span style="color:#64748b;font-size:0.85rem;line-height:1;flex-shrink:0;">›</span>
           </div>`
         ).join('');
         box.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:6px;">
             <span style="font-size:0.8rem;font-weight:800;color:#f8fafc;">📢 ${listTitle}</span>
-            <span id="homeNewsDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">${en.date || ''} · TWSE</span>
+            <span id="homeNewsDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">${en.date || ''}</span>
           </div>
           ${exHtml}
-          <div style="max-height:210px;overflow-y:auto;">${rowsHtml || '<div style="font-size:0.72rem;color:#94a3b8;">目前無最新公告</div>'}</div>
+          <div style="max-height:220px;overflow-y:auto;">${rowsHtml || '<div style="font-size:0.72rem;color:#94a3b8;">目前無最新公告</div>'}</div>
         `;
+        box.querySelectorAll('[data-ann-idx]').forEach(el => {
+          el.addEventListener('click', () => {
+            const it = (window._homeAnnListCache || [])[Number(el.dataset.annIdx)];
+            if (it && typeof window.openAnnDetailModal === 'function') window.openAnnDetailModal(it);
+          });
+        });
       };
 
       async function loadEventsNewsData() {
@@ -20206,11 +20271,216 @@
         } catch (_) {}
       }
 
-      document.getElementById('cardTxfNight')?.addEventListener('click', () => refreshTxfNight(true));
+      document.getElementById('cardTxfNight')?.addEventListener('click', () => { if (typeof window.openTxfKlineModal === 'function') window.openTxfKlineModal(); else refreshTxfNight(true); });
       refreshTxfNight(true);
       setInterval(() => {
         if (!document.hidden) refreshTxfNight(false);
       }, 15000);
+    })();
+  </script>
+
+
+  <!-- 詳情彈窗 6：台指期夜盤即時 K 線 -->
+  <div class="bz-modal-bg" id="txfKlineModal">
+    <div class="bz-modal-card tdx-sheet-card" style="max-height:86dvh;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="txfModTitle" style="font-size:1.0rem;font-weight:800;color:#fff;">台指期夜盤</span>
+            <span style="font-size:0.68rem;color:#7dd3fc;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.3);">TXF 即時</span>
+          </div>
+          <div id="txfModSub" style="font-size:0.74rem;color:#cbd5e1;margin-top:2px;font-variant-numeric:tabular-nums;">載入中…</div>
+        </div>
+        <button class="home-mini-btn" id="closeTxfKlineModalBtn" type="button" style="font-size:0.95rem;line-height:1;">&times;</button>
+      </div>
+      <div style="display:flex;gap:6px;padding:8px 0 6px;">
+        <button class="home-mini-btn" data-txf-res="5" type="button">5分</button>
+        <button class="home-mini-btn" data-txf-res="15" type="button">15分</button>
+        <button class="home-mini-btn" data-txf-res="60" type="button">60分</button>
+        <button class="home-mini-btn" data-txf-res="D" type="button">日線</button>
+      </div>
+      <canvas id="txfModCanvas" style="width:100%;height:260px;display:block;border-radius:10px;background:#070c14;border:1px solid rgba(148,163,184,0.18);"></canvas>
+      <div id="txfModStats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-size:0.68rem;color:#94a3b8;text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- 詳情彈窗 7：全市場重大訊息詳情 -->
+  <div class="bz-modal-bg" id="annDetailModal">
+    <div class="bz-modal-card tdx-sheet-card" style="max-height:76dvh;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="annModName" style="font-size:0.96rem;font-weight:800;color:#fbbf24;">--</span>
+            <span id="annModCode" style="font-size:0.74rem;color:#94a3b8;font-variant-numeric:tabular-nums;">--</span>
+            <span id="annModDate" style="font-size:0.66rem;color:#7dd3fc;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.28);">--</span>
+          </div>
+        </div>
+        <button class="home-mini-btn" id="closeAnnModalBtn" type="button" style="font-size:0.95rem;line-height:1;">&times;</button>
+      </div>
+      <div id="annModBody" style="display:flex;flex-direction:column;gap:10px;padding-top:10px;font-size:0.82rem;color:#e2e8f0;line-height:1.55;"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="home-mini-btn" id="annModKlineBtn" type="button" style="flex:1;padding:7px 10px;color:#7dd3fc;border-color:rgba(125,211,252,0.42);">📈 看個股 K 線</button>
+        <a class="home-mini-btn" id="annModMopsLink" target="_blank" rel="noopener" style="flex:1;padding:7px 10px;text-align:center;text-decoration:none;color:#fbbf24;border-color:rgba(251,191,36,0.4);">公開資訊觀測站 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initTxfKlineAndAnnModals() {
+      const QUOTE_URL = 'https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWF:TXF:FUTURES';
+      const CHART_BASE = 'https://ws.api.cnyes.com/ws/api/v1/charting/history?symbol=TWF:TXF:FUTURES';
+      let curRes = '5';
+
+      function drawCandles(data) {
+        const cv = document.getElementById('txfModCanvas');
+        if (!cv || !data || !Array.isArray(data.c) || data.c.length < 2) return;
+        const n = Math.min(data.c.length, 64);
+        const o = data.o.slice(-n).map(Number);
+        const h = data.h.slice(-n).map(Number);
+        const l = data.l.slice(-n).map(Number);
+        const c = data.c.slice(-n).map(Number);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = cv.clientWidth || 340, H = cv.clientHeight || 260;
+        cv.width = Math.round(W * dpr);
+        cv.height = Math.round(H * dpr);
+        const ctx = cv.getContext('2d');
+        if (!ctx) return;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, W, H);
+
+        const padL = 8, padR = 52, padT = 16, padB = 18;
+        const minP = Math.min(...l), maxP = Math.max(...h);
+        const span = Math.max(maxP - minP, 10);
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const yOf = p => padT + (1 - (p - minP) / span) * plotH;
+        const step = plotW / n;
+        const bw = Math.max(2, step * 0.64);
+
+        ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+        ctx.lineWidth = 0.8;
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px system-ui, sans-serif';
+        for (let g = 0; g <= 4; g++) {
+          const pv = minP + (span * g) / 4;
+          const gy = yOf(pv);
+          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
+          ctx.fillText(Math.round(pv).toLocaleString('en-US'), W - padR + 5, gy + 3);
+        }
+
+        for (let i = 0; i < n; i++) {
+          const cx = padL + i * step + step / 2;
+          const up = c[i] >= o[i];
+          const col = up ? '#f23645' : '#22c55e';
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, yOf(h[i]));
+          ctx.lineTo(cx, yOf(l[i]));
+          ctx.stroke();
+          const topY = yOf(Math.max(o[i], c[i]));
+          const botY = yOf(Math.min(o[i], c[i]));
+          ctx.fillRect(cx - bw / 2, topY, bw, Math.max(1.5, botY - topY));
+        }
+
+        const statsEl = document.getElementById('txfModStats');
+        if (statsEl) {
+          const lastO = o[n - 1], lastH = Math.max(...h), lastL = Math.min(...l), lastC = c[n - 1];
+          statsEl.innerHTML = `
+            <div class="kpi"><div class="kl">開盤</div><div class="kv" style="font-size:0.78rem;">${Math.round(lastO).toLocaleString()}</div></div>
+            <div class="kpi"><div class="kl">區間高</div><div class="kv" style="font-size:0.78rem;color:var(--up);">${Math.round(lastH).toLocaleString()}</div></div>
+            <div class="kpi"><div class="kl">區間低</div><div class="kv" style="font-size:0.78rem;color:var(--down);">${Math.round(lastL).toLocaleString()}</div></div>
+            <div class="kpi"><div class="kl">最新</div><div class="kv" style="font-size:0.78rem;">${Math.round(lastC).toLocaleString()}</div></div>
+          `;
+        }
+      }
+
+      async function loadTxfKline(res) {
+        curRes = res || curRes;
+        document.querySelectorAll('[data-txf-res]').forEach(b => {
+          const act = b.dataset.txfRes === curRes;
+          b.style.borderColor = act ? 'rgba(125,211,252,0.7)' : '';
+          b.style.color = act ? '#7dd3fc' : '';
+        });
+        const nowSec = Math.floor(Date.now() / 1000);
+        const lookback = curRes === 'D' ? 90 * 86400 : (curRes === '60' ? 10 * 86400 : (curRes === '15' ? 3 * 86400 : 14 * 3600));
+        try {
+          const [qr, cr] = await Promise.all([
+            fetch(`${QUOTE_URL}?t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${CHART_BASE}&resolution=${curRes}&from=${nowSec - lookback}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' })
+          ]);
+          if (qr.ok) {
+            const qj = await qr.json();
+            const q = qj && Array.isArray(qj.data) ? qj.data[0] : null;
+            const sub = document.getElementById('txfModSub');
+            if (q && sub) {
+              const px = Number(q['6'] || q['21'] || 0);
+              const chg = Number(q['11'] || 0);
+              const pct = Number(q['56'] || 0);
+              const col = chg > 0 ? 'var(--up)' : (chg < 0 ? 'var(--down)' : '#cbd5e1');
+              const sign = chg > 0 ? '+' : '';
+              sub.innerHTML = `<span style="color:${col};font-weight:800;font-size:0.86rem;">${Math.round(px).toLocaleString()}　${sign}${Math.round(chg)} (${sign}${pct.toFixed(2)}%)</span>　量 ${q['800001'] || '-'}`;
+            }
+          }
+          if (cr.ok) {
+            const cj = await cr.json();
+            if (cj && cj.data) drawCandles(cj.data);
+          }
+        } catch (_) {}
+      }
+
+      window.openTxfKlineModal = function() {
+        const modal = document.getElementById('txfKlineModal');
+        const nm = document.getElementById('nameTxfNight')?.textContent || '台指夜盤';
+        const ttl = document.getElementById('txfModTitle');
+        if (ttl) ttl.textContent = nm;
+        if (modal) modal.classList.add('open');
+        loadTxfKline(curRes);
+      };
+
+      document.querySelectorAll('[data-txf-res]').forEach(b => {
+        b.addEventListener('click', () => loadTxfKline(b.dataset.txfRes));
+      });
+      document.getElementById('closeTxfKlineModalBtn')?.addEventListener('click', () => {
+        document.getElementById('txfKlineModal')?.classList.remove('open');
+      });
+      document.getElementById('txfKlineModal')?.addEventListener('click', e => {
+        if (e.target && e.target.id === 'txfKlineModal') e.target.classList.remove('open');
+      });
+
+      window.openAnnDetailModal = function(it) {
+        const modal = document.getElementById('annDetailModal');
+        if (!modal || !it) return;
+        const c = String(it.code || '');
+        document.getElementById('annModName').textContent = it.name || c || '公告';
+        document.getElementById('annModCode').textContent = c;
+        document.getElementById('annModDate').textContent = it.date || '';
+        document.getElementById('annModBody').innerHTML = `
+          <div style="font-weight:700;font-size:0.9rem;color:#fff;">${it.title || ''}</div>
+          ${it.clause ? `<div style="font-size:0.74rem;color:#94a3b8;">公告條款：${it.clause}</div>` : ''}
+          <div style="font-size:0.72rem;color:#94a3b8;">資料來源：臺灣證券交易所公開重大訊息。點擊下方按鈕可檢視個股 K 線或前往公開資訊觀測站查看完整全文。</div>
+        `;
+        const kb = document.getElementById('annModKlineBtn');
+        if (kb) {
+          kb.style.display = c ? '' : 'none';
+          kb.onclick = () => {
+            modal.classList.remove('open');
+            if (typeof selectStock === 'function') selectStock(c);
+            if (typeof switchTab === 'function') switchTab('panelChart');
+          };
+        }
+        const ml = document.getElementById('annModMopsLink');
+        if (ml) {
+          ml.href = `https://mops.twse.com.tw/mops/web/t05st01?co_id=${encodeURIComponent(c)}`;
+        }
+        modal.classList.add('open');
+      };
+      document.getElementById('closeAnnModalBtn')?.addEventListener('click', () => {
+        document.getElementById('annDetailModal')?.classList.remove('open');
+      });
+      document.getElementById('annDetailModal')?.addEventListener('click', e => {
+        if (e.target && e.target.id === 'annDetailModal') e.target.classList.remove('open');
+      });
     })();
   </script>
 
