@@ -1,9 +1,10 @@
 name: 自動分批補齊近5年財報（補完自動略過）
 
 on:
-  schedule:
+  # schedule disabled (moved to punctual workflow_dispatch scheduler):
+  # schedule:
     # 每小時第 15 分自動執行一批（無 Token 時每批 80 檔 ≈ 240 req/hr，低於 FinMind 300/hr 匿名上限）
-    - cron: '15 * * * *'
+    # - cron: '15 * * * *'
   workflow_dispatch:
 
 concurrency:

@@ -1,10 +1,11 @@
 name: Sync Shioaji Real Ticks (Orderflow)
 
 on:
-  schedule:
-    - cron: '15 0 * * 1-5'  # 週一至週五台灣時間 08:15（保留 180MB 給當日盤後，其餘回補）
-    - cron: '15 10 * * 1-5' # 週一至週五台灣時間 18:15（緊接 17:30 daily_update 後先抓全市場當日，剩餘回補留 25MB）
-    - cron: '0 12 * * 1-5'  # 週一至週五台灣時間 20:00（備援補抓當日＋剩餘回補留 25MB）
+  # schedule disabled (moved to punctual workflow_dispatch scheduler):
+  # schedule:
+    # - cron: '15 0 * * 1-5'  # 週一至週五台灣時間 08:15（保留 180MB 給當日盤後，其餘回補）
+    # - cron: '15 10 * * 1-5' # 週一至週五台灣時間 18:15（緊接 17:30 daily_update 後先抓全市場當日，剩餘回補留 25MB）
+    # - cron: '0 12 * * 1-5'  # 週一至週五台灣時間 20:00（備援補抓當日＋剩餘回補留 25MB）
   workflow_dispatch:
     inputs:
       mode:
