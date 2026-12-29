@@ -19418,7 +19418,7 @@
         if (screenerLoading) return screenerLoading;
         screenerLoading = (async () => {
           try {
-            const r = await fetch('./data/indicator_screener.json?t=' + Date.now());
+            const r = await fetch('./data/indicator_screener.json?t=' + Date.now(), { cache: 'no-store' });
             if (!r.ok) return {};
             const j = await r.json();
             screenerDate = j.date || '';
@@ -19533,16 +19533,34 @@
           stopVal = px * 0.91;
         }
 
+        // Detect cyclical peak-earnings / hyper-margin stocks (avoid low-PE peak trap!)
+        const isCyclicalName = /晶豪科|南亞科|華邦電|旺宏|威剛|創見|群聯|十銓|宜鼎|長榮|陽明|萬海|友達|群創|中鋼|台塑|南亞|台化|台塑化|記憶體|航運|鋼鐵|面板|塑化/.test(name + sector);
+        const isCyclicalPeak = !isEtf && (
+          (pe != null && pe > 0 && pe < 7.5 && ((ey != null && ey >= 80) || (ry != null && ry >= 100) || (gm != null && gm >= 55))) ||
+          (isCyclicalName && pe != null && pe > 0 && pe < 9.5)
+        );
+
         let targetLow = 0, targetHigh = 0, targetNote = '';
-        if (!isEtf && eps != null && eps > 0 && pe != null && pe > 0) {
-          const fairPe = Math.min(Math.max(pe * 1.25, 11), 22);
-          const mosTarget = eps * fairPe * 0.88; // conservative band
-          targetLow = Math.max(px * 1.10, mosTarget * 0.95);
-          targetHigh = Math.max(targetLow * 1.08, high60 > px * 1.12 ? high60 : px * 1.22);
+        if (isCyclicalPeak && pb != null && pb > 0 && px > 0) {
+          // Use conservative cyclical PB multiple instead of extrapolating peak EPS * high PE
+          const bps = px / pb;
+          const pbLo = Math.min(Math.max(pb * 1.08, 1.45), 2.15);
+          const pbHi = Math.min(Math.max(pb * 1.28, pbLo + 0.25), 2.55);
+          targetLow = Math.max(px * 1.03, bps * pbLo);
+          targetHigh = Math.max(targetLow * 1.06, bps * pbHi);
+          targetNote = '（景氣循環 PB 估值）';
+        } else if (!isEtf && eps != null && eps > 0 && pe != null && pe > 0) {
+          // Cap fairPe jump to avoid unrealistic re-rating assumptions
+          const fairPe = Math.min(Math.max(pe * 1.22, Math.min(pe * 1.15, 10)), 22);
+          const maxCapPe = Math.min(pe * 1.40, 22);
+          const usedPe = Math.min(fairPe, maxCapPe);
+          const mosTarget = eps * usedPe * 0.90;
+          targetLow = Math.max(px * 1.06, mosTarget * 0.96);
+          targetHigh = Math.max(targetLow * 1.07, high60 > px * 1.10 ? Math.min(high60, px * 1.35) : px * 1.18);
           targetNote = '（含安全邊際折價）';
         } else if (px > 0) {
-          targetLow = Math.max(px * 1.08, high60 > px * 1.05 ? high60 : px * 1.10);
-          targetHigh = Math.max(targetLow * 1.06, px * 1.18);
+          targetLow = Math.max(px * 1.06, high60 > px * 1.05 ? Math.min(high60, px * 1.25) : px * 1.10);
+          targetHigh = Math.max(targetLow * 1.06, px * 1.16);
           targetNote = isEtf ? '（波段區間參考）' : '（技術前高參考）';
         }
 
@@ -19663,6 +19681,9 @@
 
         // 2) Michael Burry Short-Seller / Risk Audit Lens
         const risks = [];
+        if (isCyclicalPeak) {
+          risks.push(`屬典型「景氣循環高毛利低本益比」結構（PE 僅 ${pe != null ? pe.toFixed(1) + 'x' : '-'}、毛利率 ${gm != null ? gm.toFixed(1) + '%' : '-'}），切忌用景氣高峰 EPS 乘以高倍數本益比推估目標價；循環股應改看 PB（目前 ${pb != null ? pb.toFixed(2) + 'x' : '-'}）與報價變化率`);
+        }
         if (p60 != null && p60 > 35) risks.push(`距 60 日低點已大漲 +${p60.toFixed(1)}%，波段漲幅偏大、追價安全邊際不足`);
         if (b20 != null && b20 > 10) risks.push(`月線正乖離高達 ${fmtSignPct(b20, 1)}，短線過熱易面臨獲利了結`);
         if (dtRatio != null && dtRatio >= 40) risks.push(`當沖比偏高（${dtRatio.toFixed(1)}%），短線籌碼浮躁、日內震盪劇烈`);
@@ -19706,7 +19727,34 @@
           bull_case: bull.join(''),
           bear_case: bearCase,
           valuation_plan: valParts.join(''),
-          sourceLabel: `全市場即時量化三重視角（基準日 ${screenerDate || q.date || '最新'}）`
+          news_html: (() => {
+            try {
+              const ev = window._eventsNewsData;
+              if (!ev) return '';
+              const items = [];
+              const anns = ev.announcements;
+              if (anns && typeof anns === 'object') {
+                const list = Array.isArray(anns) ? anns.filter(x => String(x.code || '') === c) : (anns[c] || []);
+                list.slice(0, 2).forEach(a => {
+                  const dt = a.date || a.d || '';
+                  const ttl = a.title || a.subject || a.msg || '';
+                  if (ttl) items.push(`<div>• <span style="color:#94a3b8;">${dt}</span> ${String(ttl).slice(0, 68)}</div>`);
+                });
+              }
+              const exDiv = ev.exDividends;
+              if (exDiv && typeof exDiv === 'object') {
+                const dlist = Array.isArray(exDiv) ? exDiv.filter(x => String(x.code || '') === c) : (exDiv[c] ? [exDiv[c]] : []);
+                dlist.slice(0, 1).forEach(dx => {
+                  if (dx && (dx.date || dx.exDate)) {
+                    items.push(`<div>• <span style="color:#fbbf24;">除權息</span> ${dx.date || dx.exDate} ${dx.cash != null ? '現金 ' + dx.cash + ' 元' : ''}</div>`);
+                  }
+                });
+              }
+              if (!items.length) return '';
+              return `<div class="aip-sec" style="border-left:2.5px solid rgba(148,163,184,0.5);"><strong>【最新消息面／重大訊息】</strong><div style="margin-top:3px;display:flex;flex-direction:column;gap:2px;font-size:0.68rem;">${items.join('')}</div></div>`;
+            } catch (_) { return ''; }
+          })(),
+          sourceLabel: `全市場每日自動更新三重視角（基準日 ${screenerDate || q.date || '最新'}）`
         };
       }
 
@@ -19770,6 +19818,7 @@
             <div class="aip-sec">${data.bull_case || ''}</div>
             <div class="aip-sec risk">${data.bear_case || ''}</div>
             <div class="aip-sec plan">${data.valuation_plan || ''}</div>
+            ${data.news_html || ''}
           `;
         }
         if (modal) modal.classList.add('open');
