@@ -19845,10 +19845,15 @@
               }
               const exDiv = ev.exDividends;
               if (exDiv && typeof exDiv === 'object') {
-                const dlist = Array.isArray(exDiv) ? exDiv.filter(x => String(x.code || '') === c) : (exDiv[c] ? [exDiv[c]] : []);
-                dlist.slice(0, 1).forEach(dx => {
+                const rawEx = Array.isArray(exDiv) ? exDiv.filter(x => String(x.code || '') === c) : (Array.isArray(exDiv[c]) ? exDiv[c] : (exDiv[c] ? [exDiv[c]] : []));
+                rawEx.slice(0, 2).forEach(dx => {
                   if (dx && (dx.date || dx.exDate)) {
-                    items.push(`<div>• <span style="color:#fbbf24;">除權息</span> ${dx.date || dx.exDate} ${dx.cash != null ? '現金 ' + dx.cash + ' 元' : ''}</div>`);
+                    const cashV = dx.cashDividend != null ? dx.cashDividend : dx.cash;
+                    const stockV = dx.stockDividend != null ? dx.stockDividend : dx.stock;
+                    const divParts = [];
+                    if (cashV != null && Number(cashV) > 0) divParts.push(`現金 ${cashV} 元`);
+                    if (stockV != null && Number(stockV) > 0) divParts.push(`股票 ${stockV} 元`);
+                    items.push(`<div>• <span style="color:#fbbf24;">${dx.title || '除權息'}</span> ${dx.date || dx.exDate}${divParts.length ? '（' + divParts.join(' / ') + '）' : ''}</div>`);
                   }
                 });
               }
