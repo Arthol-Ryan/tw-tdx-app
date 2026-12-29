@@ -2802,7 +2802,507 @@
       border-color: rgba(250, 204, 21, 0.5);
       background: rgba(250, 204, 21, 0.12);
     }
-</style>
+
+    /* =====================================================================
+       全站 UI 排版精度、視覺層級與一致性優化（對齊軸線 / 8-10-12px 節奏 / 克制語意配色）
+       ===================================================================== */
+    :root {
+      --ui-gutter: 10px;
+      --ui-gap: 10px;
+      --ui-radius-lg: 16px;
+      --ui-radius-md: 12px;
+      --ui-radius-sm: 9px;
+      --ui-hairline: rgba(255, 255, 255, 0.075);
+      --ui-border-soft: rgba(255, 255, 255, 0.11);
+      --ui-surface-inset: rgba(13, 20, 36, 0.56);
+      --ui-surface-field: rgba(9, 14, 26, 0.76);
+      --ui-text-primary: #f8fafc;
+      --ui-text-secondary: #94a3b8;
+    }
+
+    /* 1. 全站統一左右對齊軸線 (10px gutter) 與垂直留白節奏 (10px gap) */
+    .top-bar {
+      padding: 7px var(--ui-gutter) !important;
+    }
+    .quote-grid {
+      padding: 7px var(--ui-gutter) !important;
+      border-bottom: 1px solid var(--ui-hairline) !important;
+    }
+    #panelHome,
+    #panelWatch,
+    #panelInfo,
+    #panelSim {
+      padding: 10px var(--ui-gutter) 16px !important;
+      gap: var(--ui-gap) !important;
+    }
+    #panelHome > *,
+    #panelWatch > *,
+    #panelInfo > *,
+    #panelSim > * {
+      margin-bottom: 0 !important;
+    }
+
+    /* 2. 統一 1 級玻璃卡片表面、邊框精度與內距對齊 */
+    .idx-card,
+    .mkt-card,
+    .home-block,
+    .tdx-board-card,
+    .ind-glass-card,
+    .card,
+    .profile-card,
+    .news-detail-box,
+    .chip-chart-box,
+    .syntax-card,
+    .sim-card,
+    .bz-mode-card,
+    .bz-recent-card,
+    .bz-stats-banner,
+    .qd-board-card {
+      border: 1px solid var(--ui-border-soft) !important;
+      border-radius: var(--ui-radius-lg) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
+    }
+    .mkt-card,
+    .home-block,
+    .tdx-board-card,
+    .ind-glass-card,
+    .syntax-card {
+      padding: 11px 12px !important;
+    }
+    .idx-card {
+      padding: 10px 12px !important;
+    }
+    .idx-row {
+      gap: 8px !important;
+    }
+
+    /* 3. 統一標題列基線對齊與字體層級 (Hierarchy + Tabular Nums) */
+    .home-block-head,
+    .mkt-head,
+    .tdx-board-head,
+    .ind-res-head,
+    .ind-act-bar {
+      align-items: center !important;
+      min-height: 24px;
+    }
+    .mkt-title,
+    .tdx-board-title,
+    .home-block-head .title {
+      font-size: 0.86rem !important;
+      font-weight: 800 !important;
+      color: var(--ui-text-primary) !important;
+      letter-spacing: 0.01em !important;
+    }
+    .idx-name {
+      font-size: 0.74rem !important;
+      font-weight: 700 !important;
+      color: var(--ui-text-secondary) !important;
+      letter-spacing: 0.02em;
+    }
+    .idx-val,
+    .idx-chg,
+    .q-big,
+    .q-diff,
+    .q-right,
+    .mkt-turnover .amt,
+    .mkt-kpi .kv,
+    .tdx-rank-price,
+    .tdx-rank-pct,
+    .wl-price,
+    .wl-chg,
+    .bz-sb-val,
+    .ind-res-card {
+      font-variant-numeric: tabular-nums !important;
+    }
+    .idx-val {
+      letter-spacing: -0.02em;
+    }
+    .mkt-kpi .kl,
+    .bz-sb-lbl,
+    .ind-base-cell label {
+      font-size: 0.66rem !important;
+      font-weight: 600 !important;
+      color: var(--ui-text-secondary) !important;
+      letter-spacing: 0.02em;
+    }
+
+    /* 4. 統一 2 級內嵌微卡片與極細髮絲分隔線 */
+    .mkt-kpi,
+    .lu-mini-card,
+    .ind-base-cell,
+    .ind-cond-item,
+    .ind-res-card {
+      background: var(--ui-surface-inset) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: var(--ui-radius-md) !important;
+    }
+    .mkt-kpi.highlight {
+      border-color: rgba(125, 211, 252, 0.38) !important;
+      background: rgba(56, 189, 248, 0.10) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    }
+    .tdx-rank-row,
+    .sd-item,
+    .news-item,
+    .inst-sub {
+      border-color: var(--ui-hairline) !important;
+    }
+    .tdx-rank-row {
+      padding: 8px 4px !important;
+    }
+    .inst-sub {
+      padding-top: 8px !important;
+      margin-top: 8px !important;
+      border-top: 1px solid var(--ui-hairline) !important;
+    }
+
+    /* 5. 全站分段切換膠囊列統一高度、圓角與選中態（零跳動） */
+    .sf-subtabs,
+    .tri-tabs,
+    .ind-cat-tabs,
+    .tdx-seg-tabs,
+    .wl-gtabs {
+      background: rgba(12, 19, 34, 0.72) !important;
+      border: 1px solid var(--ui-border-soft) !important;
+      border-radius: 999px !important;
+      padding: 3px !important;
+      gap: 3px !important;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    }
+    .sf-subtabs {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      margin: 0 !important;
+      flex-shrink: 0 !important;
+      width: 100% !important;
+    }
+    .sf-sub-btn {
+      height: 30px !important;
+      padding: 0 8px !important;
+      font-size: 0.78rem !important;
+      font-weight: 700 !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: var(--ui-text-secondary) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      transition: all 0.18s ease !important;
+    }
+    .sf-sub-btn.active {
+      background: var(--glass-lens) !important;
+      color: #ffffff !important;
+      border-color: var(--glass-rim-active) !important;
+      box-shadow: var(--lens-shadow) !important;
+    }
+
+    /* =====================================================================
+       6. 徹底統一「選股公式」三大分頁：策略選股 / 指標選股 / 公式編譯
+       ===================================================================== */
+    #panelScreener.active {
+      display: flex !important;
+      flex-direction: column !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      padding: 10px var(--ui-gutter) 0 !important;
+      gap: var(--ui-gap) !important;
+    }
+    #panelIndScreener.active,
+    #panelFormula.active {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 10px var(--ui-gutter) 16px !important;
+      gap: var(--ui-gap) !important;
+      overflow-y: auto !important;
+    }
+
+    /* 6A. 策略選股 (#panelScreener) — 移除雜亂彩虹邊框，對齊磨砂玻璃系統 */
+    #panelScreener .sf-three-col-row {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      margin: 0 !important;
+      flex-shrink: 0 !important;
+      align-items: stretch !important;
+    }
+    #panelScreener .sf-three-col-row > .scheme-box.sf-card {
+      background: var(--glass-card) !important;
+      backdrop-filter: blur(20px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
+      border: 1px solid var(--ui-border-soft) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
+      padding: 10px 8px 9px !important;
+      gap: 7px !important;
+      margin: 0 !important;
+      position: relative;
+      overflow: hidden;
+    }
+    /* 克制頂部 2px 語意色條，維持卡片視覺高度一致 */
+    #panelScreener .sf-card-vegas::before,
+    #panelScreener .sf-card-ty::before,
+    #panelScreener .sf-card-custom::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 14px; right: 14px;
+      height: 2px;
+      border-radius: 0 0 4px 4px;
+      opacity: 0.85;
+    }
+    #panelScreener .sf-card-vegas::before { background: linear-gradient(90deg, transparent, #f59e0b, transparent); }
+    #panelScreener .sf-card-ty::before { background: linear-gradient(90deg, transparent, #a855f7, transparent); }
+    #panelScreener .sf-card-custom::before { background: linear-gradient(90deg, transparent, #34d399, transparent); }
+
+    #panelScreener .sf-three-col-row .sf-card-hdr {
+      margin: 0 !important;
+      padding-bottom: 4px !important;
+      border-bottom: 1px solid var(--ui-hairline) !important;
+    }
+    #panelScreener .sf-three-col-row .sf-card-sub {
+      font-size: 0.77rem !important;
+      font-weight: 800 !important;
+      color: var(--ui-text-primary) !important;
+      letter-spacing: 0.01em !important;
+    }
+    #panelScreener .sf-three-col-row .vs-filter-row,
+    #panelScreener .sf-three-col-row .sf-sel-stack {
+      gap: 5px !important;
+    }
+    #panelScreener .sf-three-col-row select {
+      background: var(--ui-surface-field) !important;
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      border-radius: var(--ui-radius-sm) !important;
+      color: var(--ui-text-primary) !important;
+      font-size: 0.71rem !important;
+      font-weight: 600 !important;
+      padding: 5px 4px !important;
+      height: 28px !important;
+    }
+    #panelScreener .sf-three-col-row .sf-mini-summary {
+      font-size: 0.65rem !important;
+      color: var(--ui-text-secondary) !important;
+      min-height: 26px !important;
+      font-variant-numeric: tabular-nums !important;
+    }
+    /* 統一磨砂透鏡掃描按鈕（取代高飽和純色方塊） */
+    #panelScreener .sf-three-col-row button.action-btn {
+      height: 30px !important;
+      border-radius: 999px !important;
+      font-size: 0.73rem !important;
+      font-weight: 800 !important;
+      background: var(--glass-lens) !important;
+      color: #ffffff !important;
+      border: 1px solid var(--glass-rim-active) !important;
+      box-shadow: var(--lens-shadow) !important;
+      transition: transform 0.16s ease, filter 0.16s ease !important;
+    }
+    #panelScreener .sf-three-col-row button.action-btn:active {
+      transform: scale(0.97);
+    }
+    #panelScreener .sf-btn-vegas {
+      border-color: rgba(250, 204, 21, 0.48) !important;
+      background: radial-gradient(125% 110% at 30% 12%, rgba(254, 240, 138, 0.28) 0%, rgba(245, 158, 11, 0.22) 55%, rgba(180, 83, 9, 0.18) 100%) !important;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    }
+    #panelScreener .sf-btn-ty {
+      border-color: rgba(192, 132, 252, 0.48) !important;
+      background: radial-gradient(125% 110% at 30% 12%, rgba(233, 213, 255, 0.26) 0%, rgba(168, 85, 247, 0.24) 55%, rgba(107, 33, 168, 0.20) 100%) !important;
+      box-shadow: 0 4px 14px rgba(168, 85, 247, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    }
+    #panelScreener .sf-btn-custom {
+      border-color: rgba(74, 222, 128, 0.45) !important;
+      background: radial-gradient(125% 110% at 30% 12%, rgba(187, 247, 208, 0.24) 0%, rgba(34, 197, 94, 0.22) 55%, rgba(21, 128, 61, 0.18) 100%) !important;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.20), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    }
+    #panelScreener #screenerList {
+      gap: 7px !important;
+      padding: 0 0 16px !important;
+    }
+    #panelScreener #screenerList .screen-item,
+    #panelScreener #screenerList .screener-card {
+      background: var(--ui-surface-inset) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-radius: var(--ui-radius-md) !important;
+      padding: 9px 11px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+
+    /* 6B. 公式編譯 (#panelFormula) — 與指標選股完全一致的玻璃卡片與膠囊控制項 */
+    #panelFormula .sf-formula-editor-card {
+      gap: 9px !important;
+    }
+    #panelFormula .tri-tabs {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      margin: 0 !important;
+    }
+    #panelFormula .tri-btn {
+      height: 29px !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: var(--ui-text-secondary) !important;
+      font-size: 0.72rem !important;
+      font-weight: 700 !important;
+      padding: 0 6px !important;
+    }
+    #panelFormula .tri-btn.active {
+      background: var(--glass-lens) !important;
+      color: #ffffff !important;
+      border-color: var(--glass-rim-active) !important;
+      box-shadow: var(--lens-shadow) !important;
+    }
+    #panelFormula .form-row {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      margin: 0 !important;
+    }
+    #panelFormula select,
+    #panelFormula input {
+      flex: 1;
+      height: 34px !important;
+      background: var(--ui-surface-field) !important;
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      border-radius: 10px !important;
+      color: var(--ui-text-primary) !important;
+      font-size: 0.78rem !important;
+      font-weight: 600 !important;
+      padding: 0 10px !important;
+      outline: none !important;
+    }
+    #panelFormula select:focus,
+    #panelFormula input:focus,
+    #panelFormula textarea:focus {
+      border-color: rgba(125, 211, 252, 0.58) !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16) !important;
+    }
+    #panelFormula .icon-btn {
+      height: 34px !important;
+      padding: 0 12px !important;
+      font-size: 0.74rem !important;
+      font-weight: 700 !important;
+      border-radius: 999px !important;
+    }
+    #panelFormula .sf-del-btn {
+      color: #fca5a5 !important;
+      border-color: rgba(248, 113, 113, 0.28) !important;
+    }
+    #panelFormula .snippet-strip {
+      display: flex !important;
+      gap: 6px !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+      padding: 2px 0 !important;
+      margin: 0 !important;
+    }
+    #panelFormula .snippet-strip::-webkit-scrollbar { display: none; }
+    #panelFormula .snippet-strip button,
+    #panelFormula .snip-btn {
+      flex-shrink: 0 !important;
+      border-radius: 999px !important;
+      padding: 4px 10px !important;
+      font-size: 0.70rem !important;
+      font-weight: 700 !important;
+      background: rgba(22, 32, 48, 0.62) !important;
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      color: #cbd5e1 !important;
+    }
+    #panelFormula textarea#formulaCode {
+      min-height: 156px !important;
+      background: rgba(6, 10, 20, 0.84) !important;
+      border: 1px solid rgba(148, 163, 184, 0.20) !important;
+      border-radius: var(--ui-radius-md) !important;
+      color: #e0f2fe !important;
+      padding: 11px 12px !important;
+      font-size: 0.78rem !important;
+      line-height: 1.55 !important;
+      margin: 0 !important;
+    }
+    #panelFormula .btn-row {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 7px !important;
+      margin: 0 !important;
+    }
+    #panelFormula .btn-row .action-btn {
+      height: 34px !important;
+      border-radius: 999px !important;
+      font-size: 0.74rem !important;
+      font-weight: 700 !important;
+      background: rgba(22, 32, 48, 0.66) !important;
+      border: 1px solid rgba(148, 163, 184, 0.24) !important;
+      color: #e2e8f0 !important;
+      padding: 0 8px !important;
+    }
+    #panelFormula .btn-row .action-btn.primary {
+      background: var(--glass-lens) !important;
+      border-color: var(--glass-rim-active) !important;
+      color: #ffffff !important;
+      box-shadow: var(--lens-shadow) !important;
+    }
+    #panelFormula .btn-row .action-btn.warn {
+      background: radial-gradient(125% 110% at 30% 12%, rgba(254, 240, 138, 0.26) 0%, rgba(245, 158, 11, 0.20) 58%, rgba(180, 83, 9, 0.16) 100%) !important;
+      border-color: rgba(250, 204, 21, 0.45) !important;
+      color: #fef3c7 !important;
+    }
+    #panelFormula .syntax-card {
+      margin: 0 !important;
+      font-size: 0.74rem !important;
+      line-height: 1.6 !important;
+      color: #cbd5e1 !important;
+    }
+
+    /* 7. 指標選股 (#panelIndScreener) 細節微調對齊 */
+    #panelIndScreener .ind-act-btn {
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      transition: all 0.18s ease;
+    }
+    #panelIndScreener .ind-cond-item {
+      padding: 7px 8px !important;
+    }
+    #panelIndScreener .ind-res-card {
+      padding: 9px 11px !important;
+    }
+    #panelIndScreener .ind-base-cell {
+      padding: 6px 8px !important;
+    }
+
+    /* 8. 資訊頁 (#panelInfo) & 模擬頁 (#panelSim) 頂部控制列對齊 */
+    #panelInfo .tri-tabs {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      margin: 0 !important;
+      flex-shrink: 0 !important;
+    }
+    #panelInfo .tri-btn {
+      height: 30px !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: var(--ui-text-secondary) !important;
+      font-size: 0.76rem !important;
+      font-weight: 700 !important;
+    }
+    #panelSim #simSetupView {
+      gap: var(--ui-gap) !important;
+    }
+    #panelSim .bz-stats-banner {
+      padding: 11px 10px !important;
+    }
+    #panelSim .bz-mode-row {
+      gap: 8px !important;
+    }
+    #panelSim .bz-mode-card {
+      padding: 14px 12px !important;
+    }
+
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -3269,28 +3769,30 @@
           <button class="sf-sub-btn" data-sf="panelIndScreener" type="button">指標選股</button>
           <button class="sf-sub-btn active" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
-        <div class="tri-tabs">
-          <button class="tri-btn active" data-fcat="main">主圖指標編譯</button>
-          <button class="tri-btn" data-fcat="sub">副圖指標編譯</button>
-          <button class="tri-btn" data-fcat="screen">選股方案編譯</button>
+        <div class="ind-glass-card sf-formula-editor-card">
+          <div class="tri-tabs">
+            <button class="tri-btn active" data-fcat="main">主圖指標編譯</button>
+            <button class="tri-btn" data-fcat="sub">副圖指標編譯</button>
+            <button class="tri-btn" data-fcat="screen">選股方案編譯</button>
+          </div>
+          <div class="form-row">
+            <select id="formulaSelect"></select>
+            <button class="icon-btn" id="newFormulaBtn">＋ 新增</button>
+            <button class="icon-btn sf-del-btn" id="delFormulaBtn">刪除</button>
+          </div>
+          <div class="form-row">
+            <input id="formulaName" placeholder="輸入指標或選股方案名稱" />
+          </div>
+          <div class="snippet-strip" id="snippetStrip"></div>
+          <textarea id="formulaCode" spellcheck="false"></textarea>
+          <div class="compile-status" id="compileStatus"></div>
+          <div class="btn-row">
+            <button class="action-btn" id="testCompileBtn">⚙ 測試編譯</button>
+            <button class="action-btn primary" id="saveCompileBtn">💾 編譯儲存</button>
+            <button class="action-btn warn" id="applyCompiledBtn">▶ 套用查看</button>
+          </div>
         </div>
-        <div class="form-row">
-          <select id="formulaSelect"></select>
-          <button class="icon-btn" id="newFormulaBtn">＋ 新增</button>
-          <button class="icon-btn" id="delFormulaBtn" style="color:#fca5a5;">刪除</button>
-        </div>
-        <div class="form-row">
-          <input id="formulaName" placeholder="輸入指標或選股方案名稱" />
-        </div>
-        <div class="snippet-strip" id="snippetStrip"></div>
-        <textarea id="formulaCode" spellcheck="false"></textarea>
-        <div class="compile-status" id="compileStatus"></div>
-        <div class="btn-row">
-          <button class="action-btn" id="testCompileBtn">⚙ 測試編譯</button>
-          <button class="action-btn primary" id="saveCompileBtn">💾 編譯儲存</button>
-          <button class="action-btn warn" id="applyCompiledBtn">▶ 套用查看</button>
-        </div>
-        <div class="syntax-card" id="formulaHelpCard"></div>
+        <div class="ind-glass-card syntax-card" id="formulaHelpCard"></div>
       </section>
 
       <!-- 4. 選股頁面（與公式編譯合併為第 5 分頁） -->
@@ -3302,7 +3804,7 @@
         </div>
         <div class="sf-three-col-row">
           <!-- 左：維加斯（黃橘色） -->
-          <div class="scheme-box sf-card" style="border-color:rgba(250,204,21,0.35);">
+          <div class="scheme-box sf-card sf-card-vegas">
             <div class="sf-card-hdr">
               <span class="sf-card-sub" style="color:#facc15;">⚡ 維加斯</span>
             </div>
@@ -3331,7 +3833,7 @@
             </div>
           </div>
           <!-- 中：天眼選股（紫色） -->
-          <div class="scheme-box sf-card" style="border-color:rgba(192,132,252,0.42);background:linear-gradient(180deg,rgba(88,28,135,0.22),rgba(13,17,23,0.92));">
+          <div class="scheme-box sf-card sf-card-ty">
             <div class="sf-card-hdr">
               <span class="sf-card-sub" style="color:#d8b4fe;">👁️ 天眼選股</span>
             </div>
@@ -3355,7 +3857,7 @@
             </div>
           </div>
           <!-- 右：自定義（綠色，與拼圖色一致） -->
-          <div class="scheme-box sf-card" style="border-color:rgba(74,222,128,0.38);">
+          <div class="scheme-box sf-card sf-card-custom">
             <div class="sf-card-hdr">
               <span class="sf-card-sub" style="color:#4ade80;">🧩 自定義</span>
             </div>
