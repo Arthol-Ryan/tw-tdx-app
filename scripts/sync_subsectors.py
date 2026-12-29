@@ -253,7 +253,7 @@ def main():
     valid_sectors = {s["sector"] for s in idx_data["stocks"] if s.get("sector")}
     print(f"Loaded index.json: {len(valid_codes)} codes, {len(valid_sectors)} official sectors")
 
-    mkt_path = DATA_DIR / "market.json"
+    mkt_path = out_dir / "market.json"
     trade_date = ""
     if mkt_path.exists():
         try:

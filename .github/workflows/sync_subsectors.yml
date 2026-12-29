@@ -1,8 +1,9 @@
 name: Sync Sub-sectors (ic.tpex.org.tw)
 
 on:
-  schedule:
-    - cron: '0 22 * * 0' # 每週日台灣時間 06:00 自動更新
+  # schedule disabled (moved to punctual workflow_dispatch scheduler):
+  # schedule:
+    # - cron: '0 22 * * 0' # 每週日台灣時間 06:00 自動更新
   workflow_dispatch:
 
 permissions:
