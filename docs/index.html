@@ -3788,7 +3788,7 @@
         <!-- 上方：加權指數 & 櫃買指數 -->
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#94a3b8;padding:0 2px;">
           <span>大盤／櫃買／台指夜盤</span>
-          <span id="homeIdxLiveBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">盤後資料</span>
+          <span id="homeIdxLiveBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;flex-shrink:0;">盤後</span>
         </div>
         <div class="idx-row">
           <div class="idx-card" id="cardTaiex">
@@ -3815,7 +3815,7 @@
         <div class="mkt-card">
           <div class="mkt-head" style="flex-wrap:wrap;row-gap:3px;">
             <div class="mkt-title">市場概況 <span style="font-size:0.68rem;color:var(--muted);font-weight:500;">點柱看名單</span></div>
-            <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;white-space:nowrap;">盤後基準</span>
+            <span id="mktTitleDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);vertical-align:middle;margin-left:auto;white-space:nowrap;">盤後</span>
             <div class="mkt-turnover" style="width:100%;justify-content:flex-start;margin-left:0;text-align:left;">
               <span>總成交額</span>
               <span class="amt" id="mktTurnover">--</span>
@@ -18342,7 +18342,7 @@
           const bName = BOARD_NAMES[st.rBoard] || '此榜單';
           container.innerHTML = `<div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:16px 10px;line-height:1.6;">
             <div style="color:#7dd3fc;font-weight:700;margin-bottom:3px;">${_liveRkSnap.date}「${bName}」待今日盤後資料公布</div>
-            <div>為避免混用昨日（${boardsData.date}）數據，此榜單將於今日盤後定稿更新；目前即時可查看「漲幅榜／跌幅榜」，或切換 3日～60日。</div>
+            <div>為避免混用昨日（${boardsData.date}）數據，此榜單將於今日盤後更新；目前即時可查看「漲幅榜／跌幅榜」，或切換 3日～60日。</div>
           </div>`;
           return;
         }
@@ -18397,13 +18397,13 @@
               ? window.clampTwMarketTime(liveSnap.time)
               : { time: liveSnap.time || '13:30', isClosed: true, tag: '盤後' };
             badge.textContent = mt.isClosed
-              ? `${liveSnap.date} 13:30（盤後即時）`
+              ? `${liveSnap.date} 13:30（盤後）`
               : `${liveSnap.date} ${mt.time}（盤中即時）`;
           } else if (isTodayLiveAvail && boardsData.date && boardsData.date < liveSnap.date) {
             badge.textContent = `${liveSnap.date} 待今日盤後`;
           } else {
             const bdDate = boardsData.date || '';
-            badge.textContent = bdDate ? `${bdDate} 13:30（盤後定稿）` : '盤後定稿';
+            badge.textContent = bdDate ? `${bdDate} 13:30（盤後）` : '盤後';
           }
         }
         renderRankRows(document.getElementById('homeRankList'), 8);
@@ -18854,7 +18854,7 @@
         const lu = boardsData.limitUp;
         const dEl = document.getElementById('luModalDateBadge');
         const _dtLiveSnap = getLiveSnapIfValid();
-        if (dEl) dEl.textContent = `${boardsData.date} 盤後法人`;
+        if (dEl) dEl.textContent = `${boardsData.date} 盤後`;
 
         const strip = document.getElementById('luModalMktStrip');
         if (strip && typeof marketData !== 'undefined' && marketData) {
@@ -18920,8 +18920,8 @@
         if (dEl) {
           const _dtLive = getLiveSnapIfValid();
           dEl.textContent = (_dtLive && boardsData.date && boardsData.date < _dtLive.date)
-            ? `${boardsData.date} 盤後法人（今日待公布）`
-            : `${boardsData.date} 盤後法人`;
+            ? `${boardsData.date} 盤後（今日待公布）`
+            : `${boardsData.date} 盤後`;
         }
         document.querySelectorAll('#dtModeTabs [data-dtmode]').forEach(b => b.classList.toggle('active', b.dataset.dtmode === st.dtMode));
         const list = (boardsData.dragonTiger[st.dtMode] || []).slice(0, 6);
@@ -20182,7 +20182,7 @@
           const snap = window._latestIntradaySnap;
           if (snap && typeof isValidTodayIntradaySnap === 'function' && typeof getTwTodayStr === 'function' && isValidTodayIntradaySnap(snap, getTwTodayStr())) {
             const mt = (typeof window.clampTwMarketTime === 'function') ? window.clampTwMarketTime(snap.time) : { time: '13:30', isClosed: true, tag: '盤後' };
-            badge.textContent = `${snap.date} ${mt.time}（${mt.isClosed ? '盤後即時' : '盤中即時'}）`;
+            badge.textContent = `${snap.date} ${mt.time}（${mt.isClosed ? '盤後' : '盤中'}）`;
           } else {
             badge.textContent = `${picksData.updated_date || ''} 分析基準`;
           }
@@ -20439,51 +20439,86 @@
         return out;
       }
 
+      function aggBars60m(bars5m) {
+        const map = new Map();
+        for (const b of (bars5m || [])) {
+          const sp = String(b.date || '').split(/\s+/);
+          if (sp.length < 2) continue;
+          const hh = sp[1].slice(0, 2);
+          const key = `${sp[0]} ${hh}:00`;
+          const cur = map.get(key);
+          if (!cur) {
+            map.set(key, { date: key, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 });
+          } else {
+            cur.high = Math.max(cur.high, b.high);
+            cur.low = Math.min(cur.low, b.low);
+            cur.close = b.close;
+            cur.volume += (b.volume || 0);
+          }
+        }
+        return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+      }
+
       async function syncTxfStockData(showLoadingToast) {
         const nowSec = Math.floor(Date.now() / 1000);
         const twNow = new Date(Date.now() + 8 * 3600 * 1000);
         const mins = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
         const isDay = mins >= 525 && mins <= 825;
         const txfName = isDay ? '台指期' : '台指夜盤';
+        const todayStr = toTwDateStr(nowSec, false);
 
         if (!stockDB['TXF']) {
           stockDB['TXF'] = {
             code: 'TXF', name: txfName, market: '期貨', sector: '台灣期貨交易所臺股期貨',
-            source: 'TXF 即時行情', isIndex: true,
-            price: 0, change_pct: 0, last_date: toTwDateStr(nowSec, false),
+            source: 'TXF 即時', isIndex: true,
+            price: 0, change_pct: 0, last_date: todayStr,
             pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
             tags: ['台指期', '台指夜盤', 'TAIFEX'],
             intro: '臺灣期貨交易所發行量加權股價指數期貨（臺股期貨 TXF），涵蓋日盤（08:45–13:45）與夜盤（15:00–次日 05:00）全時段即時報價與 K 線。',
-            dailyBars: [], bars60m: [], bars5m: [], quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false
+            dailyBars: [], bars60m: [], bars5m: [], intraday1m: {}, quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false
           };
         } else {
           stockDB['TXF'].name = txfName;
         }
 
-        if (showLoadingToast && !stockDB['TXF'].dailyBars.length && typeof showToast === 'function') {
+        const st = stockDB['TXF'];
+
+        // Seed multi-year daily history from TAIEX if empty so 日/週/月 & Vegas8EMA/MACD always work
+        if (!st.dailyBars.length && stockDB['TAIEX'] && Array.isArray(stockDB['TAIEX'].dailyBars) && stockDB['TAIEX'].dailyBars.length) {
+          st.dailyBars = stockDB['TAIEX'].dailyBars.map(b => ({ ...b }));
+        }
+
+        if (showLoadingToast && !st.bars5m.length && typeof showToast === 'function') {
           showToast('載入台指夜盤即時 K 線…');
         }
 
         try {
-          const [qr, dr, h60r, m5r] = await Promise.all([
+          const [qr, m5r, m1r] = await Promise.all([
             fetch(`${QUOTE_URL}?t=${Date.now()}`, { cache: 'no-store' }),
-            fetch(`${CHART_BASE}&resolution=D&from=${nowSec - 400 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
-            fetch(`${CHART_BASE}&resolution=60&from=${nowSec - 45 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
-            fetch(`${CHART_BASE}&resolution=5&from=${nowSec - 5 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${CHART_BASE}&resolution=5&from=${nowSec - 7 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${CHART_BASE}&resolution=1&from=${nowSec - 2 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
           ]);
           const qj = qr.ok ? await qr.json() : null;
-          const dj = dr.ok ? await dr.json() : null;
-          const h60j = h60r.ok ? await h60r.json() : null;
           const m5j = m5r.ok ? await m5r.json() : null;
+          const m1j = m1r.ok ? await m1r.json() : null;
 
-          const st = stockDB['TXF'];
-          const dBars = parseCnyesBars(dj && dj.data, true);
-          const b60 = parseCnyesBars(h60j && h60j.data, false);
           const b5 = parseCnyesBars(m5j && m5j.data, false);
+          if (b5.length) {
+            st.bars5m = b5;
+            st.bars60m = aggBars60m(b5);
+          }
 
-          if (dBars.length) st.dailyBars = dBars;
-          if (b60.length) st.bars60m = b60;
-          if (b5.length) st.bars5m = b5;
+          const b1 = parseCnyesBars(m1j && m1j.data, false);
+          if (b1.length) {
+            const byDay = {};
+            for (const x of b1) {
+              const sp = x.date.split(/\s+/);
+              if (sp.length < 2) continue;
+              if (!byDay[sp[0]]) byDay[sp[0]] = [];
+              byDay[sp[0]].push([sp[1], x.close, x.volume || 0]);
+            }
+            st.intraday1m = byDay;
+          }
 
           const q = qj && Array.isArray(qj.data) ? qj.data[0] : null;
           if (q) {
@@ -20499,7 +20534,6 @@
               st.price = px;
               st.change_pct = pct;
               st._livePrevClose = prevC;
-              const todayStr = toTwDateStr(nowSec, false);
               st._livePrevCloseDate = todayStr;
               st.last_date = todayStr;
               if (st.dailyBars.length) {
@@ -20517,6 +20551,15 @@
                     volume: qVol, inst: 0, foreign: 0, trust: 0, dealer: 0, mainNet: 0
                   });
                 }
+              } else if (b5.length) {
+                const highs = b5.map(x => x.high), lows = b5.map(x => x.low);
+                st.dailyBars.push({
+                  date: todayStr, open: qOpen || b5[0].open, high: Math.max(qHigh || 0, ...highs, px),
+                  low: Math.min(qLow || px, ...lows, px), close: px,
+                  rawOpen: qOpen || b5[0].open, rawHigh: Math.max(qHigh || 0, ...highs, px),
+                  rawLow: Math.min(qLow || px, ...lows, px), rawClose: px,
+                  volume: qVol, inst: 0, foreign: 0, trust: 0, dealer: 0, mainNet: 0
+                });
               }
             }
           }
@@ -20526,14 +20569,25 @@
             if (typeof drawChart === 'function') drawChart();
             if (typeof renderInfoPage === 'function') renderInfoPage();
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('TXF sync error:', err);
+        }
       }
 
       window.openTxfFullPage = async function() {
+        if (typeof marketData !== 'undefined' && marketData && typeof registerMarketIndices === 'function') {
+          registerMarketIndices(marketData);
+        }
         await syncTxfStockData(true);
-        if (stockDB['TXF'] && stockDB['TXF'].dailyBars && stockDB['TXF'].dailyBars.length) {
+        const st = stockDB['TXF'];
+        if (st && ((st.dailyBars && st.dailyBars.length) || (st.bars5m && st.bars5m.length))) {
           if (typeof selectStock === 'function') selectStock('TXF');
           if (typeof switchTab === 'function') switchTab('panelChart');
+          // Default to 5m view when opening night session if bars5m exist
+          if (st.bars5m && st.bars5m.length) {
+            const btn5m = document.querySelector('.tf-dd-item[data-tf="5m"]');
+            if (btn5m) btn5m.click();
+          }
         } else if (typeof showToast === 'function') {
           showToast('台指夜盤資料載入失敗，請稍後再試');
         }
