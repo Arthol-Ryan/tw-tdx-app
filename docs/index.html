@@ -8543,7 +8543,7 @@
       const plotW = totalW - padL - padR;
       const mainH = Math.max(90, mainPaneH - padT - padB);
 
-      const _isTxfFs = (stock && stock.code === 'TXF');
+      const _isTxfFs = (s && s.code === 'TXF');
       const _firstH = pts.length ? parseInt(String(pts[0].time || '09:00').split(':')[0], 10) : 9;
       const _isTxfNightFs = _isTxfFs && (Number.isFinite(_firstH) && (_firstH >= 15 || _firstH < 6));
       const _fsMaxSlot = _isTxfNightFs ? 840 : (_isTxfFs ? 300 : 270);
