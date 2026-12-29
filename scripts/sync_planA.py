@@ -864,11 +864,20 @@ def fetch_bulk_margin(session: requests.Session, lookback_days: int = 2) -> dict
             continue
         ymd_slash = d.strftime("%Y/%m/%d")
         try:
-            r = session.get(
-                f"https://www.tpex.org.tw/www/zh-tw/margin/balance?date={ymd_slash}&response=json",
-                timeout=20,
-            )
-            if not r.ok:
+            r = None
+            for _att in range(3):
+                try:
+                    r = session.get(
+                        f"https://www.tpex.org.tw/www/zh-tw/margin/balance?date={ymd_slash}&response=json",
+                        timeout=40,
+                    )
+                    if r.ok:
+                        break
+                except Exception as _e:
+                    if _att == 2:
+                        raise _e
+                    time.sleep(2 * (_att + 1))
+            if not r or not r.ok:
                 continue
             payload = r.json()
             tables = payload.get("tables") or []
@@ -904,9 +913,18 @@ def fetch_bulk_margin(session: requests.Session, lookback_days: int = 2) -> dict
         except Exception as exc:
             print(f"[警告] TPEx 融資融券 {ymd_slash} 抓取失敗：{exc}")
 
-    if not tpex_dates:
+    if not tpex_dates or (twse_dates and twse_dates[0] not in tpex_dates):
         try:
-            r = session.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance", timeout=20)
+            r = None
+            for _att in range(3):
+                try:
+                    r = session.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance", timeout=40)
+                    if r.ok:
+                        break
+                except Exception as _e:
+                    if _att == 2:
+                        raise _e
+                    time.sleep(2 * (_att + 1))
             if r.ok:
                 rows = r.json()
                 for row in (rows if isinstance(rows, list) else []):

@@ -3618,6 +3618,106 @@
       text-overflow: ellipsis !important;
     }
 
+
+    /* === Viewport Lock & Mobile 3-Card Fit (fix horizontal overflow & iOS Safari bottom bar overlap) === */
+    html, body {
+      width: 100% !important;
+      max-width: 100vw !important;
+      height: 100% !important;
+      height: 100dvh !important;
+      overflow: hidden !important;
+      overscroll-behavior: none;
+    }
+    .app-shell {
+      width: 100% !important;
+      max-width: min(980px, 100vw) !important;
+      height: 100% !important;
+      height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    .main-view, .panel {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+    }
+    .bottom-nav-wrap {
+      width: 100% !important;
+      max-width: 100% !important;
+      flex-shrink: 0 !important;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom)) !important;
+    }
+    #panelHome .idx-row {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    #panelHome .idx-card {
+      padding: 6px 4px 4px !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+      border-radius: 10px !important;
+    }
+    #panelHome .idx-name {
+      font-size: 0.70rem !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      max-width: 100% !important;
+    }
+    #panelHome .idx-val {
+      font-size: 0.94rem !important;
+      white-space: nowrap !important;
+      letter-spacing: -0.02em !important;
+      line-height: 1.15 !important;
+      margin-top: 1px !important;
+      max-width: 100% !important;
+    }
+    #panelHome .idx-chg {
+      font-size: 0.58rem !important;
+      white-space: nowrap !important;
+      letter-spacing: -0.02em !important;
+      gap: 2px !important;
+      margin-top: 1px !important;
+      justify-content: center !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+    }
+    #panelHome .idx-spark {
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 26px !important;
+      margin-top: 2px !important;
+    }
+    /* Watchlist top bar inline sub-tabs (replaces user switcher, same row as search) */
+    #userSwitchWrap {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      align-items: center !important;
+    }
+    #userSwitchWrap .wl-subtabs {
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 2px !important;
+      gap: 3px !important;
+      border-radius: 999px !important;
+      height: 32px !important;
+      align-items: center !important;
+    }
+    #userSwitchWrap .wl-sub-btn {
+      padding: 4px 6px !important;
+      font-size: 0.76rem !important;
+      line-height: 1.15 !important;
+      white-space: nowrap !important;
+      border-radius: 999px !important;
+      height: 26px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+
   </style>
 </head>
 <body>
@@ -3626,9 +3726,10 @@
       <div class="top-row" style="margin-bottom:0;">
         <div class="stk-head-title" id="headerTitle"></div>
         <div id="userSwitchWrap">
-          <button class="user-pill" id="userSwitchBtn" type="button" title="切換或管理使用者">
-            <span>👤</span><span class="u-nm" id="activeUserName">預設使用者</span><span>▾</span>
-          </button>
+          <div class="wl-subtabs" id="wlSubTabs">
+            <button class="wl-sub-btn active" data-wlview="mine" type="button">⭐ 我的自選</button>
+            <button class="wl-sub-btn" data-wlview="picks" type="button">🤖 AI日報</button>
+          </div>
         </div>
         <button class="top-fav-btn top-ana-btn" id="topAnalyzeBtn" type="button" title="查看三重視角深度分析">分析</button>
         <button class="top-fav-btn" id="topFavBtn" type="button" title="加入或移除自選">☆</button>
@@ -3905,10 +4006,6 @@
 
       <!-- 0B. 自選股獨立分頁（多使用者 × 多自選群組） -->
       <section class="panel" id="panelWatch">
-        <div class="wl-subtabs" id="wlSubTabs">
-          <button class="wl-sub-btn active" data-wlview="mine" type="button">⭐ 我的自選</button>
-          <button class="wl-sub-btn" data-wlview="picks" type="button">🎯 精選推薦</button>
-        </div>
         <div id="wlViewMine" style="display:flex;flex-direction:column;gap:10px;">
           <div class="wl-group-bar" id="wlGroupBar"></div>
           <div class="home-block">
@@ -3927,7 +4024,7 @@
         <div id="wlViewPicks" style="display:none;flex-direction:column;gap:10px;">
           <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
             <div class="home-block-head">
-              <span class="title">🎯 AI 精選入場推薦</span>
+              <span class="title">🤖 AI日報</span>
               <span id="aipDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">載入中…</span>
             </div>
             <div class="aip-note-box" id="aipMarketNote">正在載入三重視角分析報告…</div>
@@ -5305,8 +5402,8 @@
         const pushBucket = (dtStr, hhmm, o, h, l, c, v) => {
           const parts = String(hhmm || '09:00').split(':');
           const tot = (parseInt(parts[0], 10) || 9) * 60 + (parseInt(parts[1], 10) || 0);
-          if (tot < 540 || tot > 810) return;
-          const bStart = 540 + Math.floor((tot - 540) / mins) * mins;
+          if (stock.code !== 'TXF' && (tot < 540 || tot > 810)) return;
+          const bStart = (stock.code === 'TXF') ? (Math.floor(tot / mins) * mins) : (540 + Math.floor((tot - 540) / mins) * mins);
           const bKey = `${dtStr} ${String(Math.floor(bStart / 60)).padStart(2, '0')}:${String(bStart % 60).padStart(2, '0')}`;
           const prev = aggMap.get(bKey);
           if (!prev) {
@@ -9655,7 +9752,7 @@
       const renderSubSlot = (slotType, top, h, slotIdx) => {
         _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
-          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (stock && (stock.isIndex || stock.code === 'TAIEX' || stock.code === 'TPEX')) ? '億' : '張'; drawSubHeader(top, '成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
+          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (stock && stock.code === 'TXF') ? '口' : ((stock && (stock.isIndex || stock.code === 'TAIEX' || stock.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
           bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
@@ -11775,7 +11872,7 @@
             <div class="card" style="padding:12px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                 <span class="mkt-tag">大盤指數</span>
-                <span class="mkt-tag">${isTaiex ? '集中市場 TWSE' : '上櫃市場 TPEx'}</span>
+                <span class="mkt-tag">${s.code === 'TXF' ? '臺灣期貨交易所 TAIFEX' : (isTaiex ? '集中市場 TWSE' : '上櫃市場 TPEx')}</span>
                 <span class="mkt-tag">最新 ${last.date}</span>
               </div>
               <p style="font-size:0.84rem;line-height:1.55;color:#dbe4ee;margin-bottom:10px;">${s.intro || ''}</p>
@@ -20271,7 +20368,7 @@
         } catch (_) {}
       }
 
-      document.getElementById('cardTxfNight')?.addEventListener('click', () => { if (typeof window.openTxfKlineModal === 'function') window.openTxfKlineModal(); else refreshTxfNight(true); });
+      document.getElementById('cardTxfNight')?.addEventListener('click', () => { if (typeof window.openTxfFullPage === 'function') window.openTxfFullPage(); else refreshTxfNight(true); });
       refreshTxfNight(true);
       setInterval(() => {
         if (!document.hidden) refreshTxfNight(false);
@@ -20279,30 +20376,6 @@
     })();
   </script>
 
-
-  <!-- 詳情彈窗 6：台指期夜盤即時 K 線 -->
-  <div class="bz-modal-bg" id="txfKlineModal">
-    <div class="bz-modal-card tdx-sheet-card" style="max-height:86dvh;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.08);">
-        <div style="min-width:0;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span id="txfModTitle" style="font-size:1.0rem;font-weight:800;color:#fff;">台指期夜盤</span>
-            <span style="font-size:0.68rem;color:#7dd3fc;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.3);">TXF 即時</span>
-          </div>
-          <div id="txfModSub" style="font-size:0.74rem;color:#cbd5e1;margin-top:2px;font-variant-numeric:tabular-nums;">載入中…</div>
-        </div>
-        <button class="home-mini-btn" id="closeTxfKlineModalBtn" type="button" style="font-size:0.95rem;line-height:1;">&times;</button>
-      </div>
-      <div style="display:flex;gap:6px;padding:8px 0 6px;">
-        <button class="home-mini-btn" data-txf-res="5" type="button">5分</button>
-        <button class="home-mini-btn" data-txf-res="15" type="button">15分</button>
-        <button class="home-mini-btn" data-txf-res="60" type="button">60分</button>
-        <button class="home-mini-btn" data-txf-res="D" type="button">日線</button>
-      </div>
-      <canvas id="txfModCanvas" style="width:100%;height:260px;display:block;border-radius:10px;background:#070c14;border:1px solid rgba(148,163,184,0.18);"></canvas>
-      <div id="txfModStats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-size:0.68rem;color:#94a3b8;text-align:center;"></div>
-    </div>
-  </div>
 
   <!-- 詳情彈窗 7：全市場重大訊息詳情 -->
   <div class="bz-modal-bg" id="annDetailModal">
@@ -20326,128 +20399,154 @@
   </div>
 
   <script>
-    (function initTxfKlineAndAnnModals() {
+    (function initTxfFullPageAndAnnModal() {
       const QUOTE_URL = 'https://ws.api.cnyes.com/ws/api/v1/quote/quotes/TWF:TXF:FUTURES';
       const CHART_BASE = 'https://ws.api.cnyes.com/ws/api/v1/charting/history?symbol=TWF:TXF:FUTURES';
-      let curRes = '5';
 
-      function drawCandles(data) {
-        const cv = document.getElementById('txfModCanvas');
-        if (!cv || !data || !Array.isArray(data.c) || data.c.length < 2) return;
-        const n = Math.min(data.c.length, 64);
-        const o = data.o.slice(-n).map(Number);
-        const h = data.h.slice(-n).map(Number);
-        const l = data.l.slice(-n).map(Number);
-        const c = data.c.slice(-n).map(Number);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const W = cv.clientWidth || 340, H = cv.clientHeight || 260;
-        cv.width = Math.round(W * dpr);
-        cv.height = Math.round(H * dpr);
-        const ctx = cv.getContext('2d');
-        if (!ctx) return;
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, W, H);
-
-        const padL = 8, padR = 52, padT = 16, padB = 18;
-        const minP = Math.min(...l), maxP = Math.max(...h);
-        const span = Math.max(maxP - minP, 10);
-        const plotW = W - padL - padR, plotH = H - padT - padB;
-        const yOf = p => padT + (1 - (p - minP) / span) * plotH;
-        const step = plotW / n;
-        const bw = Math.max(2, step * 0.64);
-
-        ctx.strokeStyle = 'rgba(148,163,184,0.14)';
-        ctx.lineWidth = 0.8;
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '10px system-ui, sans-serif';
-        for (let g = 0; g <= 4; g++) {
-          const pv = minP + (span * g) / 4;
-          const gy = yOf(pv);
-          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
-          ctx.fillText(Math.round(pv).toLocaleString('en-US'), W - padR + 5, gy + 3);
-        }
-
-        for (let i = 0; i < n; i++) {
-          const cx = padL + i * step + step / 2;
-          const up = c[i] >= o[i];
-          const col = up ? '#f23645' : '#22c55e';
-          ctx.strokeStyle = col;
-          ctx.fillStyle = col;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(cx, yOf(h[i]));
-          ctx.lineTo(cx, yOf(l[i]));
-          ctx.stroke();
-          const topY = yOf(Math.max(o[i], c[i]));
-          const botY = yOf(Math.min(o[i], c[i]));
-          ctx.fillRect(cx - bw / 2, topY, bw, Math.max(1.5, botY - topY));
-        }
-
-        const statsEl = document.getElementById('txfModStats');
-        if (statsEl) {
-          const lastO = o[n - 1], lastH = Math.max(...h), lastL = Math.min(...l), lastC = c[n - 1];
-          statsEl.innerHTML = `
-            <div class="kpi"><div class="kl">開盤</div><div class="kv" style="font-size:0.78rem;">${Math.round(lastO).toLocaleString()}</div></div>
-            <div class="kpi"><div class="kl">區間高</div><div class="kv" style="font-size:0.78rem;color:var(--up);">${Math.round(lastH).toLocaleString()}</div></div>
-            <div class="kpi"><div class="kl">區間低</div><div class="kv" style="font-size:0.78rem;color:var(--down);">${Math.round(lastL).toLocaleString()}</div></div>
-            <div class="kpi"><div class="kl">最新</div><div class="kv" style="font-size:0.78rem;">${Math.round(lastC).toLocaleString()}</div></div>
-          `;
-        }
+      function toTwDateStr(sec, withTime) {
+        const d = new Date((Number(sec) + 8 * 3600) * 1000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        if (!withTime) return `${y}-${m}-${day}`;
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mm = String(d.getUTCMinutes()).padStart(2, '0');
+        return `${y}-${m}-${day} ${hh}:${mm}`;
       }
 
-      async function loadTxfKline(res) {
-        curRes = res || curRes;
-        document.querySelectorAll('[data-txf-res]').forEach(b => {
-          const act = b.dataset.txfRes === curRes;
-          b.style.borderColor = act ? 'rgba(125,211,252,0.7)' : '';
-          b.style.color = act ? '#7dd3fc' : '';
-        });
+      function parseCnyesBars(data, isDaily) {
+        if (!data || !Array.isArray(data.t) || !Array.isArray(data.c)) return [];
+        const out = [];
+        for (let i = 0; i < data.t.length; i++) {
+          const c = Number(data.c[i]);
+          if (!Number.isFinite(c) || c <= 0) continue;
+          const o = Number(data.o[i]) || c;
+          const h = Number(data.h[i]) || Math.max(o, c);
+          const l = Number(data.l[i]) || Math.min(o, c);
+          const v = Math.max(0, Number(data.v && data.v[i] ? data.v[i] : 0));
+          const dt = toTwDateStr(data.t[i], !isDaily);
+          if (isDaily) {
+            out.push({
+              date: dt, open: o, high: h, low: l, close: c,
+              rawOpen: o, rawHigh: h, rawLow: l, rawClose: c,
+              volume: v, inst: 0, foreign: 0, trust: 0, dealer: 0, mainNet: 0
+            });
+          } else {
+            out.push({ date: dt, open: o, high: h, low: l, close: c, volume: v });
+          }
+        }
+        out.sort((a, b) => a.date.localeCompare(b.date));
+        return out;
+      }
+
+      async function syncTxfStockData(showLoadingToast) {
         const nowSec = Math.floor(Date.now() / 1000);
-        const lookback = curRes === 'D' ? 90 * 86400 : (curRes === '60' ? 10 * 86400 : (curRes === '15' ? 3 * 86400 : 14 * 3600));
+        const twNow = new Date(Date.now() + 8 * 3600 * 1000);
+        const mins = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
+        const isDay = mins >= 525 && mins <= 825;
+        const txfName = isDay ? '台指期' : '台指夜盤';
+
+        if (!stockDB['TXF']) {
+          stockDB['TXF'] = {
+            code: 'TXF', name: txfName, market: '期貨', sector: '台灣期貨交易所臺股期貨',
+            source: 'TXF 即時行情', isIndex: true,
+            price: 0, change_pct: 0, last_date: toTwDateStr(nowSec, false),
+            pe: 0, pb: 0, dy: 0, eps: 0, gm: 0, om: 0, roe: 0, capital: '-',
+            tags: ['台指期', '台指夜盤', 'TAIFEX'],
+            intro: '臺灣期貨交易所發行量加權股價指數期貨（臺股期貨 TXF），涵蓋日盤（08:45–13:45）與夜盤（15:00–次日 05:00）全時段即時報價與 K 線。',
+            dailyBars: [], bars60m: [], bars5m: [], quarters: [], revenues: [], news: [], cache: {}, _cloudPending: false
+          };
+        } else {
+          stockDB['TXF'].name = txfName;
+        }
+
+        if (showLoadingToast && !stockDB['TXF'].dailyBars.length && typeof showToast === 'function') {
+          showToast('載入台指夜盤即時 K 線…');
+        }
+
         try {
-          const [qr, cr] = await Promise.all([
+          const [qr, dr, h60r, m5r] = await Promise.all([
             fetch(`${QUOTE_URL}?t=${Date.now()}`, { cache: 'no-store' }),
-            fetch(`${CHART_BASE}&resolution=${curRes}&from=${nowSec - lookback}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' })
+            fetch(`${CHART_BASE}&resolution=D&from=${nowSec - 400 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${CHART_BASE}&resolution=60&from=${nowSec - 45 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
+            fetch(`${CHART_BASE}&resolution=5&from=${nowSec - 5 * 86400}&to=${nowSec}&t=${Date.now()}`, { cache: 'no-store' }),
           ]);
-          if (qr.ok) {
-            const qj = await qr.json();
-            const q = qj && Array.isArray(qj.data) ? qj.data[0] : null;
-            const sub = document.getElementById('txfModSub');
-            if (q && sub) {
-              const px = Number(q['6'] || q['21'] || 0);
-              const chg = Number(q['11'] || 0);
-              const pct = Number(q['56'] || 0);
-              const col = chg > 0 ? 'var(--up)' : (chg < 0 ? 'var(--down)' : '#cbd5e1');
-              const sign = chg > 0 ? '+' : '';
-              sub.innerHTML = `<span style="color:${col};font-weight:800;font-size:0.86rem;">${Math.round(px).toLocaleString()}　${sign}${Math.round(chg)} (${sign}${pct.toFixed(2)}%)</span>　量 ${q['800001'] || '-'}`;
+          const qj = qr.ok ? await qr.json() : null;
+          const dj = dr.ok ? await dr.json() : null;
+          const h60j = h60r.ok ? await h60r.json() : null;
+          const m5j = m5r.ok ? await m5r.json() : null;
+
+          const st = stockDB['TXF'];
+          const dBars = parseCnyesBars(dj && dj.data, true);
+          const b60 = parseCnyesBars(h60j && h60j.data, false);
+          const b5 = parseCnyesBars(m5j && m5j.data, false);
+
+          if (dBars.length) st.dailyBars = dBars;
+          if (b60.length) st.bars60m = b60;
+          if (b5.length) st.bars5m = b5;
+
+          const q = qj && Array.isArray(qj.data) ? qj.data[0] : null;
+          if (q) {
+            const px = Number(q['6'] || q['21'] || 0);
+            const chg = Number(q['11'] || 0);
+            const pct = Number(q['56'] || 0);
+            const prevC = Number(q['21'] || (px - chg) || 0);
+            const qOpen = Number(q['19'] || px);
+            const qHigh = Number(q['12'] || px);
+            const qLow = Number(q['13'] || px);
+            const qVol = Number(q['800001'] || 0);
+            if (px > 0) {
+              st.price = px;
+              st.change_pct = pct;
+              st._livePrevClose = prevC;
+              const todayStr = toTwDateStr(nowSec, false);
+              st._livePrevCloseDate = todayStr;
+              st.last_date = todayStr;
+              if (st.dailyBars.length) {
+                const lastB = st.dailyBars[st.dailyBars.length - 1];
+                if (lastB.date === todayStr) {
+                  lastB.close = px; lastB.rawClose = px;
+                  if (qOpen > 0) { lastB.open = qOpen; lastB.rawOpen = qOpen; }
+                  if (qHigh > 0) { lastB.high = Math.max(lastB.high, qHigh, px); lastB.rawHigh = lastB.high; }
+                  if (qLow > 0) { lastB.low = Math.min(lastB.low, qLow, px); lastB.rawLow = lastB.low; }
+                  if (qVol > 0) lastB.volume = qVol;
+                } else if (todayStr > lastB.date) {
+                  st.dailyBars.push({
+                    date: todayStr, open: qOpen, high: Math.max(qHigh, px), low: Math.min(qLow, px), close: px,
+                    rawOpen: qOpen, rawHigh: Math.max(qHigh, px), rawLow: Math.min(qLow, px), rawClose: px,
+                    volume: qVol, inst: 0, foreign: 0, trust: 0, dealer: 0, mainNet: 0
+                  });
+                }
+              }
             }
           }
-          if (cr.ok) {
-            const cj = await cr.json();
-            if (cj && cj.data) drawCandles(cj.data);
+          st.cache = {};
+          if (typeof currentCode !== 'undefined' && currentCode === 'TXF') {
+            if (typeof renderHeaderAndQuote === 'function') renderHeaderAndQuote();
+            if (typeof drawChart === 'function') drawChart();
+            if (typeof renderInfoPage === 'function') renderInfoPage();
           }
         } catch (_) {}
       }
 
-      window.openTxfKlineModal = function() {
-        const modal = document.getElementById('txfKlineModal');
-        const nm = document.getElementById('nameTxfNight')?.textContent || '台指夜盤';
-        const ttl = document.getElementById('txfModTitle');
-        if (ttl) ttl.textContent = nm;
-        if (modal) modal.classList.add('open');
-        loadTxfKline(curRes);
+      window.openTxfFullPage = async function() {
+        await syncTxfStockData(true);
+        if (stockDB['TXF'] && stockDB['TXF'].dailyBars && stockDB['TXF'].dailyBars.length) {
+          if (typeof selectStock === 'function') selectStock('TXF');
+          if (typeof switchTab === 'function') switchTab('panelChart');
+        } else if (typeof showToast === 'function') {
+          showToast('台指夜盤資料載入失敗，請稍後再試');
+        }
       };
 
-      document.querySelectorAll('[data-txf-res]').forEach(b => {
-        b.addEventListener('click', () => loadTxfKline(b.dataset.txfRes));
-      });
-      document.getElementById('closeTxfKlineModalBtn')?.addEventListener('click', () => {
-        document.getElementById('txfKlineModal')?.classList.remove('open');
-      });
-      document.getElementById('txfKlineModal')?.addEventListener('click', e => {
-        if (e.target && e.target.id === 'txfKlineModal') e.target.classList.remove('open');
-      });
+      // Keep TXF live while viewing TXF chart
+      setInterval(() => {
+        if (!document.hidden && typeof currentCode !== 'undefined' && currentCode === 'TXF') {
+          syncTxfStockData(false);
+        }
+      }, 20000);
 
+      // Announcement detail modal
       window.openAnnDetailModal = function(it) {
         const modal = document.getElementById('annDetailModal');
         if (!modal || !it) return;
@@ -20483,6 +20582,5 @@
       });
     })();
   </script>
-
 </body>
 </html>
