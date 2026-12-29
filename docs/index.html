@@ -2830,18 +2830,30 @@
       border-color: rgba(250, 204, 21, 0.34);
     }
     .ind-star-btn {
-      background: transparent;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 8px;
-      color: #94a3b8;
-      font-size: 0.78rem;
-      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 25px;
+      padding: 0 7px;
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      color: #cbd5e1;
+      font-size: 0.88rem;
+      font-weight: 800;
+      line-height: 1;
       cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
+    .ind-star-btn:active { transform: scale(0.94); }
     .ind-star-btn.starred {
-      color: #facc15;
-      border-color: rgba(250, 204, 21, 0.5);
-      background: rgba(250, 204, 21, 0.12);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.65);
+      background: radial-gradient(120% 100% at 30% 15%, rgba(253, 224, 71, 0.30), rgba(245, 158, 11, 0.16));
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.35);
     }
 
     /* =====================================================================
@@ -3615,7 +3627,7 @@
           </button>
         </div>
         <button class="top-fav-btn top-ana-btn" id="topAnalyzeBtn" type="button" title="查看三重視角深度分析">分析</button>
-        <button class="top-fav-btn" id="topFavBtn" type="button" title="加入或移除自選">＋</button>
+        <button class="top-fav-btn" id="topFavBtn" type="button" title="加入或移除自選">☆</button>
         <div class="top-search">
           <input class="search-input" id="stockSearchInput" type="text" readonly inputmode="none" placeholder="🔍 搜尋" autocomplete="off" aria-label="開啟搜尋視窗" />
           <div class="search-dropdown" id="searchDropdown"></div>
@@ -13332,9 +13344,21 @@
       btn.classList.add('show');
       const inWl = getWatchlist().includes(key);
       btn.classList.toggle('is-fav', inWl);
-      btn.textContent = inWl ? '★' : '＋';
+      btn.textContent = inWl ? '★' : '☆';
       btn.title = inWl ? '點擊移出目前自選群組' : '點擊加入目前自選群組（永豐自動優先排隊）';
     }
+    function toggleWatchlist(code) {
+      code = String(code || '').trim();
+      if (!code || code.startsWith('SEC_') || code === 'TAIEX' || code === 'TPEX') return false;
+      if (getWatchlist().includes(code)) {
+        removeFromWatchlist(code);
+        return false;
+      } else {
+        addToWatchlist(code);
+        return true;
+      }
+    }
+    window.toggleWatchlist = toggleWatchlist;
     function addToWatchlist(code) {
       code = String(code || '').trim();
       if (!code || code.startsWith('SEC_') || code === 'TAIEX' || code === 'TPEX') return;
@@ -13815,8 +13839,8 @@
         return `<div class="wl-edit-srow">
           <div class="wl-left"><span class="wl-code">${s.code}</span><span class="wl-name">${s.name || ''}</span>${mk ? `<span class="wl-mkt">(${mk})</span>` : ''}</div>
           ${exists
-            ? `<button class="home-mini-btn" data-edit-rem="${s.code}" type="button" style="color:#fca5a5;">✓ 移除</button>`
-            : `<button class="sd-add-btn" data-edit-add="${s.code}" type="button">＋ 加入</button>`}
+            ? `<button class="ind-star-btn starred" data-edit-rem="${s.code}" type="button" title="移出自選">★</button>`
+            : `<button class="ind-star-btn" data-edit-add="${s.code}" type="button" title="加入自選">☆</button>`}
         </div>`;
       }).join('');
       box.querySelectorAll('[data-edit-add]').forEach(btn => {
@@ -13925,8 +13949,8 @@
         return `<div class="wl-edit-srow">
           <div class="wl-left" style="cursor:pointer;" data-qa-open="${s.code}"><span class="wl-code">${s.code}</span><span class="wl-name">${s.name || ''}</span>${mk ? `<span class="wl-mkt">(${mk})</span>` : ''}</div>
           ${exists
-            ? `<button class="home-mini-btn" data-qa-rem="${s.code}" type="button" style="color:#fca5a5;">✓ 已加入</button>`
-            : `<button class="sd-add-btn" data-qa-add="${s.code}" type="button" style="padding:4px 10px;font-size:0.74rem;">＋ 加入</button>`}
+            ? `<button class="ind-star-btn starred" data-qa-rem="${s.code}" type="button" title="移出自選">★</button>`
+            : `<button class="ind-star-btn" data-qa-add="${s.code}" type="button" title="加入自選">☆</button>`}
         </div>`;
       }).join('');
       box.querySelectorAll('[data-qa-open]').forEach(el => {
@@ -14475,15 +14499,20 @@
         ? list.map(s => {
             const p = (s.price != null && isFinite(s.price)) ? Number(s.price).toFixed(2) : '-';
             const mk = s.market === '市' ? '上市' : (s.market === '櫃' ? '上櫃' : (s.market || '上市'));
-            return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;"><span class="sd-price">${p}</span><button class="sd-add-btn" data-addwl="${s.code}" type="button">+自選</button></div></div>`;
+            const inWl = getWatchlist().includes(String(s.code));
+            return `<div class="sd-item" data-code="${s.code}"><div class="sd-left"><span class="sd-code">${s.code}</span><span class="sd-name">${s.name || ''}</span><span class="sd-mkt">(${mk})</span></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;"><span class="sd-price">${p}</span><button class="ind-star-btn ${inWl ? 'starred' : ''}" data-addwl="${s.code}" type="button" title="${inWl ? '移出自選' : '加入自選'}">${inWl ? '★' : '☆'}</button></div></div>`;
           }).join('')
         : `<div class="sd-empty">${emptyMsg}</div>`;
 
       listEl.querySelectorAll('.sd-item').forEach(item => {
         item.addEventListener('click', e => {
-          if (e.target && e.target.dataset && e.target.dataset.addwl) {
+          const starBtn = e.target && e.target.closest ? e.target.closest('[data-addwl]') : null;
+          if (starBtn && starBtn.dataset && starBtn.dataset.addwl) {
             e.stopPropagation();
-            addToWatchlist(e.target.dataset.addwl);
+            const added = toggleWatchlist(starBtn.dataset.addwl);
+            starBtn.classList.toggle('starred', added);
+            starBtn.textContent = added ? '★' : '☆';
+            starBtn.title = added ? '移出自選' : '加入自選';
             return;
           }
           const code = item.dataset.code;
