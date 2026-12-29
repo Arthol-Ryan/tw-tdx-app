@@ -3698,6 +3698,7 @@
       align-items: center !important;
     }
     #userSwitchWrap .wl-subtabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       width: 100% !important;
       margin: 0 !important;
       padding: 2px !important;
@@ -3707,8 +3708,8 @@
       align-items: center !important;
     }
     #userSwitchWrap .wl-sub-btn {
-      padding: 4px 6px !important;
-      font-size: 0.76rem !important;
+      padding: 4px 4px !important;
+      font-size: 0.72rem !important;
       line-height: 1.15 !important;
       white-space: nowrap !important;
       border-radius: 999px !important;
@@ -3727,8 +3728,9 @@
         <div class="stk-head-title" id="headerTitle"></div>
         <div id="userSwitchWrap">
           <div class="wl-subtabs" id="wlSubTabs">
-            <button class="wl-sub-btn active" data-wlview="mine" type="button">⭐ 我的自選</button>
-            <button class="wl-sub-btn" data-wlview="picks" type="button">🤖 AI日報</button>
+            <button class="wl-sub-btn active" data-wlview="mine" type="button">⭐ 自選</button>
+            <button class="wl-sub-btn" data-wlview="picks" type="button">🤖 日報</button>
+            <button class="wl-sub-btn" data-wlview="weekly" type="button">📅 週報</button>
           </div>
         </div>
         <button class="top-fav-btn top-ana-btn" id="topAnalyzeBtn" type="button" title="查看三重視角深度分析">分析</button>
@@ -4030,6 +4032,16 @@
             <div class="aip-note-box" id="aipMarketNote">正在載入三重視角分析報告…</div>
           </div>
           <div id="aipCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+        <div id="wlViewWeekly" style="display:none;flex-direction:column;gap:10px;">
+          <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="home-block-head">
+              <span class="title">📅 AI週報（每週日深度研究）</span>
+              <span id="aiwDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.32);white-space:nowrap;">載入中…</span>
+            </div>
+            <div class="aip-note-box" id="aiwMarketNote">正在載入每週深度三重視角報告…</div>
+          </div>
+          <div id="aiwCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
       </section>
 
@@ -19526,6 +19538,7 @@
   <script>
     (function initAiPicksSubtab() {
       let picksData = null;
+      let weeklyData = null;
       let screenerMap = null;
       let screenerDate = '';
       let screenerLoading = null;
@@ -19534,17 +19547,22 @@
       let activeModalCode = null;
 
       function switchWlView(view) {
-        currentWlView = view === 'picks' ? 'picks' : 'mine';
+        currentWlView = (view === 'picks' || view === 'weekly') ? view : 'mine';
         document.querySelectorAll('#wlSubTabs [data-wlview]').forEach(b => {
           b.classList.toggle('active', b.dataset.wlview === currentWlView);
         });
         const mineEl = document.getElementById('wlViewMine');
         const picksEl = document.getElementById('wlViewPicks');
+        const weeklyEl = document.getElementById('wlViewWeekly');
         if (mineEl) mineEl.style.display = currentWlView === 'mine' ? 'flex' : 'none';
         if (picksEl) picksEl.style.display = currentWlView === 'picks' ? 'flex' : 'none';
+        if (weeklyEl) weeklyEl.style.display = currentWlView === 'weekly' ? 'flex' : 'none';
         if (currentWlView === 'picks') {
           if (!picksData) loadAiPicks();
           else renderAiPicks();
+        } else if (currentWlView === 'weekly') {
+          if (!weeklyData) loadAiWeekly();
+          else renderAiWeekly();
         }
       }
 
@@ -20232,6 +20250,57 @@
         });
       }
 
+      function renderAiWeekly() {
+        if (!weeklyData) return;
+        const badge = document.getElementById('aiwDateBadge');
+        const note = document.getElementById('aiwMarketNote');
+        const listEl = document.getElementById('aiwCardsList');
+        if (badge) badge.textContent = `${weeklyData.updated_date || ''} 週報`;
+        if (note) {
+          note.innerHTML = `<div style="color:#fbbf24;font-weight:800;margin-bottom:2px;">${weeklyData.framework || ''}</div><div>${weeklyData.market_note || ''}</div>`;
+        }
+        if (!listEl) return;
+        const picks = weeklyData.picks || [];
+        listEl.innerHTML = picks.map(p => {
+          const q = getLiveQuoteForCode(p.code, p.ref_price);
+          const col = !q.hasPct ? '#f8fafc' : (q.pct > 0 ? 'var(--up)' : (q.pct < 0 ? 'var(--down)' : '#cbd5e1'));
+          const pctTxt = !q.hasPct ? '--' : `${q.pct > 0 ? '+' : ''}${q.pct.toFixed(2)}%`;
+          const starred = isInWl(p.code);
+          const m = p.metrics || {};
+          return `<div class="aip-list-row" data-aiw-open="${p.code}">
+            <div class="aip-row-left">
+              <div class="aip-nm-row">
+                <span class="aip-nm">${p.name}</span>
+                <span class="aip-cd">${p.code}</span>
+                <span class="aip-tier">${p.tier || ''}</span>
+              </div>
+              <div class="aip-sub-line">入場 ${p.entry_zone || '-'} · PE ${m.pe != null ? m.pe.toFixed(1) + 'x' : '-'} · 殖 ${m.dy != null ? m.dy.toFixed(1) + '%' : '-'} · 營Y ${m.rev_yoy != null ? '+' + m.rev_yoy.toFixed(0) + '%' : '-'}</div>
+            </div>
+            <div class="aip-row-right">
+              <div class="aip-px-col">
+                <div class="aip-px" style="color:${col};">${q.px > 0 ? q.px.toFixed(2) : '--'}</div>
+                <div class="aip-pct" style="color:${col};">${pctTxt}</div>
+              </div>
+              <button class="ind-star-btn ${starred ? 'starred' : ''}" data-aiw-star="${p.code}" type="button" title="加入或移除自選">${starred ? '★' : '☆'}</button>
+              <span class="aip-chev">›</span>
+            </div>
+          </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('[data-aiw-open]').forEach(el => {
+          el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aiwOpen));
+        });
+        listEl.querySelectorAll('[data-aiw-star]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const c = btn.dataset.aiwStar;
+            if (typeof toggleWatchlist === 'function') toggleWatchlist(c);
+            else if (typeof addToWatchlist === 'function') addToWatchlist(c);
+            renderAiWeekly();
+          });
+        });
+      }
+
       async function loadAiPicks() {
         try {
           const r = await fetch('./data/ai_picks.json?t=' + Date.now());
@@ -20241,15 +20310,28 @@
         } catch (e) {}
       }
 
+      async function loadAiWeekly() {
+        try {
+          const r = await fetch('./data/ai_weekly.json?t=' + Date.now());
+          if (!r.ok) return;
+          weeklyData = await r.json();
+          renderAiWeekly();
+        } catch (e) {}
+      }
+
       window.refreshAiPicksLive = function() {
         if (picksData && currentWlView === 'picks') {
           renderAiPicks();
+        }
+        if (weeklyData && currentWlView === 'weekly') {
+          renderAiWeekly();
         }
         if (activeModalCode && document.getElementById('aiPickDetailModal')?.classList.contains('open')) {
           openStockAnalysisModal(activeModalCode);
         }
       };
       setTimeout(loadAiPicks, 400);
+      setTimeout(loadAiWeekly, 650);
       setTimeout(ensureScreenerMap, 1200);
     })();
   </script>
