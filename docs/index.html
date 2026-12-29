@@ -3471,14 +3471,16 @@
 
         <!-- 看板 1：全市場排行榜（漲幅/跌幅/漲速/金額/換手/量比/主力淨額/主買淨額 × 今日~60日） -->
         <div class="tdx-board-card" id="homeRankBoard">
-          <div class="tdx-board-head">
-            <div class="tdx-scroll-tabs" id="rankMktTabs" style="flex:1;">
-              <button class="tdx-tab-pill sm active" data-rmkt="ALL" type="button">全市場</button>
-              <button class="tdx-tab-pill sm" data-rmkt="市" type="button">上市</button>
-              <button class="tdx-tab-pill sm" data-rmkt="櫃" type="button">上櫃</button>
-              <button class="tdx-tab-pill sm" data-rmkt="ETF" type="button">ETF</button>
-            </div>
-            <button class="tdx-more-btn" id="openRankModalBtn" type="button">全部 ›</button>
+          <div class="tdx-board-head" style="margin-bottom:2px;">
+            <span class="tdx-board-title" style="flex-shrink:0;">全市場排行榜</span>
+            <span id="rankDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;margin-left:auto;">--</span>
+            <button class="tdx-more-btn" id="openRankModalBtn" type="button" style="flex-shrink:0;">全部 ›</button>
+          </div>
+          <div class="tdx-scroll-tabs" id="rankMktTabs">
+            <button class="tdx-tab-pill sm active" data-rmkt="ALL" type="button">全市場</button>
+            <button class="tdx-tab-pill sm" data-rmkt="市" type="button">上市</button>
+            <button class="tdx-tab-pill sm" data-rmkt="櫃" type="button">上櫃</button>
+            <button class="tdx-tab-pill sm" data-rmkt="ETF" type="button">ETF</button>
           </div>
           <div class="tdx-scroll-tabs" id="rankMetricTabs">
             <button class="tdx-tab-pill active" data-rboard="up" type="button">漲幅榜</button>
@@ -13141,6 +13143,33 @@
       }
     }
 
+    window.sanitizeLivePct = function(s, px, rawPct, snapDate) {
+      let pct = Number(rawPct);
+      if (!Number.isFinite(pct) || !(px > 0) || !s) return pct;
+      const lastD = s.last_date || (s.dailyBars && s.dailyBars.length ? s.dailyBars[s.dailyBars.length - 1].date : '');
+      const prevC = Number(s.close || s.price || (s.dailyBars && s.dailyBars.length ? s.dailyBars[s.dailyBars.length - 1].close : 0) || 0);
+      if (prevC > 0 && lastD && snapDate && lastD < snapDate) {
+        const calcPct = ((px - prevC) / prevC) * 100;
+        if (Math.abs(pct) > 10.05 || (Math.sign(pct) !== Math.sign(calcPct) && Math.abs(pct - calcPct) > 3)) {
+          pct = Number(calcPct.toFixed(2));
+        }
+      }
+      return pct;
+    };
+
+    window.clampTwMarketTime = function(timeStr) {
+      const m = String(timeStr || '').match(/^(\d{1,2}):(\d{2})/);
+      if (!m) {
+        const nowM = (typeof getTwNowMins === 'function') ? getTwNowMins() : 810;
+        return nowM >= 810
+          ? { time: '13:30', isClosed: true, tag: '盤後' }
+          : { time: `${String(Math.floor(nowM/60)).padStart(2,'0')}:${String(nowM%60).padStart(2,'0')}`, isClosed: false, tag: '盤中' };
+      }
+      const mins = Number(m[1]) * 60 + Number(m[2]);
+      if (mins >= 810) return { time: '13:30', isClosed: true, tag: '盤後' };
+      return { time: `${String(Number(m[1])).padStart(2,'0')}:${m[2]}`, isClosed: false, tag: '盤中' };
+    };
+
     function getStockLatestQuote(s) {
       if (!s) return { close: 0, pct: 0, hasPct: false };
       const _snapQ = window._latestIntradaySnap;
@@ -13150,7 +13179,9 @@
           isValidTodayIntradaySnap(_snapQ, getTwTodayStr())) {
         const lq = _snapQ.quotes[String(s.code)];
         if (Array.isArray(lq) && lq.length >= 2 && Number(lq[0]) > 0 && Number.isFinite(Number(lq[1]))) {
-          return { close: Number(lq[0]), pct: Number(lq[1]), hasPct: true, isLive: true };
+          const px = Number(lq[0]);
+          const pct = window.sanitizeLivePct(s, px, Number(lq[1]), _snapQ.date);
+          return { close: px, pct, hasPct: true, isLive: true };
         }
       }
       if (s._cloudPending && typeof s.change_pct === 'number' && isFinite(s.change_pct)) {
@@ -17728,10 +17759,13 @@
           const liveRows = [];
           Object.entries(_liveRkSnap.quotes).forEach(([code, q]) => {
             if (!Array.isArray(q) || q.length < 2) return;
-            const px = Number(q[0]), pct = Number(q[1]);
-            if (!(px > 0) || !Number.isFinite(pct)) return;
+            const px = Number(q[0]), rawPct = Number(q[1]);
+            if (!(px > 0) || !Number.isFinite(rawPct)) return;
             const s = stockDB[code];
             if (!s || s.isIndex || s.isSector) return;
+            const pct = (typeof window.sanitizeLivePct === 'function')
+              ? window.sanitizeLivePct(s, px, rawPct, _liveRkSnap.date)
+              : rawPct;
             const sec = String(s.sector || '');
             const mkt = (code.startsWith('00') || sec.toUpperCase().includes('ETF')) ? 'ETF' : (s.market || '市');
             if (st.rMkt !== 'ALL' && mkt !== st.rMkt) return;
@@ -17787,6 +17821,22 @@
 
       function renderRankBoard() {
         syncRankTabActive();
+        const badge = document.getElementById('rankDateBadge');
+        if (badge && boardsData) {
+          const liveSnap = getLiveSnapIfValid();
+          const isLiveToday = !!(liveSnap && st.rPd === '1d' && (st.rBoard === 'up' || st.rBoard === 'down'));
+          if (isLiveToday) {
+            const mt = (typeof window.clampTwMarketTime === 'function')
+              ? window.clampTwMarketTime(liveSnap.time)
+              : { time: liveSnap.time || '13:30', isClosed: true, tag: '盤後' };
+            badge.textContent = mt.isClosed
+              ? `${liveSnap.date} 13:30（盤後）`
+              : `${liveSnap.date} ${mt.time}（盤中即時）`;
+          } else {
+            const bdDate = boardsData.date || '';
+            badge.textContent = bdDate ? `${bdDate} 13:30（盤後定稿）` : '盤後定稿';
+          }
+        }
         renderRankRows(document.getElementById('homeRankList'), 8);
         if (document.getElementById('tdxRankModal')?.classList.contains('open')) {
           renderRankRows(document.getElementById('modalRankList'), 0);
@@ -17972,14 +18022,20 @@
 
       function getLiveStockAnoms(snap) {
         if (!snap || !snap.quotes || typeof stockDB !== 'object') return null;
-        const tStr = snap.time || new Date().toTimeString().slice(0, 5);
+        const mt = (typeof window.clampTwMarketTime === 'function')
+          ? window.clampTwMarketTime(snap.time)
+          : { time: '13:30', isClosed: true, tag: '盤後' };
+        const tStr = mt.time;
         const rows = [];
         Object.entries(snap.quotes).forEach(([code, q]) => {
           if (!Array.isArray(q) || q.length < 2) return;
-          const px = Number(q[0]), pct = Number(q[1]);
-          if (!(px > 0) || !Number.isFinite(pct)) return;
+          const px = Number(q[0]), rawPct = Number(q[1]);
+          if (!(px > 0) || !Number.isFinite(rawPct)) return;
           const s = stockDB[code];
           if (!s || s.isIndex || s.isSector || code.startsWith('00')) return;
+          const pct = (typeof window.sanitizeLivePct === 'function')
+            ? window.sanitizeLivePct(s, px, rawPct, snap.date)
+            : rawPct;
           const mkt = s.market || '市';
           if (pct >= 9.5) rows.push({ t: tStr, type: '漲停封板', side: 'up', c: code, n: s.name || code, m: mkt, val: `${px.toFixed(2)} / +${pct.toFixed(2)}%`, score: 1000 + pct });
           else if (pct <= -9.5) rows.push({ t: tStr, type: '跌停觸及', side: 'dn', c: code, n: s.name || code, m: mkt, val: `${px.toFixed(2)} / ${pct.toFixed(2)}%`, score: 950 + Math.abs(pct) });
@@ -18040,12 +18096,18 @@
             const liveC = window._liveIdxCandles && window._liveIdxCandles.TAIEX;
             const liveQ = window._liveIdxQuotes && window._liveIdxQuotes.TAIEX;
             if (Array.isArray(liveC) && liveC.length >= 2) {
-              curveObj = {
-                pts: liveC.map(c => ({ d: String(c.time || c.t || '').slice(0, 5), c: Number(c.close || c.c || 0) })).filter(x => x.c > 0),
-                prevClose: Number((liveQ && liveQ.prevClose) || (marketData && marketData.taiex && marketData.taiex.close) || 0),
-                intraday: true,
-                dayBreaks: []
-              };
+              const livePts = liveC.map(c => Array.isArray(c)
+                ? { d: String(c[0] || '').slice(0, 5), c: Number(c[1] || 0) }
+                : { d: String(c.time || c.t || '').slice(0, 5), c: Number(c.close || c.c || 0) }
+              ).filter(x => x.c > 0 && (!x.d || x.d <= '13:30'));
+              if (livePts.length >= 2) {
+                curveObj = {
+                  pts: livePts,
+                  prevClose: Number((liveQ && liveQ.prevClose) || (marketData && marketData.taiex && marketData.taiex.close) || 0),
+                  intraday: true,
+                  dayBreaks: []
+                };
+              }
             }
           }
           const top = items[0];
@@ -18053,8 +18115,13 @@
           const txtEl = document.getElementById('anomLatestTxt');
           if (top && txtEl) {
             const col = top.pct >= 0 ? 'var(--up)' : 'var(--down)';
+            const anomMt = (isLiveAnom && typeof window.clampTwMarketTime === 'function')
+              ? window.clampTwMarketTime(liveSnap.time)
+              : null;
             const pdLbl = st.aPd === '1d'
-              ? (isLiveAnom ? `${liveSnap.time || ''} 盤中` : `${boardsData.date.slice(5)} 當日`)
+              ? (isLiveAnom && anomMt
+                  ? `${(liveSnap.date || '').slice(5)} ${anomMt.time} ${anomMt.tag}`
+                  : `${boardsData.date.slice(5)} 13:30 盤後`)
               : `近${PD_NAMES[st.aPd]}`;
             txtEl.innerHTML = `${pdLbl} <span style="color:#fff;">${top.name}</span> <span style="color:${col};">${top.tag} ${top.pct > 0 ? '+' : ''}${top.pct.toFixed(2)}%</span>`;
             if (banner) banner.onclick = () => { if (typeof openSectorListModal === 'function') openSectorListModal(top.sector, top.name); };
