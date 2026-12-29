@@ -13304,7 +13304,10 @@
       const _twTodayHm = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
       const _inTradeHm = (typeof isTwTradingHours === 'function') && isTwTradingHours();
       const _eodReadyHm = !!(typeof marketData !== 'undefined' && marketData && marketData.date && _twTodayHm && marketData.date >= _twTodayHm && !_inTradeHm);
-      if (!_eodReadyHm && window._liveSectorSnap && window._latestIntradaySnap && window._latestIntradaySnap.date === _twTodayHm) {
+      const _validSnapHm = (typeof isValidTodayIntradaySnap === 'function')
+        ? isValidTodayIntradaySnap(window._latestIntradaySnap, _twTodayHm)
+        : !!(window._latestIntradaySnap && window._latestIntradaySnap.date === _twTodayHm);
+      if (!_eodReadyHm && window._liveSectorSnap && _validSnapHm) {
         allSecs = Object.entries(window._liveSectorSnap)
           .filter(([sec, info]) => sec && sec !== '其他' && sec !== '匯入' && info && Number(info.count || 0) >= 2 && info.avgPct != null)
           .map(([sec, info]) => ({ name: sec, avgPct: Number(info.avgPct), cnt: Number(info.count) }));
@@ -15828,6 +15831,28 @@
       return mins >= 540 && mins <= 815; // 09:00 ~ 13:35
     }
 
+    function getTwNowMins() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const tw = new Date(utcMs + 8 * 3600000);
+      return tw.getHours() * 60 + tw.getMinutes();
+    }
+
+    function isValidTodayIntradaySnap(snap, twToday) {
+      if (!snap || !snap.date || snap.date !== twToday) return false;
+      if (!isTwTradingDay(twToday)) return false;
+      if (getTwNowMins() < 540) return false; // 09:00 前仍為昨收資料，不得標示今日
+      const rawT = String(snap.time || '').trim();
+      const m = rawT.match(/^(\d{2}):(\d{2})/);
+      if (m) {
+        const snapMins = Number(m[1]) * 60 + Number(m[2]);
+        if (snapMins < 540) return false; // 拒絕 09:00 前的盤前快取快照
+      }
+      const br = snap.breadth || {};
+      const tot = Number(br.total || (Number(br.up || 0) + Number(br.down || 0) + Number(br.flat || 0)));
+      return tot > 0;
+    }
+
     function activeTabId() {
       const p = document.querySelector('.panel.active');
       return p ? p.id : 'panelHome';
@@ -16279,7 +16304,10 @@
       const snapTot = Number(br.total || (Number(br.up || 0) + Number(br.down || 0) + Number(br.flat || 0)));
       const _inTradeNow = (typeof isTwTradingHours === 'function') && isTwTradingHours();
       const _eodReadyToday = !!(!_inTradeNow && eodDate && twToday && eodDate >= twToday);
-      if (_eodReadyToday || !snap || !snap.date || snapTot <= 0 || (snap.date !== twToday && eodDate && snap.date < eodDate)) {
+      const _snapValidToday = (typeof isValidTodayIntradaySnap === 'function')
+        ? isValidTodayIntradaySnap(snap, twToday)
+        : (snap && snap.date === twToday && snapTot > 0);
+      if (_eodReadyToday || !_snapValidToday) {
         const instKlReset = document.querySelector('#kpiInst .kl');
         if (instKlReset) instKlReset.textContent = '主力淨額';
         if (tb && eodDate) {
@@ -16410,7 +16438,8 @@
         const twToday = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
         const _inTradeL = (typeof isTwTradingHours === 'function') && isTwTradingHours();
         const _eodDateL = (typeof marketData !== 'undefined' && marketData && marketData.date) ? String(marketData.date) : '';
-        if (!_inTradeL && _eodDateL && twToday && _eodDateL >= twToday) {
+        const _preMarketOrClosed = (typeof isTwTradingDay === 'function' && !isTwTradingDay(twToday)) || (typeof getTwNowMins === 'function' && getTwNowMins() < 540);
+        if (_preMarketOrClosed || (!_inTradeL && _eodDateL && twToday && _eodDateL >= twToday)) {
           window._latestIntradaySnap = null;
           window._liveSectorSnap = null;
           if (typeof applyIntradaySnapshotToMainCard === 'function') applyIntradaySnapshotToMainCard();
@@ -16427,7 +16456,7 @@
             const dW = await rW.json();
             const bW = (dW && dW.breadth) ? dW.breadth : {};
             const tW = Number(bW.total || (Number(bW.up || 0) + Number(bW.down || 0) + Number(bW.flat || 0)));
-            if (dW && dW.ok && dW.date === twToday && tW > 0) snap = dW;
+            if (dW && dW.ok && tW > 0 && isValidTodayIntradaySnap(dW, twToday)) snap = dW;
           }
         } catch (_) {}
         // 2) Fallback: static GitHub Pages intraday_snapshot.json
@@ -16437,7 +16466,7 @@
             const dF = await resp.json();
             const bF = (dF && dF.breadth) ? dF.breadth : {};
             const tF = Number(bF.total || (Number(bF.up || 0) + Number(bF.down || 0) + Number(bF.flat || 0)));
-            if (dF && dF.date === twToday && tF > 0) snap = dF;
+            if (dF && tF > 0 && isValidTodayIntradaySnap(dF, twToday)) snap = dF;
           }
         }
         if (!snap) return;
