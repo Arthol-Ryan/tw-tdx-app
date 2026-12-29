@@ -7652,13 +7652,36 @@
         _compactSrcBg = 'rgba(125,211,252,0.12)';
       }
       const bars = getBarsForTimeframe(s, '1d', isAdjusted);
-      const last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
+      let last = bars[bars.length - 1] || { open: s.price || 0, high: s.price || 0, low: s.price || 0, close: s.price || 0, volume: 0 };
       const prev = bars.length > 1 ? bars[bars.length - 2] : last;
-      const prevCloseVal = (s._livePrevClose > 0 && s._livePrevCloseDate && last.date === s._livePrevCloseDate)
+      let prevCloseVal = (s._livePrevClose > 0 && s._livePrevCloseDate && last.date === s._livePrevCloseDate)
         ? s._livePrevClose
         : prev.close;
-      const diff = last.close - prevCloseVal;
-      const pct = prevCloseVal ? (diff / prevCloseVal * 100) : 0;
+      let diff = last.close - prevCloseVal;
+      let pct = prevCloseVal ? (diff / prevCloseVal * 100) : 0;
+      // 若當日已開盤且即時快照已有今日報價，但個股 dailyBars 尚未補上今日，立即以即時快照顯示今日價格與漲跌（絕不閃現昨日）
+      const _hdrSnap = window._latestIntradaySnap;
+      if (_hdrSnap && _hdrSnap.quotes && !s.isIndex && !s.isSector &&
+          typeof isValidTodayIntradaySnap === 'function' && isValidTodayIntradaySnap(_hdrSnap, _twNowD) &&
+          (!last.date || last.date < _hdrSnap.date)) {
+        const _hq = _hdrSnap.quotes[String(s.code)];
+        if (Array.isArray(_hq) && _hq.length >= 2 && Number(_hq[0]) > 0 && Number.isFinite(Number(_hq[1]))) {
+          const _hpx = Number(_hq[0]);
+          const _hpct = (typeof window.sanitizeLivePct === 'function')
+            ? window.sanitizeLivePct(s, _hpx, Number(_hq[1]), _hdrSnap.date)
+            : Number(_hq[1]);
+          prevCloseVal = last.close > 0 ? last.close : (_hpx / (1 + _hpct / 100));
+          last = { ...last, date: _hdrSnap.date, close: _hpx };
+          diff = _hpx - prevCloseVal;
+          pct = _hpct;
+          const _hmt = (typeof window.clampTwMarketTime === 'function')
+            ? window.clampTwMarketTime(_hdrSnap.time)
+            : { time: '13:30', isClosed: true, tag: '盤後' };
+          _compactSrcTxt = `${_hdrSnap.date.slice(5)} ${_hmt.time}${_hmt.isClosed ? '' : '●'}`;
+          _compactSrcCol = _hmt.isClosed ? '#7dd3fc' : '#2dd4bf';
+          _compactSrcBg = _hmt.isClosed ? 'rgba(125,211,252,0.12)' : 'rgba(45,212,191,0.12)';
+        }
+      }
       const cls = diff >= 0 ? 'up' : 'down';
       const volAvg5 = bars.slice(-6, -1).reduce((a, b) => a + (b.volume || 0), 0) / Math.max(1, Math.min(5, bars.length - 1));
       const volRatio = volAvg5 > 0 ? (last.volume / volAvg5) : 1;
@@ -13703,7 +13726,8 @@
         const _diff = (q.hasPct && q.close > 0 && (100 + q.pct) !== 0) ? (q.close * q.pct / (100 + q.pct)) : null; const _diffTxt = _diff != null ? ((_diff >= 0 ? '+' : '') + _diff.toFixed(2)) : ''; const pctTxt = q.hasPct ? ((_diffTxt ? _diffTxt + ' ' : '') + '(' + (q.pct > 0 ? '+' : '') + q.pct.toFixed(2) + '%)') : '-';
         // 當日分時小折線圖：盤中只畫「今日」即時走勢（依 09:00–13:30 比例推進），絕不混用昨日舊曲線
         const _twTodayW = (typeof getTwTodayStr === 'function') ? getTwTodayStr() : '';
-        const _inTradeW = (typeof isTwTradingHours === 'function') && isTwTradingHours();
+        const _inTradeW = ((typeof isTwTradingHours === 'function') && isTwTradingHours()) ||
+          ((typeof isTwMarketDayStarted === 'function') && isTwMarketDayStarted() && !!window._latestIntradaySnap);
         const _twNowW = new Date(Date.now() + 8 * 3600000);
         const _curMinW = Math.max(1, Math.min(270, _twNowW.getUTCHours() * 60 + _twNowW.getUTCMinutes() - 540));
         let _spPairs = []; // [[minIdx (0..270), price], ...]
@@ -17780,6 +17804,15 @@
             list = liveRows.slice(0, 60);
           }
         }
+        // 嚴格防混用：當日已開盤（有今日即時快照）且選「今日」，若盤後定稿尚未為今日日期，絕不回退顯示昨日榜單
+        if (!list && _liveRkSnap && st.rPd === '1d' && boardsData.date && boardsData.date < _liveRkSnap.date) {
+          const bName = BOARD_NAMES[st.rBoard] || '此榜單';
+          container.innerHTML = `<div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:16px 10px;line-height:1.6;">
+            <div style="color:#7dd3fc;font-weight:700;margin-bottom:3px;">${_liveRkSnap.date}「${bName}」待今日盤後資料公布</div>
+            <div>為避免混用昨日（${boardsData.date}）數據，此榜單將於今日盤後定稿更新；目前即時可查看「漲幅榜／跌幅榜」，或切換 3日～60日。</div>
+          </div>`;
+          return;
+        }
         if (!list) list = ((boardsData.rankings[st.rPd] || {})[st.rBoard] || []).filter(r => st.rMkt === 'ALL' || r.m === st.rMkt);
         const rows = limit ? list.slice(0, limit) : list;
         if (!rows.length) {
@@ -17824,14 +17857,17 @@
         const badge = document.getElementById('rankDateBadge');
         if (badge && boardsData) {
           const liveSnap = getLiveSnapIfValid();
-          const isLiveToday = !!(liveSnap && st.rPd === '1d' && (st.rBoard === 'up' || st.rBoard === 'down'));
-          if (isLiveToday) {
+          const isTodayLiveAvail = !!(liveSnap && st.rPd === '1d');
+          const isLiveBoard = (st.rBoard === 'up' || st.rBoard === 'down');
+          if (isTodayLiveAvail && isLiveBoard) {
             const mt = (typeof window.clampTwMarketTime === 'function')
               ? window.clampTwMarketTime(liveSnap.time)
               : { time: liveSnap.time || '13:30', isClosed: true, tag: '盤後' };
             badge.textContent = mt.isClosed
-              ? `${liveSnap.date} 13:30（盤後）`
+              ? `${liveSnap.date} 13:30（盤後即時）`
               : `${liveSnap.date} ${mt.time}（盤中即時）`;
+          } else if (isTodayLiveAvail && boardsData.date && boardsData.date < liveSnap.date) {
+            badge.textContent = `${liveSnap.date} 待今日盤後`;
           } else {
             const bdDate = boardsData.date || '';
             badge.textContent = bdDate ? `${bdDate} 13:30（盤後定稿）` : '盤後定稿';
@@ -18190,35 +18226,82 @@
       function renderLimitUpBoard() {
         if (!boardsData || !boardsData.limitUp) return;
         const lu = boardsData.limitUp;
-        const hd = document.getElementById('luHeadSummary');
-        if (hd) hd.innerHTML = `最高板 <span style="color:#fbbf24;">${lu.maxBoard}連板</span>　首板 <span style="color:#fbbf24;">${lu.firstBoardCnt}家</span>`;
         const _luLive = getLiveSnapIfValid();
-        const _curLuCnt = (_luLive && _luLive.breadth && _luLive.breadth.limitUp != null) ? _luLive.breadth.limitUp : lu.luCnt;
-        const _curLdCnt = (_luLive && _luLive.breadth && _luLive.breadth.limitDown != null) ? _luLive.breadth.limitDown : lu.ldCnt;
+        const _isTodayPendingEod = !!(_luLive && boardsData.date && boardsData.date < _luLive.date);
+        let _curLuCnt = lu.luCnt, _curLdCnt = lu.ldCnt, _liveLuStocks = [];
+        if (_luLive && _luLive.quotes && typeof stockDB === 'object') {
+          let luC = 0, ldC = 0;
+          Object.entries(_luLive.quotes).forEach(([code, q]) => {
+            if (!Array.isArray(q) || q.length < 2) return;
+            const px = Number(q[0]), rawPct = Number(q[1]);
+            const s = stockDB[code];
+            if (!s || s.isIndex || s.isSector || code.startsWith('00')) return;
+            const pct = (typeof window.sanitizeLivePct === 'function')
+              ? window.sanitizeLivePct(s, px, rawPct, _luLive.date)
+              : rawPct;
+            if (pct >= 9.5) { luC++; _liveLuStocks.push({ c: code, n: s.name || code, pct }); }
+            else if (pct <= -9.5) { ldC++; }
+          });
+          _curLuCnt = luC;
+          _curLdCnt = ldC;
+          _liveLuStocks.sort((a, b) => b.pct - a.pct);
+        }
+        const _luMt = (_luLive && typeof window.clampTwMarketTime === 'function')
+          ? window.clampTwMarketTime(_luLive.time)
+          : { time: '13:30', isClosed: true, tag: '盤後' };
+
+        const hd = document.getElementById('luHeadSummary');
+        if (hd) {
+          if (_isTodayPendingEod) {
+            hd.innerHTML = `${_luLive.date.slice(5)} ${_luMt.time} ${_luMt.tag} · 漲停 <span style="color:#fbbf24;">${_curLuCnt}家</span>`;
+          } else {
+            hd.innerHTML = `最高板 <span style="color:#fbbf24;">${lu.maxBoard}連板</span>　首板 <span style="color:#fbbf24;">${lu.firstBoardCnt}家</span>`;
+          }
+        }
         const cEl = document.getElementById('luKpiCnt');
-        if (cEl) cEl.innerHTML = `<span style="color:var(--up);">${_curLuCnt}</span> : <span style="color:var(--down);">${_curLdCnt}</span>${_luLive ? ' <span style="font-size:0.56rem;color:#7dd3fc;">即時</span>' : ''}`;
+        if (cEl) cEl.innerHTML = `<span style="color:var(--up);">${_curLuCnt}</span> : <span style="color:var(--down);">${_curLdCnt}</span>${_luLive ? ` <span style="font-size:0.56rem;color:#7dd3fc;">${_luMt.isClosed ? '今日' : '即時'}</span>` : ''}`;
         const sEl = document.getElementById('luKpiSeal');
-        if (sEl) sEl.textContent = `${Number(lu.sealRate).toFixed(2)}%`;
+        if (sEl) sEl.textContent = _isTodayPendingEod ? '待盤後' : `${Number(lu.sealRate).toFixed(2)}%`;
         const rEl = document.getElementById('luKpiPrevRet');
         if (rEl) {
-          rEl.textContent = `${lu.prevRet > 0 ? '+' : ''}${Number(lu.prevRet).toFixed(2)}%`;
-          rEl.style.color = pctColor(lu.prevRet);
+          if (_isTodayPendingEod) {
+            rEl.textContent = '待盤後';
+            rEl.style.color = '#94a3b8';
+          } else {
+            rEl.textContent = `${lu.prevRet > 0 ? '+' : ''}${Number(lu.prevRet).toFixed(2)}%`;
+            rEl.style.color = pctColor(lu.prevRet);
+          }
         }
         const t2 = document.getElementById('luT2Info');
         const t3 = document.getElementById('luT3Info');
         const th = document.getElementById('luTHighInfo');
-        if (t2) t2.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t2.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t2.rate}%</b>`;
-        if (t3) t3.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t3.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t3.rate}%</b>`;
-        if (th) th.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.high.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.high.rate}%</b>`;
+        if (_isTodayPendingEod) {
+          if (t2) t2.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
+          if (t3) t3.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
+          if (th) th.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
+        } else {
+          if (t2) t2.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t2.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t2.rate}%</b>`;
+          if (t3) t3.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t3.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t3.rate}%</b>`;
+          if (th) th.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.high.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.high.rate}%</b>`;
+        }
 
         const grid = document.getElementById('luTopStreaksGrid');
         if (grid) {
-          grid.innerHTML = (lu.topStreaks || []).map(x => `
-            <div class="tdx-lu-stk" data-jcode="${x.c}">
-              <div style="font-size:0.78rem;font-weight:800;color:#f8fafc;">${x.n}</div>
-              <span class="tdx-mini-tag">${x.streak >= 2 ? x.streak + '連板' : '首板'}</span>
-            </div>
-          `).join('');
+          if (_isTodayPendingEod) {
+            grid.innerHTML = _liveLuStocks.slice(0, 6).map(x => `
+              <div class="tdx-lu-stk" data-jcode="${x.c}">
+                <div style="font-size:0.78rem;font-weight:800;color:#f8fafc;">${x.n}</div>
+                <span class="tdx-mini-tag">今日漲停</span>
+              </div>
+            `).join('') || '<div style="grid-column:1/-1;font-size:0.72rem;color:#94a3b8;text-align:center;padding:8px;">今日尚無漲停個股</div>';
+          } else {
+            grid.innerHTML = (lu.topStreaks || []).map(x => `
+              <div class="tdx-lu-stk" data-jcode="${x.c}">
+                <div style="font-size:0.78rem;font-weight:800;color:#f8fafc;">${x.n}</div>
+                <span class="tdx-mini-tag">${x.streak >= 2 ? x.streak + '連板' : '首板'}</span>
+              </div>
+            `).join('');
+          }
           grid.querySelectorAll('[data-jcode]').forEach(el => el.addEventListener('click', () => jumpStock(el.dataset.jcode)));
         }
 
@@ -18301,7 +18384,12 @@
       function renderDtBoard() {
         if (!boardsData || !boardsData.dragonTiger) return;
         const dEl = document.getElementById('dtDateBadge');
-        if (dEl) dEl.textContent = boardsData.date;
+        if (dEl) {
+          const _dtLive = getLiveSnapIfValid();
+          dEl.textContent = (_dtLive && boardsData.date && boardsData.date < _dtLive.date)
+            ? `${boardsData.date} 盤後法人（今日待公布）`
+            : `${boardsData.date} 盤後法人`;
+        }
         document.querySelectorAll('#dtModeTabs [data-dtmode]').forEach(b => b.classList.toggle('active', b.dataset.dtmode === st.dtMode));
         const list = (boardsData.dragonTiger[st.dtMode] || []).slice(0, 6);
         const grid = document.getElementById('dtPreviewGrid');
