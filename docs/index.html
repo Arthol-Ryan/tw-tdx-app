@@ -12234,14 +12234,14 @@
         const qRows = qList.map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm ?? '-'}</td><td>${q.om ?? '-'}</td><td>${q.roe ?? '-'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
         const rRows = rList.map(r => `<tr><td>${r.m}</td><td>${r.rev}</td><td class="${(r.mom || 0) >= 0 ? 'up' : 'down'}">${r.mom !== undefined ? ((r.mom >= 0 ? '+' : '') + r.mom + '%') : '-'}</td><td class="${(r.yoy || 0) >= 0 ? 'up' : 'down'}">${r.yoy !== undefined ? ((r.yoy >= 0 ? '+' : '') + r.yoy + '%') : '-'}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted)">暫無月營收資料</td></tr>';
         box.innerHTML = `
-          <div class="kpi-grid fin-kpi-two">
-            <div class="kpi"><div class="lbl">近四季 EPS</div><div class="val">${s.eps || '-'}</div></div>
-            <div class="kpi"><div class="lbl">資料期間</div><div class="val">${qList.length} 季 / ${rList.length} 月</div></div>
+          <div class="kpi-grid fin-kpi-two" style="margin-bottom:6px;gap:6px;">
+            <div class="kpi" style="padding:5px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;"><div class="lbl" style="margin:0;font-size:0.70rem;">近四季 EPS</div><div class="val" style="margin:0;font-size:0.96rem;">${s.eps || '-'}</div></div>
+            <div class="kpi" style="padding:5px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;"><div class="lbl" style="margin:0;font-size:0.70rem;">資料期間</div><div class="val" style="margin:0;font-size:0.90rem;">${qList.length}季/${rList.length}月</div></div>
           </div>
-          <div class="chip-chart-box" style="height:185px;margin-bottom:10px;">
+          <div class="chip-chart-box" style="height:145px;margin-bottom:6px;padding:4px 6px;">
             <canvas id="epsBarCanvas"></canvas>
           </div>
-          <div class="chip-chart-box" style="height:185px;margin-bottom:10px;">
+          <div class="chip-chart-box" style="height:145px;margin-bottom:8px;padding:4px 6px;">
             <canvas id="revBarCanvas"></canvas>
           </div>
           <div class="tbl-wrap" style="margin-bottom:8px;"><table>
