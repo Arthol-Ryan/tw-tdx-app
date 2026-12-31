@@ -6078,6 +6078,66 @@
       return { fused, tdccBase, instAdj, ma20, validCount, hasTdcc, totalLots };
     }
 
+    // 每日自動迭代的天眼合流Pro 參數（由 sync_shioaji.yml 跑完 L2 後自動優化產出）
+    window._tianyanComboParams = window._tianyanComboParams || null;
+    (function loadTianyanComboParams() {
+      fetch(`data/tianyan_combo_params.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (d && d.params) {
+            window._tianyanComboParams = d;
+            if (typeof renderChart === 'function') renderChart();
+          }
+        }).catch(() => {});
+    })();
+
+    // 升級版「資金成本線」（扣當沖淨量 + 3x 20日均量防爆量毛刺；8/21/60/260 + M0=500）
+    function computeCostLines(bars) {
+      const n = (bars || []).length;
+      const netVols = new Array(n).fill(0);
+      const jjs = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        const b = bars[i] || {};
+        const o = Number(b.open || 0), h = Number(b.high || 0), l = Number(b.low || 0), c = Number(b.close || 0);
+        if (!(c > 0)) continue;
+        jjs[i] = (o > 0 && h > 0 && l > 0) ? (o + h + l + c) / 4 : c;
+        const v = Number(b.volume || 0), dtv = Number(b.dayTradeVol || 0);
+        const nv = (dtv > 0 && dtv < v * 0.98) ? (v - dtv) : v;
+        netVols[i] = Math.max(0, nv);
+      }
+      const capVols = new Array(n).fill(0);
+      let runSum = 0;
+      for (let i = 0; i < n; i++) {
+        runSum += netVols[i];
+        if (i >= 20) runSum -= netVols[i - 20];
+        const ma20 = runSum / Math.min(i + 1, 20);
+        capVols[i] = ma20 > 0 ? Math.min(netVols[i], ma20 * 3) : netVols[i];
+      }
+      const calcDmaCost = (period) => {
+        const a = 1 / period + 1 / 500;
+        const out = new Array(n).fill(null);
+        let num = null, den = null;
+        for (let i = 0; i < n; i++) {
+          const jj = jjs[i], w = capVols[i] * jj;
+          if (!(jj > 0)) continue;
+          if (!(w > 0)) {
+            if (num !== null && den > 0) out[i] = num / den;
+            continue;
+          }
+          if (num === null) { num = jj * w; den = w; }
+          else { num = a * (jj * w) + (1 - a) * num; den = a * w + (1 - a) * den; }
+          if (den > 0) out[i] = num / den;
+        }
+        return out;
+      };
+      return {
+        cost8: calcDmaCost(8),
+        cost21: calcDmaCost(21),
+        cost60: calcDmaCost(60),
+        cost260: calcDmaCost(260)
+      };
+    }
+
     function computeTianyanComboSeries(stock, allBars, bigMin, smallMax, proMode = false) {
       const n = (allBars || []).length;
       const ib = computeInstBigSeries(stock, allBars, bigMin, smallMax);
@@ -6123,11 +6183,24 @@
           if (v > 0 && dtv > 0) { dtSum += Math.min(1, dtv / v); dtCnt++; }
         }
       }
+      const _opt = (window._tianyanComboParams && window._tianyanComboParams.params) ? window._tianyanComboParams.params : {};
+      const _p = {
+        trendMode: _opt.trendMode || 'e36_and_cost21',
+        requireIb: _opt.requireIb !== undefined ? !!_opt.requireIb : true,
+        useTaiexFilter: _opt.useTaiexFilter !== undefined ? !!_opt.useTaiexFilter : true,
+        hardSL: Number(_opt.hardSL || 0.08),
+        trailArm: Number(_opt.trailArm || 0.18),
+        trailDrop: Number(_opt.trailDrop || 0.12),
+        highDtThresh: Number(_opt.highDtThresh || 48),
+        partialDivDrop: Number(_opt.partialDivDrop || 0.78),
+        exitCostBreak: _opt.exitCostBreak !== undefined ? !!_opt.exitCostBreak : false
+      };
+      const costLines = computeCostLines(allBars);
       const avgDtPct = dtCnt > 0 ? +(dtSum / dtCnt * 100).toFixed(1) : 0;
-      const highDtShield = proMode && (avgDtPct >= 48);
+      const highDtShield = (avgDtPct >= _p.highDtThresh);
 
       // 狀態碼: 0=空手觀望, 1=潛伏收籌, 2=共振主升(全倉), 3=高檔警戒/半倉鎖利(50%倉)
-      // 事件碼: 'B'=買進共振(100%), 'H'=Pro頂背離先減半鎖利(剩50%), 'W'=波段版頂背離警戒, 'S'=全數清倉賣出
+      // 事件碼: 'B'=買進共振(100%), 'H'=頂背離先減半鎖利(剩50%), 'S'=全數清倉賣出
       const state = new Array(n).fill(0);
       const events = new Array(n).fill(null);
       const posSize = new Array(n).fill(0);
@@ -6147,19 +6220,22 @@
         if (hasTaiexFilter && dtStr && Object.prototype.hasOwnProperty.call(taiexBullMap, dtStr)) {
           lastKnownTaiexBull = taiexBullMap[dtStr];
         }
-        const mktBull = (!hasTaiexFilter) ? true : lastKnownTaiexBull;
+        const mktBull = (!_p.useTaiexFilter || !hasTaiexFilter) ? true : lastKnownTaiexBull;
 
         const ibV = ib.fused[i], ibM = ib.ma20[i];
         const chV = ch.level[i], chM = ch.ma20[i];
         const tyV = ty.ty[i], tyM = ty.ma20[i];
         const e12 = ema12[i], e36 = ema36[i];
+        const c8 = costLines.cost8[i], c21 = costLines.cost21[i];
 
         const ibUp = (ibV !== null && ibM !== null && ibV > ibM);
         const chUp = (chV !== null && chM !== null && chV > chM);
         const tyUp = (tyV !== null && tyM !== null && tyV > tyM);
         const e36Up = (e36 !== null && c > e36);
         const bullAlign = (e12 !== null && e36 !== null && c > e12 && e12 > e36);
-        flags[i] = { ibUp, chUp, tyUp, e36Up, bullAlign, mktBull };
+        const cost21Up = (c21 !== null && c > c21);
+        const costAlign = (c21 !== null && c8 !== null && c > c21 && c8 >= c21);
+        flags[i] = { ibUp, chUp, tyUp, e36Up, bullAlign, cost21Up, costAlign, mktBull };
 
         if (chV === null || chM === null || tyV === null || tyM === null || e36 === null) {
           state[i] = ibUp ? 1 : 0;
@@ -6168,9 +6244,13 @@
         }
 
         if (pos === 0) {
-          const hasIbOrFallback = ib.validCount > 0 ? ibUp : true;
-          // 兩版皆啟用大盤濾網；波段版額外要求 EMA12>EMA36 多頭排列
-          const trendOk = proMode ? e36Up : bullAlign;
+          const hasIbOrFallback = (_p.requireIb && ib.validCount > 0) ? ibUp : true;
+          let trendOk = e36Up;
+          if (_p.trendMode === 'cost21') trendOk = cost21Up;
+          else if (_p.trendMode === 'e36_and_cost21') trendOk = e36Up && cost21Up;
+          else if (_p.trendMode === 'cost_align') trendOk = costAlign;
+          else if (_p.trendMode === 'bull_and_cost21') trendOk = bullAlign && cost21Up;
+
           if (mktBull && hasIbOrFallback && chUp && tyUp && trendOk && (i - lastExitIdx >= 3)) {
             pos = 1.0;
             entryPrice = c;
@@ -6188,11 +6268,11 @@
             ch.level[i - 1] < ch.ma20[i - 1] && ty.ty[i - 1] < ty.ma20[i - 1]);
           const doubleDead2D = (!chUp && !tyUp && prevDoubleDead);
           const trendBreak = (!chUp && !e36Up);
+          const costBreak = (_p.exitCostBreak && !chUp && c21 !== null && c < c21);
 
-          // 硬止損與高檔移動停利（全市場 234 檔驗證最優參數：Pro 8%/12%，波段版 9%/14%）
-          const hardSL = entryPrice > 0 && c <= entryPrice * (proMode ? 0.92 : 0.91);
-          const trailTP = entryPrice > 0 && peakPrice >= entryPrice * 1.18 && ddFromPeak >= (proMode ? 0.12 : 0.14);
-          const chipExit = highDtShield ? trendBreak : (doubleDead2D || trendBreak);
+          const hardSL = entryPrice > 0 && c <= entryPrice * (1 - _p.hardSL);
+          const trailTP = entryPrice > 0 && peakPrice >= entryPrice * (1 + _p.trailArm) && ddFromPeak >= _p.trailDrop;
+          const chipExit = highDtShield ? (trendBreak || costBreak) : (doubleDead2D || trendBreak || costBreak);
 
           if (hardSL || trailTP || chipExit) {
             pos = 0;
@@ -6201,7 +6281,6 @@
             events[i] = 'S';
             state[i] = 0;
           } else {
-            // 高檔頂背離偵測：獲利 > 18%，股價逼近/創20日高(>=98%)，但水位低於近20日最高水位78%且轉折向下
             if (entryPrice > 0 && c / entryPrice > 1.18 && (i - lastWarnIdx >= 6) && i >= 20) {
               let hiP20 = 0, hiCh20 = -1e9;
               for (let j = i - 19; j <= i; j++) {
@@ -6210,12 +6289,10 @@
                 if (ch.level[j] !== null && ch.level[j] > hiCh20) hiCh20 = ch.level[j];
               }
               const chPrev = ch.level[i - 1];
-              if (hiP20 > 0 && c >= hiP20 * 0.98 && hiCh20 > 1.5 && chV < hiCh20 * 0.78 && chPrev !== null && chV < chPrev) {
-                if (proMode && pos > 0.5) {
+              if (hiP20 > 0 && c >= hiP20 * 0.98 && hiCh20 > 1.5 && chV < hiCh20 * _p.partialDivDrop && chPrev !== null && chV < chPrev) {
+                if (pos > 0.5) {
                   pos = 0.5;
-                  events[i] = 'H'; // Pro 版先減碼 50% 鎖利
-                } else {
-                  events[i] = 'W';
+                  events[i] = 'H';
                 }
                 lastWarnIdx = i;
               }
@@ -6226,7 +6303,7 @@
         posSize[i] = pos;
       }
 
-      return { ib, ch, ty, ema12, ema36, state, events, posSize, flags, avgDtPct, highDtShield, hasTaiexFilter, validDays: ch.validDays };
+      return { ib, ch, ty, ema12, ema36, costLines, params: _p, state, events, posSize, flags, avgDtPct, highDtShield, hasTaiexFilter: hasTaiexFilter && _p.useTaiexFilter, validDays: ch.validDays };
     }
 
     function isScreenerEtf(code, market, sector) {
@@ -6472,7 +6549,8 @@
       const e12 = computeEMAArray(C, P.macdFast), e26 = computeEMAArray(C, P.macdSlow);
       const DIF = e12.map((v, i) => v - e26[i]), DEA = computeEMAArray(DIF, P.macdSig), OSC = DIF.map((v, i) => v - DEA[i]);
       const rsi6 = computeRSIArray(C, P.rsi1), rsi12 = computeRSIArray(C, P.rsi2), rsi24 = computeRSIArray(C, P.rsi3);
-      return { emas, ma5, ma10, ma20, ma60, bollMid, bollUp, bollLo, sar, sarUp, volMa5, volMa10, volMa20, K, D, J, skdjK, skdjD, DIF, DEA, OSC, rsi6, rsi12, rsi24 };
+      const { cost8, cost21, cost60, cost260 } = computeCostLines(bars);
+      return { emas, ma5, ma10, ma20, ma60, cost8, cost21, cost60, cost260, bollMid, bollUp, bollLo, sar, sarUp, volMa5, volMa10, volMa20, K, D, J, skdjK, skdjD, DIF, DEA, OSC, rsi6, rsi12, rsi24 };
     }
 
     // =====================================================
@@ -7009,9 +7087,15 @@
     let isAdjusted = true;
 
     // 主圖與可變數量副圖（1～5 個）各自獨立選擇狀態
-    const DEFAULT_SUB_SLOTS = ['VOL', 'MACD', 'SKDJ', 'TIANYAN', 'INST_BIG'];
+    const DEFAULT_SUB_SLOTS = ['VOL_STACK', 'MACD', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'];
     const SUB_COUNT_KEY = 'tw_tdx_sub_count_v2';
-    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v2';
+    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v3';
+    function normalizeSubSlotId(id) {
+      if (id === 'TIANYAN' || id === 'TIANYAN_RAW') return 'TIANYAN_NETDT';
+      if (id === 'TIANYAN_CHIP_GROSS') return 'TIANYAN_CHIP';
+      if (id === 'TIANYAN_COMBO') return 'TIANYAN_COMBO_PRO';
+      return id;
+    }
     let mainIndId = 'builtin_vegas';
     let subChartCount = (() => {
       try {
@@ -7024,7 +7108,7 @@
       try {
         const arr = JSON.parse(localStorage.getItem(SUB_SLOTS_KEY) || 'null');
         if (Array.isArray(arr) && arr.length >= 1) {
-          return DEFAULT_SUB_SLOTS.map((d, i) => arr[i] || d);
+          return DEFAULT_SUB_SLOTS.map((d, i) => normalizeSubSlotId(arr[i] || d));
         }
       } catch (e) {}
       return DEFAULT_SUB_SLOTS.slice();
@@ -7116,7 +7200,8 @@
       const isFsSub = target.startsWith('fs');
       const items = isMain
         ? [
-            { id: 'builtin_vegas', name: '維加斯 8EMA' },
+            { id: 'builtin_vegas', name: '維佳斯通道 8EMA' },
+            { id: 'builtin_cost_ma', name: '資金成本線 (扣當沖·防爆量)' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
             { id: 'builtin_ma', name: '經典均線 MA' },
             { id: 'builtin_sar', name: 'SAR 拋物線' },
@@ -7147,13 +7232,9 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
-              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (8%止損·12%移停·分批·防洗·大盤)' },
-              { id: 'TIANYAN_COMBO', name: '★ 天眼波段合流 (多頭排列·大盤濾網·9%止損·14%移停)' },
-              { id: 'TIANYAN', name: '加權天眼 (舊·總額加權+均20)' },
-              { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖 (新·留倉加權+均20)' },
-              { id: 'TIANYAN_RAW', name: '天眼原版 (金額60日累加)' },
-              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (新·自由流通淨換手DMA)' },
-              { id: 'TIANYAN_CHIP_GROSS', name: '天眼籌碼-總換手 (舊·總股本總換手DMA)' },
+              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日L2多因子自進化)' },
+              { id: 'TIANYAN_NETDT', name: '天眼扣沖 (留倉加權L2+均20)' },
+              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (自由流通淨換手DMA)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -9452,6 +9533,7 @@
       if (!chartCfg.indNoAffectAxis) {
         if (mainIndId === 'builtin_vegas') EMA_CONFIG.forEach(ec => { if (ec.on) expandRange(bi.emas[ec.period]); });
         else if (mainIndId === 'builtin_boll') { expandRange(bi.bollUp); expandRange(bi.bollLo); }
+        else if (mainIndId === 'builtin_cost_ma') { [bi.cost8, bi.cost21, bi.cost60, bi.cost260].forEach(expandRange); }
         else if (mainIndId === 'builtin_ma') { [bi.ma5, bi.ma10, bi.ma20, bi.ma60].forEach(expandRange); }
         else if (customMainRes?.ok) { Object.values(customMainRes.lines).forEach(expandRange); }
       }
@@ -9562,9 +9644,19 @@
           drawPriceLine(bi.emas[ec.period], ec.color, ec.period >= 144 ? 1.3 : 1.05);
         });
         mainLegend += EMA_CONFIG.filter(e => e.on).map(e => `<span style="color:${e.color}">E${e.period}:${bi.emas[e.period][gIdx].toFixed(1)}${arrArrowHtml(bi.emas[e.period], gIdx)}</span>`).join('');
+      } else if (mainIndId === 'builtin_cost_ma') {
+        [[bi.cost8, '#22d3ee', '成本8'], [bi.cost21, '#e879f9', '成本21'], [bi.cost60, '#22c55e', '成本60'], [bi.cost260, '#3b82f6', '成本260']].forEach(([a, c, lb]) => {
+          drawLine(a, c, lb === '成本21' ? 1.3 : 1.05);
+          if (a[gIdx] != null && isFinite(a[gIdx])) mainLegendParts.push([`${lb}:${a[gIdx].toFixed(1)}`, c]);
+        });
       } else if (mainIndId === 'builtin_boll') {
         drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.bollMid, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
         mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.bollMid[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollMid, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
+      } else if (mainIndId === 'builtin_cost_ma') {
+        [[bi.cost8, '#22d3ee', '成本8'], [bi.cost21, '#e879f9', '成本21'], [bi.cost60, '#22c55e', '成本60'], [bi.cost260, '#3b82f6', '成本260']].forEach(([a, c, lb]) => {
+          drawPriceLine(a, c, lb === '成本21' ? 1.35 : 1.15);
+          mainLegend += `<span style="color:${c}">${lb}:${a[gIdx]?.toFixed(1) ?? '-'}${arrArrowHtml(a, gIdx)}</span>`;
+        });
       } else if (mainIndId === 'builtin_ma') {
         [[bi.ma5, '#ffffff', 'MA' + indParams.ma1], [bi.ma10, '#facc15', 'MA' + indParams.ma2], [bi.ma20, '#38bdf8', 'MA' + indParams.ma3], [bi.ma60, '#c084fc', 'MA' + indParams.ma4]].forEach(([a, c, lb]) => {
           drawPriceLine(a, c, 1.15);
@@ -9748,7 +9840,7 @@
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
-      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維佳斯通道' : mainIndId === 'builtin_cost_ma' ? '資金成本線' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
       ctx.font = 'bold 10px sans-serif';
       const mw = ctx.measureText(mainLbl).width + 12;
       ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
@@ -10064,10 +10156,13 @@
               const dtWarn = _isPro
                 ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
                 : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');
+              const _optMeta = window._tianyanComboParams;
+              const _verTag = (_optMeta && _optMeta.version) ? ` v${_optMeta.version}` : '';
+              const _costTag = (cb.params && cb.params.trendMode && cb.params.trendMode.includes('cost')) ? ` 成本21${fl.cost21Up ? '✓' : '✗'}` : '';
               drawSubHeader(
                 top,
-                _cbTitle,
-                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${mktTag}  水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
+                _cbTitle + _verTag,
+                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${_costTag}${mktTag} 水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -10757,6 +10852,7 @@
       if (!chartCfg.indNoAffectAxis) {
         if (mainIndId === 'builtin_vegas') EMA_CONFIG.forEach(ec => { if (ec.on) expandRange(bi.emas[ec.period]); });
         else if (mainIndId === 'builtin_boll') { expandRange(bi.bollUp); expandRange(bi.bollLo); }
+        else if (mainIndId === 'builtin_cost_ma') { [bi.cost8, bi.cost21, bi.cost60, bi.cost260].forEach(expandRange); }
         else if (mainIndId === 'builtin_ma') { [bi.ma5, bi.ma10, bi.ma20, bi.ma60].forEach(expandRange); }
         else if (customMainRes?.ok) { Object.values(customMainRes.lines).forEach(expandRange); }
       }
@@ -10870,6 +10966,11 @@
       } else if (mainIndId === 'builtin_boll') {
         drawPriceLine(bi.bollUp, '#facc15', 1.2); drawPriceLine(bi.bollMid, '#38bdf8', 1.2); drawPriceLine(bi.bollLo, '#c084fc', 1.2);
         mainLegend += `<span style="color:#facc15">UP:${bi.bollUp[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollUp, gIdx)}</span><span style="color:#38bdf8">MID:${bi.bollMid[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollMid, gIdx)}</span><span style="color:#c084fc">DN:${bi.bollLo[gIdx]?.toFixed(2) ?? '-'}${arrArrowHtml(bi.bollLo, gIdx)}</span>`;
+      } else if (mainIndId === 'builtin_cost_ma') {
+        [[bi.cost8, '#22d3ee', '成本8'], [bi.cost21, '#e879f9', '成本21'], [bi.cost60, '#22c55e', '成本60'], [bi.cost260, '#3b82f6', '成本260']].forEach(([a, c, lb]) => {
+          drawPriceLine(a, c, lb === '成本21' ? 1.35 : 1.15);
+          mainLegend += `<span style="color:${c}">${lb}:${a[gIdx]?.toFixed(1) ?? '-'}${arrArrowHtml(a, gIdx)}</span>`;
+        });
       } else if (mainIndId === 'builtin_ma') {
         [[bi.ma5, '#ffffff', 'MA' + indParams.ma1], [bi.ma10, '#facc15', 'MA' + indParams.ma2], [bi.ma20, '#38bdf8', 'MA' + indParams.ma3], [bi.ma60, '#c084fc', 'MA' + indParams.ma4]].forEach(([a, c, lb]) => {
           drawPriceLine(a, c, 1.15);
@@ -11053,7 +11154,7 @@
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
-      const mainLbl = (mainIndId === 'builtin_vegas' ? '維加斯8EMA' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
+      const mainLbl = (mainIndId === 'builtin_vegas' ? '維佳斯通道' : mainIndId === 'builtin_cost_ma' ? '資金成本線' : (mainIndId === 'builtin_boll' ? `BOLL(${indParams.bollN},${indParams.bollK})` : (mainIndId === 'builtin_ma' ? '經典MA' : (mainIndId === 'builtin_sar' ? 'SAR拋物線' : ((formulaLib.main.find(x => x.id === mainIndId) || {}).name || '主圖指標'))))) + ' ▾';
       ctx.font = 'bold 10px sans-serif';
       const mw = ctx.measureText(mainLbl).width + 12;
       ctx.fillStyle = 'rgba(28,95,140,0.9)'; ctx.fillRect(padL + 2, padT + 2, mw, 16);
@@ -11369,10 +11470,13 @@
               const dtWarn = _isPro
                 ? (cb.highDtShield ? ` [防洗·當沖${cb.avgDtPct}%]` : '')
                 : (cb.avgDtPct >= 48 ? ` [高當沖${cb.avgDtPct}%]` : '');
+              const _optMeta = window._tianyanComboParams;
+              const _verTag = (_optMeta && _optMeta.version) ? ` v${_optMeta.version}` : '';
+              const _costTag = (cb.params && cb.params.trendMode && cb.params.trendMode.includes('cost')) ? ` 成本21${fl.cost21Up ? '✓' : '✗'}` : '';
               drawSubHeader(
                 top,
-                _cbTitle,
-                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${mktTag}  水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
+                _cbTitle + _verTag,
+                `【${stTxt}】 大戶${fl.ibUp ? '✓' : '✗'} 水位${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} E36${fl.e36Up ? '✓' : '✗'}${_costTag}${mktTag} 水位:${curLv !== null ? curLv.toFixed(2) : '-'}${dtWarn}`
               );
               const visLv = ch.level.slice(startIdx, endIdx).filter(v => v !== null);
               const visM = ch.ma20.slice(startIdx, endIdx).filter(v => v !== null);
@@ -14724,11 +14828,11 @@
     }
 
     // === 副圖群組快速切換（3組可自訂，名稱自動依組合縮寫生成） ===
-    const SUB_PRESETS_KEY = 'tw_tdx_sub_presets_v1';
+    const SUB_PRESETS_KEY = 'tw_tdx_sub_presets_v2';
     const DEFAULT_SUB_PRESETS = [
-      ['VOL', 'MACD', 'SKDJ', 'RSI', 'INST_BIG'],
-      ['VOL', 'TIANYAN_COMBO_PRO', 'TIANYAN_CHIP', 'TIANYAN', 'TIANYAN_NETDT'],
-      ['VOL', 'MACD', 'SKDJ', 'TIANYAN', 'INST_BIG']
+      ['VOL_STACK', 'MACD', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'],
+      ['TIANYAN_COMBO_PRO', 'SKDJ', 'MARGIN', 'SHORT', 'SM_RATIO'],
+      ['NET_VOL', 'MACD', 'SKDJ', 'RSI', 'BIG']
     ];
     const SUB_SHORT_LABELS = {
       VOL: 'VOL',
@@ -14770,13 +14874,9 @@
         { id: 'MARGIN', name: '融資 (增減+餘額)' },
         { id: 'SHORT', name: '融券 (增減+餘額)' },
         { id: 'SM_RATIO', name: '資券比 (%)' },
-        { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro' },
-        { id: 'TIANYAN_COMBO', name: '★ 天眼波段合流' },
-        { id: 'TIANYAN', name: '加權天眼' },
-        { id: 'TIANYAN_NETDT', name: '加權天眼-扣當沖' },
-        { id: 'TIANYAN_RAW', name: '天眼原版' },
+        { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日自進化)' },
+        { id: 'TIANYAN_NETDT', name: '天眼扣沖' },
         { id: 'TIANYAN_CHIP', name: '天眼籌碼' },
-        { id: 'TIANYAN_CHIP_GROSS', name: '天眼籌碼-總換手' },
         ...((typeof formulaLib !== 'undefined' && formulaLib && Array.isArray(formulaLib.sub))
           ? formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
           : [])
