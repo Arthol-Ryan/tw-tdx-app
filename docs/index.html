@@ -18494,7 +18494,17 @@
         const vals = curve.map(x => Number(x.c));
         const mn = Math.min(...vals), mx = Math.max(...vals);
         const span = Math.max(1, mx - mn);
-        const xOf = idx => padL + (curve.length > 1 ? (idx / (curve.length - 1)) * plotW : plotW / 2);
+        const isIntradayFixed = !!(cObj.intraday && curve[0] && /^\d{1,2}:\d{2}$/.test(String(curve[0].d || '')));
+        const slotOf = (tStr) => {
+          const ps = String(tStr || '09:00').split(':');
+          const hh = parseInt(ps[0], 10), mm = parseInt(ps[1], 10);
+          if (!isFinite(hh) || !isFinite(mm)) return 0;
+          return Math.max(0, Math.min(270, (hh - 9) * 60 + mm));
+        };
+        const xOf = idx => {
+          if (isIntradayFixed && curve[idx]) return padL + (slotOf(curve[idx].d) / 270) * plotW;
+          return padL + (curve.length > 1 ? (idx / (curve.length - 1)) * plotW : plotW / 2);
+        };
         const yOf = val => padT + plotH - ((val - mn) / span) * plotH * 0.78 - plotH * 0.11;
 
         // Vertical grid: day breaks for 3d/5d, or subtle quarter lines
@@ -18546,6 +18556,12 @@
         ctx.fillStyle = grad;
         ctx.fill();
 
+        if (isIntradayFixed && curve.length >= 1) {
+          const lx = xOf(curve.length - 1), ly = yOf(curve[curve.length - 1].c);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(lx, ly, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+
         // Y-axis labels INSIDE top/bottom of plot frame (never colliding with X-axis)
         ctx.font = '10px -apple-system, sans-serif';
         ctx.fillStyle = '#94a3b8';
@@ -18564,14 +18580,22 @@
 
         // X-axis timestamps strictly BELOW plotBottom
         ctx.fillStyle = '#94a3b8';
-        if (curve[0]) ctx.fillText(curve[0].d, padL + 2, h - 5);
-        if (curve.length > 2) {
-          const midD = curve[Math.floor(curve.length / 2)].d;
-          ctx.fillText(midD, w / 2 - ctx.measureText(midD).width / 2, h - 5);
-        }
-        if (curve[curve.length - 1]) {
-          const lastD = curve[curve.length - 1].d;
-          ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 5);
+        if (isIntradayFixed) {
+          ctx.fillText('09:00', padL + 2, h - 5);
+          const midLbl = '11:15';
+          ctx.fillText(midLbl, w / 2 - ctx.measureText(midLbl).width / 2, h - 5);
+          const endLbl = '13:30';
+          ctx.fillText(endLbl, w - padR - ctx.measureText(endLbl).width - 2, h - 5);
+        } else {
+          if (curve[0]) ctx.fillText(curve[0].d, padL + 2, h - 5);
+          if (curve.length > 2) {
+            const midD = curve[Math.floor(curve.length / 2)].d;
+            ctx.fillText(midD, w / 2 - ctx.measureText(midD).width / 2, h - 5);
+          }
+          if (curve[curve.length - 1]) {
+            const lastD = curve[curve.length - 1].d;
+            ctx.fillText(lastD, w - padR - ctx.measureText(lastD).width - 2, h - 5);
+          }
         }
 
         // Plot up to 8 sleek TDX-style callout pills distributed cleanly along the curve
@@ -18582,7 +18606,7 @@
         const minBoxY = padT + 4;
         const maxBoxY = plotBottom - 16 - 16; // keep clear of bottom Y-axis labels
         show.forEach((it, idx) => {
-          const ci = Math.min(curve.length - 2, Math.max(2, Math.round(((idx + 0.65) / (show.length + 0.3)) * (curve.length - 1))));
+          const ci = curve.length <= 3 ? Math.min(curve.length - 1, idx) : Math.min(curve.length - 1, Math.max(1, Math.round(((idx + 0.65) / (show.length + 0.3)) * (curve.length - 1))));
           const px = xOf(ci);
           const py = yOf(curve[ci].c);
           const isUp = Number(it.pct) >= 0;
@@ -18797,8 +18821,25 @@
         const _luLive = getLiveSnapIfValid();
         const _isTodayPendingEod = !!(_luLive && boardsData.date && boardsData.date < _luLive.date);
         let _curLuCnt = lu.luCnt, _curLdCnt = lu.ldCnt, _liveLuStocks = [];
+        let _liveSealRate = null, _livePrevRet = null;
+        let _livePromo = null, _liveMaxBoard = 0;
         if (_luLive && _luLive.quotes && typeof stockDB === 'object') {
+          // Build yesterday streak map from boardsData.limitUp.tiers for live連板 & 昨漲停今收益
+          const prevStreakMap = {};
+          const prevTiers = lu.tiers || {};
+          let prev1Cnt = 0, prev2Cnt = 0, prev3PlusCnt = 0;
+          ['1', '2', '3', '4', 'high'].forEach(tk => {
+            const arr = Array.isArray(prevTiers[tk]) ? prevTiers[tk] : [];
+            if (tk === '1') prev1Cnt = arr.length;
+            else if (tk === '2') prev2Cnt = arr.length;
+            else prev3PlusCnt += arr.length;
+            arr.forEach(item => {
+              if (item && item.c) prevStreakMap[item.c] = Number(item.streak || (tk === 'high' ? 4 : Number(tk)) || 1);
+            });
+          });
+
           let luC = 0, ldC = 0;
+          let prevRetSum = 0, prevRetN = 0;
           Object.entries(_luLive.quotes).forEach(([code, q]) => {
             if (!Array.isArray(q) || q.length < 2) return;
             const px = Number(q[0]), rawPct = Number(q[1]);
@@ -18807,12 +18848,34 @@
             const pct = (typeof window.sanitizeLivePct === 'function')
               ? window.sanitizeLivePct(s, px, rawPct, _luLive.date)
               : rawPct;
-            if (pct >= 9.5) { luC++; _liveLuStocks.push({ c: code, n: s.name || code, pct }); }
-            else if (pct <= -9.5) { ldC++; }
+            if (prevStreakMap[code]) {
+              prevRetSum += pct;
+              prevRetN++;
+            }
+            if (pct >= 9.5) {
+              luC++;
+              const streak = (prevStreakMap[code] || 0) + 1;
+              if (streak > _liveMaxBoard) _liveMaxBoard = streak;
+              _liveLuStocks.push({ c: code, n: s.name || code, pct, streak });
+            } else if (pct <= -9.5) {
+              ldC++;
+            }
           });
           _curLuCnt = luC;
           _curLdCnt = ldC;
-          _liveLuStocks.sort((a, b) => b.pct - a.pct);
+          _liveLuStocks.sort((a, b) => (b.streak - a.streak) || (b.pct - a.pct));
+          if (prevRetN > 0) _livePrevRet = prevRetSum / prevRetN;
+          if (_luLive.limitUpLive && Number(_luLive.limitUpLive.touchedCnt) > 0) {
+            _liveSealRate = Number(_luLive.limitUpLive.sealRate);
+          }
+          const t2Cnt = _liveLuStocks.filter(x => x.streak === 2).length;
+          const t3Cnt = _liveLuStocks.filter(x => x.streak === 3).length;
+          const hiCnt = _liveLuStocks.filter(x => x.streak >= 4).length;
+          _livePromo = {
+            t2: { cnt: t2Cnt, rate: prev1Cnt > 0 ? Math.round((t2Cnt / prev1Cnt) * 100) : 0 },
+            t3: { cnt: t3Cnt, rate: prev2Cnt > 0 ? Math.round((t3Cnt / prev2Cnt) * 100) : 0 },
+            high: { cnt: hiCnt, rate: prev3PlusCnt > 0 ? Math.round((hiCnt / prev3PlusCnt) * 100) : 0 }
+          };
         }
         const _luMt = (_luLive && typeof window.clampTwMarketTime === 'function')
           ? window.clampTwMarketTime(_luLive.time)
@@ -18821,7 +18884,8 @@
         const hd = document.getElementById('luHeadSummary');
         if (hd) {
           if (_isTodayPendingEod) {
-            hd.innerHTML = `${_luLive.date.slice(5)} ${_luMt.time} ${_luMt.tag} · 漲停 <span style="color:#fbbf24;">${_curLuCnt}家</span>`;
+            const mbTxt = _liveMaxBoard >= 2 ? `最高 <span style="color:#fbbf24;">${_liveMaxBoard}連板</span> · ` : '';
+            hd.innerHTML = `${_luLive.date.slice(5)} ${_luMt.time} ${_luMt.tag} · ${mbTxt}漲停 <span style="color:#fbbf24;">${_curLuCnt}家</span>`;
           } else {
             hd.innerHTML = `最高板 <span style="color:#fbbf24;">${lu.maxBoard}連板</span>　首板 <span style="color:#fbbf24;">${lu.firstBoardCnt}家</span>`;
           }
@@ -18829,12 +18893,25 @@
         const cEl = document.getElementById('luKpiCnt');
         if (cEl) cEl.innerHTML = `<span style="color:var(--up);">${_curLuCnt}</span> : <span style="color:var(--down);">${_curLdCnt}</span>${_luLive ? ` <span style="font-size:0.56rem;color:#7dd3fc;">${_luMt.isClosed ? '今日' : '即時'}</span>` : ''}`;
         const sEl = document.getElementById('luKpiSeal');
-        if (sEl) sEl.textContent = _isTodayPendingEod ? '待盤後' : `${Number(lu.sealRate).toFixed(2)}%`;
+        if (sEl) {
+          if (_isTodayPendingEod) {
+            sEl.innerHTML = _liveSealRate !== null
+              ? `${_liveSealRate.toFixed(1)}% <span style="font-size:0.56rem;color:#7dd3fc;">${_luMt.isClosed ? '今日' : '即時'}</span>`
+              : '待盤後';
+          } else {
+            sEl.textContent = `${Number(lu.sealRate).toFixed(2)}%`;
+          }
+        }
         const rEl = document.getElementById('luKpiPrevRet');
         if (rEl) {
           if (_isTodayPendingEod) {
-            rEl.textContent = '待盤後';
-            rEl.style.color = '#94a3b8';
+            if (_livePrevRet !== null) {
+              rEl.innerHTML = `${_livePrevRet > 0 ? '+' : ''}${_livePrevRet.toFixed(2)}% <span style="font-size:0.56rem;color:#7dd3fc;">${_luMt.isClosed ? '今日' : '即時'}</span>`;
+              rEl.style.color = pctColor(_livePrevRet);
+            } else {
+              rEl.textContent = '待盤後';
+              rEl.style.color = '#94a3b8';
+            }
           } else {
             rEl.textContent = `${lu.prevRet > 0 ? '+' : ''}${Number(lu.prevRet).toFixed(2)}%`;
             rEl.style.color = pctColor(lu.prevRet);
@@ -18843,14 +18920,11 @@
         const t2 = document.getElementById('luT2Info');
         const t3 = document.getElementById('luT3Info');
         const th = document.getElementById('luTHighInfo');
-        if (_isTodayPendingEod) {
-          if (t2) t2.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
-          if (t3) t3.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
-          if (th) th.innerHTML = `<span style="color:#94a3b8;">待今日盤後</span>`;
-        } else {
-          if (t2) t2.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t2.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t2.rate}%</b>`;
-          if (t3) t3.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.t3.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.t3.rate}%</b>`;
-          if (th) th.innerHTML = `數量 <b style="color:var(--up);">${lu.promo.high.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${lu.promo.high.rate}%</b>`;
+        const _usePromo = (_isTodayPendingEod && _livePromo) ? _livePromo : lu.promo;
+        if (_usePromo) {
+          if (t2) t2.innerHTML = `數量 <b style="color:var(--up);">${_usePromo.t2.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${_usePromo.t2.rate}%</b>`;
+          if (t3) t3.innerHTML = `數量 <b style="color:var(--up);">${_usePromo.t3.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${_usePromo.t3.rate}%</b>`;
+          if (th) th.innerHTML = `數量 <b style="color:var(--up);">${_usePromo.high.cnt}</b><br>晉級率 <b style="color:#fbbf24;">${_usePromo.high.rate}%</b>`;
         }
 
         const grid = document.getElementById('luTopStreaksGrid');
@@ -18859,7 +18933,7 @@
             grid.innerHTML = _liveLuStocks.slice(0, 6).map(x => `
               <div class="tdx-lu-stk" data-jcode="${x.c}">
                 <div style="font-size:0.78rem;font-weight:800;color:#f8fafc;">${x.n}</div>
-                <span class="tdx-mini-tag">今日漲停</span>
+                <span class="tdx-mini-tag">${x.streak >= 2 ? x.streak + '連板' : '首板'}</span>
               </div>
             `).join('') || '<div style="grid-column:1/-1;font-size:0.72rem;color:#94a3b8;text-align:center;padding:8px;">今日尚無漲停個股</div>';
           } else {
@@ -20370,9 +20444,16 @@
         return d.getHours() * 60 + d.getMinutes();
       }
 
-      function drawTxfSpark(closes, prevClose, isUp, isDown) {
+      function getTwSecInfo(tsSec) {
+        const d = new Date((tsSec + 8 * 3600) * 1000);
+        const ymd = d.toISOString().slice(0, 10);
+        const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+        return { ymd, mins, dayStartSec: Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000) - 8 * 3600 };
+      }
+
+      function drawTxfSpark(pts, prevClose, isUp, isDown) {
         const cv = document.getElementById('sparkTxfNight');
-        if (!cv || !Array.isArray(closes) || closes.length < 2) return;
+        if (!cv || !Array.isArray(pts) || pts.length < 1) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = cv.clientWidth || 96;
         const h = cv.clientHeight || 26;
@@ -20383,40 +20464,76 @@
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, w, h);
 
-        const ref = (prevClose && prevClose > 0) ? prevClose : closes[0];
-        const minV = Math.min(...closes, ref);
-        const maxV = Math.max(...closes, ref);
-        const span = Math.max(maxV - minV, ref * 0.002, 1);
-        const yOf = v => h - 3 - ((v - minV) / span) * (h - 6);
-        const xOf = i => (i / (closes.length - 1)) * (w - 2) + 1;
+        // Anchor to the active session's fixed open-to-close window (Day 08:45-13:45 = 300m, Night 15:00-05:00 = 840m)
+        const sorted = pts.slice().sort((a, b) => a.t - b.t);
+        const lastInfo = getTwSecInfo(sorted[sorted.length - 1].t);
+        const isLastDay = lastInfo.mins >= 525 && lastInfo.mins <= 825;
+        let sessionStartSec, totalSec;
+        if (isLastDay) {
+          sessionStartSec = lastInfo.dayStartSec + 525 * 60; // 08:45 TW
+          totalSec = 300 * 60; // 5h -> 13:45 TW
+        } else {
+          const baseDayStart = lastInfo.mins < 525 ? (lastInfo.dayStartSec - 86400) : lastInfo.dayStartSec;
+          sessionStartSec = baseDayStart + 900 * 60; // 15:00 TW
+          totalSec = 840 * 60; // 14h -> 05:00 TW
+        }
+        const sessionPts = sorted
+          .filter(p => p.t >= sessionStartSec - 300 && p.t <= sessionStartSec + totalSec + 300)
+          .map(p => ({
+            x: Math.max(1, Math.min(w - 1, ((p.t - sessionStartSec) / totalSec) * (w - 2) + 1)),
+            v: p.c
+          }));
+        if (!sessionPts.length) return;
 
-        // Baseline prevClose dashed line
+        const ref = (prevClose && prevClose > 0) ? prevClose : sessionPts[0].v;
+        let minV = ref, maxV = ref;
+        sessionPts.forEach(p => { if (p.v < minV) minV = p.v; if (p.v > maxV) maxV = p.v; });
+        const span = Math.max(maxV - minV, ref * 0.002, 1);
+        minV -= span * 0.1; maxV += span * 0.1;
+        const yOf = v => 3 + ((maxV - v) / (maxV - minV || 1)) * (h - 6);
+        const yBase = yOf(ref);
+
+        // Baseline prevClose dashed line across full width
         ctx.save();
         ctx.strokeStyle = 'rgba(148,163,184,0.35)';
-        ctx.lineWidth = 0.8;
-        ctx.setLineDash([2, 2]);
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        const ry = yOf(ref);
-        ctx.moveTo(0, ry);
-        ctx.lineTo(w, ry);
+        ctx.moveTo(0, yBase);
+        ctx.lineTo(w, yBase);
         ctx.stroke();
         ctx.restore();
 
         const strokeCol = isUp ? '#f23645' : (isDown ? '#22c55e' : '#94a3b8');
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 1.4;
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        closes.forEach((v, i) => {
-          const x = xOf(i), y = yOf(v);
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.stroke();
+        if (sessionPts.length >= 2) {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, isUp ? 'rgba(242,54,69,0.28)' : (isDown ? 'rgba(34,197,94,0.28)' : 'rgba(148,163,184,0.22)'));
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.beginPath();
+          sessionPts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, yOf(p.v)); else ctx.lineTo(p.x, yOf(p.v)); });
+          ctx.lineTo(sessionPts[sessionPts.length - 1].x, yBase);
+          ctx.lineTo(sessionPts[0].x, yBase);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          sessionPts.forEach((p, i) => {
+            if (i === 0) ctx.moveTo(p.x, yOf(p.v));
+            else ctx.lineTo(p.x, yOf(p.v));
+          });
+          ctx.stroke();
+        }
+        const lp = sessionPts[sessionPts.length - 1];
+        ctx.fillStyle = strokeCol;
+        ctx.beginPath(); ctx.arc(lp.x, yOf(lp.v), 2.2, 0, Math.PI * 2); ctx.fill();
       }
 
       let lastChartFetch = 0;
-      let cachedCloses = [];
+      let cachedPts = [];
 
       async function refreshTxfNight(forceChart) {
         const card = document.getElementById('cardTxfNight');
@@ -20455,20 +20572,27 @@
           cEl.style.color = col;
 
           const nowSec = Math.floor(Date.now() / 1000);
-          if (forceChart || !cachedCloses.length || (nowSec - lastChartFetch) >= 60) {
+          if (forceChart || !cachedPts.length || (nowSec - lastChartFetch) >= 60) {
             lastChartFetch = nowSec;
-            const fromSec = nowSec - (isDay ? 5 * 3600 : 10 * 3600);
+            const fromSec = nowSec - (isDay ? 6 * 3600 : 16 * 3600);
             fetch(`${CHART_BASE}&from=${fromSec}&to=${nowSec}`, { cache: 'no-store' })
               .then(cr => cr.ok ? cr.json() : null)
               .then(cj => {
+                const rawT = (cj && cj.data && Array.isArray(cj.data.t)) ? cj.data.t : [];
                 const rawC = (cj && cj.data && Array.isArray(cj.data.c)) ? cj.data.c : [];
-                if (rawC.length >= 2) {
-                  cachedCloses = rawC.map(Number).filter(x => Number.isFinite(x) && x > 0).slice(-60);
-                  drawTxfSpark(cachedCloses, prevC, isUp, isDown);
+                const n = Math.min(rawT.length, rawC.length);
+                const pts = [];
+                for (let i = 0; i < n; i++) {
+                  const t = Number(rawT[i]), c = Number(rawC[i]);
+                  if (Number.isFinite(t) && t > 1e9 && Number.isFinite(c) && c > 0) pts.push({ t, c });
+                }
+                if (pts.length >= 1) {
+                  cachedPts = pts;
+                  drawTxfSpark(cachedPts, prevC, isUp, isDown);
                 }
               }).catch(() => {});
           } else {
-            drawTxfSpark(cachedCloses, prevC, isUp, isDown);
+            drawTxfSpark(cachedPts, prevC, isUp, isDown);
           }
         } catch (_) {}
       }

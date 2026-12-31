@@ -770,7 +770,7 @@ export default {
       const dow = twNow.getUTCDay();
       const inTrade = dow >= 1 && dow <= 5 && hhmm >= 8 * 60 + 55 && hhmm <= 13 * 60 + 40;
       const ttlSec = inTrade ? 60 : 300;
-      const cacheKey = "market_snapshot_v2";
+      const cacheKey = "market_snapshot_v3";
       if (kv && !force) {
         try {
           const cached = await kv.get(cacheKey);
@@ -855,7 +855,7 @@ export default {
           { lbl: ">7%",  type: "d", cnt: 0 },
           { lbl: "跌停", type: "d", cnt: 0 }
         ];
-        let up = 0, down = 0, flat = 0, limitUp = 0, limitDown = 0;
+        let up = 0, down = 0, flat = 0, limitUp = 0, limitDown = 0, luStockCnt = 0, touchedLuCnt = 0;
         let sumStockVal = 0;
         const limitUpList = [];
         const limitDownList = [];
@@ -883,6 +883,15 @@ export default {
             const pRound = Math.round(price * 100) / 100;
             const pctRound = Math.round(pct * 100) / 100;
             quotes[code] = [pRound, pctRound];
+
+            if (!code.startsWith("00")) {
+              const hi = Number(it["12"]);
+              const hiPct = (Number.isFinite(hi) && hi > 0 && Number.isFinite(prev) && prev > 0)
+                ? ((hi - prev) / prev) * 100
+                : pct;
+              if (pct >= 9.5) { luStockCnt++; touchedLuCnt++; }
+              else if (hiPct >= 9.5) { touchedLuCnt++; }
+            }
 
             let bi = 5;
             if (pct >= 9.5) {
@@ -919,6 +928,11 @@ export default {
           source: "cnyes_market_snapshot",
           totalValueYi,
           breadth: { total, up, down, flat, limitUp, limitDown },
+          limitUpLive: {
+            luCnt: luStockCnt,
+            touchedCnt: touchedLuCnt,
+            sealRate: touchedLuCnt > 0 ? Math.round((luStockCnt / touchedLuCnt) * 10000) / 100 : (luStockCnt > 0 ? 100 : 0)
+          },
           buckets,
           limitUpList: limitUpList.slice(0, 120),
           limitDownList: limitDownList.slice(0, 120),
