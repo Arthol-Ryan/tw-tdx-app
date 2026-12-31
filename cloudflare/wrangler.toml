@@ -7,17 +7,16 @@ binding = "APP_KV"
 id = "cba3d292142b48bdb3ab6220991927a5"
 
 [triggers]
-# All 5 cron triggers (Asia/Taipei -> UTC, fits Cloudflare Free Plan 5-cron limit):
+# All 5 cron triggers (Asia/Taipei -> UTC, Cloudflare uses MON-FRI/SAT/SUN):
 # 1) Mon-Fri 09:00-13:35 TW every 15m -> intraday_snapshot.yml
 # 2) Mon-Fri 17:35 TW -> daily_update.yml | 17:55 TW -> sync_shioaji.yml
 # 3) Mon-Fri 21:30 TW -> daily_update.yml (margin + final triple-lens)
 # 4) Sat 09:00 TW -> sync_tdcc_weekly.yml
 # 5) Sun 19:30 TW -> sync_subsectors.yml
 crons = [
-  "*/15 1-5 * * 1-5",
-  "35,55 9 * * 1-5",
-  "30 13 * * 1-5",
-  "0 1 * * 6",
-  "30 11 * * 0",
+  "*/15 1-5 * * MON-FRI",
+  "35,55 9 * * MON-FRI",
+  "30 13 * * MON-FRI",
+  "0 1 * * SAT",
+  "30 11 * * SUN",
 ]
-# trigger build 2026-12-31T02:08:19Z

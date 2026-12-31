@@ -947,7 +947,7 @@ export default {
       return;
     }
 
-    const cron = String((event && event.cron) || "").trim();
+    const cron = String((event && event.cron) || "").trim().toUpperCase();
     const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const dow = twNow.getUTCDay(); // 0=Sun .. 6=Sat (Asia/Taipei)
     const hh = twNow.getUTCHours();
@@ -957,10 +957,10 @@ export default {
     let workflow = "";
     let inputs = null;
 
-    if (cron === "*/15 1-5 * * 1-5" || (!cron && dow >= 1 && dow <= 5 && hhmm >= 9 * 60 && hhmm <= 13 * 60 + 35)) {
+    if (cron === "*/15 1-5 * * MON-FRI" || (!cron && dow >= 1 && dow <= 5 && hhmm >= 9 * 60 && hhmm <= 13 * 60 + 35)) {
       if (dow < 1 || dow > 5 || hhmm < 9 * 60 || hhmm > 13 * 60 + 35) return;
       workflow = "intraday_snapshot.yml";
-    } else if (cron === "35,55 9 * * 1-5") {
+    } else if (cron === "35,55 9 * * MON-FRI") {
       if (mm >= 45) {
         workflow = "sync_shioaji.yml";
         inputs = { safe_mb: "25" };
@@ -968,13 +968,13 @@ export default {
         workflow = "daily_update.yml";
         inputs = { batch_limit: "300" };
       }
-    } else if (cron === "30 13 * * 1-5") {
+    } else if (cron === "30 13 * * MON-FRI") {
       workflow = "daily_update.yml";
       inputs = { batch_limit: "300" };
-    } else if (cron === "0 1 * * 6") {
+    } else if (cron === "0 1 * * SAT") {
       workflow = "sync_tdcc_weekly.yml";
       inputs = { force: "1", backfill_gaps: "0" };
-    } else if (cron === "30 11 * * 0") {
+    } else if (cron === "30 11 * * SUN") {
       workflow = "sync_subsectors.yml";
     } else {
       console.log("scheduled: unrecognized cron, skipping:", cron, { dow, hh, mm });
