@@ -17028,7 +17028,7 @@
       else if (st.sort === 'ret_asc') arr.sort((a, b) => Number(a.ret) - Number(b.ret));
       else arr.sort((a, b) => String(b.exit_date || '').localeCompare(String(a.exit_date || '')));
 
-      if (cntEl) cntEl.textContent = `顯示 ${arr.length} / ${(st.data.trades || []).length} 筆（點任一筆跳轉 K 線抽查）`;
+      if (cntEl) cntEl.textContent = `${arr.length}/${(st.data.trades || []).length}筆`;
 
       if (!arr.length) {
         listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.74rem;padding:18px 0;">此篩選條件下無交易紀錄</div>';
@@ -17082,7 +17082,48 @@
       });
     }
 
+    function updateEvoFilterPillStyles() {
+      const cur = window._evoRepState.filter || 'all';
+      document.querySelectorAll('[data-evofilter]').forEach(b => {
+        const isAct = (b.dataset.evofilter === cur);
+        b.classList.toggle('active', isAct);
+        b.style.background = isAct ? 'rgba(56,189,248,0.24)' : '';
+        b.style.borderColor = isAct ? 'rgba(56,189,248,0.75)' : '';
+        b.style.fontWeight = isAct ? '800' : '';
+      });
+    }
+
+    function ensureSimEvoModalBound() {
+      const modal = document.getElementById('simEvoReportModal');
+      if (!modal || modal.dataset.bound === '1') return;
+      modal.dataset.bound = '1';
+      const closeBtn = document.getElementById('evoRepCloseBtn');
+      if (closeBtn) closeBtn.addEventListener('click', closeSimEvoReportModal);
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) closeSimEvoReportModal(); });
+      const toggleBtn = document.getElementById('evoRepToggleSumBtn');
+      const sumEl = document.getElementById('evoRepSummary');
+      if (toggleBtn && sumEl) {
+        toggleBtn.addEventListener('click', () => {
+          const hidden = sumEl.style.display === 'none';
+          sumEl.style.display = hidden ? '' : 'none';
+          toggleBtn.textContent = hidden ? '▾ 收合摘要' : '▸ 展開摘要';
+        });
+      }
+      modal.querySelectorAll('[data-evofilter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          window._evoRepState.filter = btn.dataset.evofilter || 'all';
+          updateEvoFilterPillStyles();
+          renderSimEvoReportTrades();
+        });
+      });
+      const evoSort = document.getElementById('evoRepSort');
+      if (evoSort) evoSort.addEventListener('change', () => { window._evoRepState.sort = evoSort.value; renderSimEvoReportTrades(); });
+      const evoSearch = document.getElementById('evoRepSearch');
+      if (evoSearch) evoSearch.addEventListener('input', () => { window._evoRepState.query = evoSearch.value; renderSimEvoReportTrades(); });
+    }
+
     async function openSimEvoReportModal(dateStr, reportFile) {
+      ensureSimEvoModalBound();
       const modal = document.getElementById('simEvoReportModal');
       const titleEl = document.getElementById('evoRepTitle');
       const subEl = document.getElementById('evoRepSub');
@@ -17106,7 +17147,7 @@
         if (qInp) qInp.value = '';
         const sSel = document.getElementById('evoRepSort');
         if (sSel) sSel.value = 'date';
-        document.querySelectorAll('[data-evofilter]').forEach(b => b.classList.toggle('active', b.dataset.evofilter === 'all'));
+        updateEvoFilterPillStyles();
 
         const m = rep.metrics || {};
         const p = rep.params || {};
@@ -20862,6 +20903,7 @@
                 <div class="aip-px" style="color:${col};">${q.px > 0 ? q.px.toFixed(2) : '--'}</div>
                 <div class="aip-pct" style="color:${col};">${pctTxt}</div>
               </div>
+              <button class="home-mini-btn" data-aip-kline="${p.code}" type="button" title="直接看K線" style="padding:3px 7px;border-radius:999px;font-size:0.64rem;font-weight:700;border-color:rgba(56,189,248,0.45);color:#7dd3fc;background:rgba(56,189,248,0.12);white-space:nowrap;flex-shrink:0;">K線</button>
               <button class="ind-star-btn ${starred ? 'starred' : ''}" data-aip-star="${p.code}" type="button" title="加入或移除自選">${starred ? '★' : '☆'}</button>
               <span class="aip-chev">›</span>
             </div>
@@ -20870,6 +20912,16 @@
 
         listEl.querySelectorAll('[data-aip-open]').forEach(el => {
           el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aipOpen));
+        });
+        listEl.querySelectorAll('[data-aip-kline]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const c = btn.dataset.aipKline;
+            if (c && typeof selectStock === 'function') {
+              selectStock(c);
+              if (typeof switchTab === 'function') switchTab('panelChart');
+            }
+          });
         });
         listEl.querySelectorAll('[data-aip-star]').forEach(btn => {
           btn.addEventListener('click', e => {
@@ -20913,6 +20965,7 @@
                 <div class="aip-px" style="color:${col};">${q.px > 0 ? q.px.toFixed(2) : '--'}</div>
                 <div class="aip-pct" style="color:${col};">${pctTxt}</div>
               </div>
+              <button class="home-mini-btn" data-aiw-kline="${p.code}" type="button" title="直接看K線" style="padding:3px 7px;border-radius:999px;font-size:0.64rem;font-weight:700;border-color:rgba(56,189,248,0.45);color:#7dd3fc;background:rgba(56,189,248,0.12);white-space:nowrap;flex-shrink:0;">K線</button>
               <button class="ind-star-btn ${starred ? 'starred' : ''}" data-aiw-star="${p.code}" type="button" title="加入或移除自選">${starred ? '★' : '☆'}</button>
               <span class="aip-chev">›</span>
             </div>
@@ -20921,6 +20974,16 @@
 
         listEl.querySelectorAll('[data-aiw-open]').forEach(el => {
           el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aiwOpen));
+        });
+        listEl.querySelectorAll('[data-aiw-kline]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const c = btn.dataset.aiwKline;
+            if (c && typeof selectStock === 'function') {
+              selectStock(c);
+              if (typeof switchTab === 'function') switchTab('panelChart');
+            }
+          });
         });
         listEl.querySelectorAll('[data-aiw-star]').forEach(btn => {
           btn.addEventListener('click', e => {
@@ -21401,38 +21464,39 @@
   </script>
 
   <!-- 📊 天眼迭代詳細回測報告彈窗 -->
-  <div id="simEvoReportModal" style="display:none;position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:10px;">
-    <div style="width:100%;max-width:520px;max-height:88vh;background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);border:1px solid rgba(148,163,184,0.28);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
-      <div style="padding:12px 14px;border-bottom:1px solid rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
-        <div style="min-width:0;">
-          <div id="evoRepTitle" style="font-size:0.9rem;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📊 天眼詳細回測報告</div>
-          <div id="evoRepSub" style="font-size:0.66rem;color:var(--muted);margin-top:2px;">-</div>
+  <div id="simEvoReportModal" style="display:none;position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:max(14px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));box-sizing:border-box;">
+    <div style="width:100%;max-width:520px;height:min(82dvh, 690px);max-height:calc(100dvh - 36px);background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);border:1px solid rgba(148,163,184,0.3);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.68);">
+      <div style="padding:10px 12px;border-bottom:1px solid rgba(148,163,184,0.18);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;">
+        <div style="min-width:0;flex:1;">
+          <div id="evoRepTitle" style="font-size:0.86rem;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📊 天眼詳細回測報告</div>
+          <div id="evoRepSub" style="font-size:0.64rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</div>
         </div>
-        <button id="evoRepCloseBtn" type="button" style="width:30px;height:30px;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.7);color:#e2e8f0;font-size:0.95rem;cursor:pointer;flex-shrink:0;">✕</button>
+        <button id="evoRepToggleSumBtn" type="button" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:0.64rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">▾ 收合摘要</button>
+        <button id="evoRepCloseBtn" type="button" style="width:28px;height:28px;border-radius:999px;border:1px solid rgba(148,163,184,0.32);background:rgba(30,41,59,0.75);color:#e2e8f0;font-size:0.9rem;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;">✕</button>
       </div>
-      <div style="padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;">
-        <div id="evoRepSummary"></div>
-        <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.15);">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="font-size:0.76rem;font-weight:800;color:#fff;">🔍 操作明細抽查</span>
-            <select id="evoRepSort" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:3px 6px;font-size:0.67rem;">
-              <option value="date">出場日期 新→舊</option>
-              <option value="ret_desc">報酬由高到低</option>
-              <option value="ret_asc">虧損由大到小</option>
-            </select>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px;">
-            <button class="home-mini-btn active" data-evofilter="all" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;">全部</button>
-            <button class="home-mini-btn" data-evofilter="win" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fca5a5;">🏆 獲利</button>
-            <button class="home-mini-btn" data-evofilter="loss" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#86efac;">🩸 虧損</button>
-            <button class="home-mini-btn" data-evofilter="oos" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#e9d5ff;">🧪 樣本外</button>
-            <button class="home-mini-btn" data-evofilter="partial" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fde047;">⚡ 減半鎖利</button>
-          </div>
-          <input id="evoRepSearch" type="text" placeholder="輸入代號、股名或出場原因（如 2379、硬停損）…" style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.8);color:#fff;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:6px 9px;font-size:0.72rem;outline:none;"/>
-          <div id="evoRepTradeCnt" style="font-size:0.65rem;color:var(--muted);"></div>
-          <div id="evoRepTradeList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div id="evoRepSummary" style="padding:8px 12px;border-bottom:1px solid rgba(148,163,184,0.16);max-height:34%;overflow-y:auto;-webkit-overflow-scrolling:touch;flex-shrink:0;"></div>
+      <div style="padding:8px 12px 6px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;background:rgba(11,17,32,0.92);border-bottom:1px solid rgba(148,163,184,0.12);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:0.75rem;font-weight:800;color:#fff;">🔍 操作明細抽查</span>
+          <select id="evoRepSort" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:3px 6px;font-size:0.66rem;">
+            <option value="date">出場日期 新→舊</option>
+            <option value="ret_desc">報酬由高到低</option>
+            <option value="ret_asc">虧損由大到小</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;">
+          <button class="home-mini-btn active" data-evofilter="all" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;">全部</button>
+          <button class="home-mini-btn" data-evofilter="win" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fca5a5;">🏆 獲利</button>
+          <button class="home-mini-btn" data-evofilter="loss" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#86efac;">🩸 虧損</button>
+          <button class="home-mini-btn" data-evofilter="oos" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#e9d5ff;">🧪 樣本外</button>
+          <button class="home-mini-btn" data-evofilter="partial" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fde047;">⚡ 減半鎖利</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input id="evoRepSearch" type="text" placeholder="搜尋代號、股名或出場原因（如 2379、硬停損）…" style="flex:1;min-width:0;box-sizing:border-box;background:rgba(15,23,42,0.85);color:#fff;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:5px 8px;font-size:0.71rem;outline:none;"/>
+          <span id="evoRepTradeCnt" style="font-size:0.62rem;color:var(--muted);white-space:nowrap;flex-shrink:0;"></span>
         </div>
       </div>
+      <div id="evoRepTradeList" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
 </body>
