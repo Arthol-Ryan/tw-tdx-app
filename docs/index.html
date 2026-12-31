@@ -6111,7 +6111,7 @@
         runSum += netVols[i];
         if (i >= 20) runSum -= netVols[i - 20];
         const ma20 = runSum / Math.min(i + 1, 20);
-        capVols[i] = ma20 > 0 ? Math.min(netVols[i], ma20 * 3) : netVols[i];
+        capVols[i] = ma20 > 0 ? Math.log1p(netVols[i] / ma20) * ma20 : netVols[i];
       }
       const calcDmaCost = (period) => {
         const a = 1 / period + 1 / 500;
@@ -7201,7 +7201,7 @@
       const items = isMain
         ? [
             { id: 'builtin_vegas', name: '維佳斯通道 8EMA' },
-            { id: 'builtin_cost_ma', name: '資金成本線 (扣當沖·防爆量)' },
+            { id: 'builtin_cost_ma', name: '資金成本線 (扣當沖·對數防爆量)' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
             { id: 'builtin_ma', name: '經典均線 MA' },
             { id: 'builtin_sar', name: 'SAR 拋物線' },

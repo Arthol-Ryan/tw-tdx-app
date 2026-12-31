@@ -43,7 +43,7 @@ def compute_ema(vals: list[float], period: int) -> list[float | None]:
 
 
 def compute_cost_lines(bars: list[dict]) -> tuple[list[float | None], list[float | None]]:
-    """資金成本線 (扣當沖 + 3x 20日均量防爆量上限): returns (cost8, cost21)."""
+    """資金成本線 (扣當沖 + ln(1+r) 對數防爆量壓縮): returns (cost8, cost21)."""
     n = len(bars)
     net_vols = [0.0] * n
     jjs = [0.0] * n
@@ -60,7 +60,7 @@ def compute_cost_lines(bars: list[dict]) -> tuple[list[float | None], list[float
         nv = (v - dtv) if (dtv > 0 and dtv < v * 0.98) else v
         net_vols[i] = max(0.0, nv)
 
-    # 20-day moving average of net_vols for 3x spike cap
+    # 20-day moving average of net_vols for ln(1+r) log spike compression
     cap_vols = [0.0] * n
     run_sum = 0.0
     for i in range(n):
@@ -69,7 +69,7 @@ def compute_cost_lines(bars: list[dict]) -> tuple[list[float | None], list[float
             run_sum -= net_vols[i - 20]
         cnt = min(i + 1, 20)
         ma20 = run_sum / cnt if cnt > 0 else net_vols[i]
-        cap_vols[i] = min(net_vols[i], ma20 * 3.0) if ma20 > 0 else net_vols[i]
+        cap_vols[i] = (math.log1p(net_vols[i] / ma20) * ma20) if ma20 > 0 else net_vols[i]
 
     def dma_cost(period: int) -> list[float | None]:
         a = 1.0 / period + 1.0 / 500.0
