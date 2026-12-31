@@ -5816,11 +5816,31 @@
       return { signals, buyIdx, sellIdx, emas: { e12, e36, e425, e144, e169, e576 } };
     }
 
-    function setVegasScheme(schemeId) {
-      activeVegasScheme = VEGAS_SCHEMES[schemeId] ? schemeId : 'off';
+    const GARBLED_STOCK_NAME_FIX = {
+      '00665L': '富邦恒生國企正2', '00666R': '富邦恒生國企反1', '00700': '富邦恒生國企',
+      '2353': '宏碁', '3046': '建碁', '6174': '安碁', '6285': '啟碁',
+      '6690': '安碁資訊', '6776': '展碁國際', '6811': '宏碁資訊', '7794': '宏碁智新',
+      '8077': '洛碁', '8111': '立碁', '8349': '恒耀'
+    };
+    function fixStockName(code, name) {
+      const c = String(code || '').trim();
+      if (GARBLED_STOCK_NAME_FIX[c]) return GARBLED_STOCK_NAME_FIX[c];
+      return name || c;
+    }
+
+    function syncVegasSchemeUI() {
       document.querySelectorAll('#vegasSchemeBar .vegas-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.vs === activeVegasScheme);
       });
+      const cs = document.getElementById('vegasCompactSelect');
+      if (cs) cs.value = activeVegasScheme;
+      const ms = document.getElementById('vegasModalSelect');
+      if (ms) ms.value = activeVegasScheme;
+    }
+
+    function setVegasScheme(schemeId) {
+      activeVegasScheme = VEGAS_SCHEMES[schemeId] ? schemeId : 'off';
+      syncVegasSchemeUI();
       drawChart();
     }
 
@@ -6566,7 +6586,7 @@
           const adjBtn = document.getElementById('adjToggleBtn');
           if (adjBtn) { adjBtn.classList.add('on'); adjBtn.textContent = '還原'; }
           document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
-          if (vs) setVegasScheme(vs);
+          // 預設不自動開啟買賣點標記，由使用者手動開啟
           switchTab('panelChart');
         });
       });
@@ -8226,6 +8246,11 @@
     }
 
     function renderHeaderAndQuote() {
+      if (typeof stockDB === 'object' && stockDB) {
+        Object.keys(GARBLED_STOCK_NAME_FIX).forEach(k => {
+          if (stockDB[k] && stockDB[k].name !== GARBLED_STOCK_NAME_FIX[k]) stockDB[k].name = GARBLED_STOCK_NAME_FIX[k];
+        });
+      }
       const s = stockDB[currentCode];
       if (!s) return;
       const _lastDForHdr = (s.dailyBars && s.dailyBars.length) ? s.dailyBars[s.dailyBars.length - 1].date : '';
@@ -8388,7 +8413,10 @@
 
     function selectStock(code) {
       if (!stockDB[code]) return;
+      if (GARBLED_STOCK_NAME_FIX[code]) stockDB[code].name = GARBLED_STOCK_NAME_FIX[code];
       stockDB[code].cache = {};
+      activeVegasScheme = 'off';
+      syncVegasSchemeUI();
       currentCode = code; hoverIdx = -1; viewEndOffset = 0; activeNewsId = null;
       renderHeaderAndQuote();
       renderInfoPage();
