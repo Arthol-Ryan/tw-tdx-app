@@ -506,7 +506,7 @@ export default {
     const kv = env.APP_KV || null;
 
     if (path === "/health") {
-      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2", "cnyes_quotes_primary_v1", "cnyes_sparklines_v1"] }, 200, headers);
+      return jsonResp({ ok: true, hasFugleKey: !!apiKey, hasKv: !!kv, hasGhPat: !!((env.GH_PAT || env.GITHUB_TOKEN || "").trim()), features: ["intraday_flow_kv_v1", "yahoo_5m_60d_60m_2y_v1", "cnyes_market_snapshot_v2", "cnyes_quotes_primary_v1", "cnyes_sparklines_v1", "cron_dispatcher_v2"] }, 200, headers);
     }
 
     // Cloud KV: Shared multi-user Watchlist
