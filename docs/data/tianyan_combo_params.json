@@ -1,13 +1,13 @@
 {
-  "updated_at": "2026-12-31 18:38:07",
+  "updated_at": "2026-12-31 21:35:16",
   "version": "12/31",
-  "stocks_tested": 280,
-  "total_l2_bars": 26582,
+  "stocks_tested": 266,
+  "total_l2_bars": 23297,
   "params": {
     "trendMode": "cost_align",
     "requireIb": true,
     "useTaiexFilter": true,
-    "hardSL": 0.09,
+    "hardSL": 0.08,
     "trailArm": 0.18,
     "trailDrop": 0.12,
     "highDtThresh": 48,
@@ -26,30 +26,30 @@
     "活躍出量濾網"
   ],
   "metrics": {
-    "trades": 223,
-    "win_rate": 38.6,
-    "avg_ret": 4.33,
-    "profit_factor": 1.75,
-    "max_dd": 35.3,
-    "oos_trades": 13,
+    "trades": 171,
+    "win_rate": 39.2,
+    "avg_ret": 4.97,
+    "profit_factor": 1.93,
+    "max_dd": 30.7,
+    "oos_trades": 10,
     "oos_win_rate": 0.0,
-    "oos_avg_ret": -10.86,
+    "oos_avg_ret": -9.57,
     "oos_profit_factor": 0.0
   },
   "history": [
     {
       "date": "2026-12-31",
-      "stocks": 280,
-      "trades": 223,
-      "win_rate": 38.6,
-      "avg_ret": 4.33,
-      "pf": 1.75,
-      "max_dd": 35.3,
-      "oos_trades": 13,
+      "stocks": 266,
+      "trades": 171,
+      "win_rate": 39.2,
+      "avg_ret": 4.97,
+      "pf": 1.93,
+      "max_dd": 30.7,
+      "oos_trades": 10,
       "oos_wr": 0.0,
-      "oos_ret": -10.86,
+      "oos_ret": -9.57,
       "trendMode": "cost_align",
-      "hardSL": 0.09,
+      "hardSL": 0.08,
       "trailArm": 0.18,
       "trailDrop": 0.12,
       "partialDivDrop": 0.82,
@@ -60,7 +60,9 @@
         "法人大戶合流",
         "大盤EMA36濾網",
         "活躍出量濾網"
-      ]
+      ],
+      "report_file": "data/tianyan_reports/2026-12-31.json"
     }
-  ]
+  ],
+  "latest_report": "data/tianyan_reports/2026-12-31.json"
 }

@@ -16948,22 +16948,212 @@
           const rCol = rVal >= 0 ? '#f87171' : '#4ade80';
           const slTxt = item.hardSL ? `停損-${Math.round(item.hardSL * 100)}% · 移停${Math.round((item.trailArm || 0.18) * 100)}/${Math.round((item.trailDrop || 0.12) * 100)}%` : '';
           const ddTxt = item.max_dd !== undefined ? ` · 回撤 ${Number(item.max_dd).toFixed(1)}%` : '';
+          const repFile = item.report_file || `data/tianyan_reports/${item.date}.json`;
           return `
-            <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;">
+            <div class="evo-log-card" data-evo-date="${item.date}" data-evo-file="${repFile}" style="background:rgba(15,23,42,0.58);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                  <span style="font-size:0.76rem;font-weight:800;color:#fff;">${item.date}</span>
+                  <span style="font-size:0.78rem;font-weight:800;color:#fff;">${item.date}</span>
                   <span style="font-size:0.64rem;padding:1px 6px;border-radius:999px;background:rgba(250,204,21,0.14);border:1px solid rgba(250,204,21,0.35);color:#fde047;font-weight:700;white-space:nowrap;">${tmLbl}</span>
                 </div>
-                <div style="font-size:0.74rem;font-weight:800;color:#fde047;white-space:nowrap;">PF ${Number(item.pf || 0).toFixed(2)}${diffBadge}</div>
+                <div style="font-size:0.75rem;font-weight:800;color:#fde047;white-space:nowrap;">PF ${Number(item.pf || 0).toFixed(2)}${diffBadge}</div>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.69rem;color:#cbd5e1;">
                 <span>勝率 <b>${Number(item.win_rate || 0).toFixed(1)}%</b> · 平均 <b style="color:${rCol};">${rVal >= 0 ? '+' : ''}${rVal.toFixed(2)}%</b>${ddTxt}</span>
                 <span style="color:var(--muted);">${item.stocks || 0}檔 / ${item.trades || 0}筆</span>
               </div>
-              ${slTxt ? `<div style="font-size:0.64rem;color:var(--muted);">${slTxt}${item.partialDivDrop ? ` · 背離鎖利 ${item.partialDivDrop}` : ''}</div>` : ''}
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+                <span style="font-size:0.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${slTxt}${item.partialDivDrop ? ` · 背離鎖利 ${item.partialDivDrop}` : ''}</span>
+                <span style="font-size:0.65rem;color:#7dd3fc;font-weight:700;white-space:nowrap;flex-shrink:0;">詳細報告與抽查 ›</span>
+              </div>
             </div>`;
         }).join('');
+        histEl.querySelectorAll('.evo-log-card').forEach(card => {
+          card.addEventListener('click', () => {
+            openSimEvoReportModal(card.dataset.evoDate, card.dataset.evoFile);
+          });
+        });
+      }
+    }
+
+    // ── 天眼迭代詳細回測報告彈窗 & 個股抽查跳轉 ──
+    window._evoRepState = { data: null, filter: 'all', sort: 'date', query: '' };
+
+    function closeSimEvoReportModal() {
+      const m = document.getElementById('simEvoReportModal');
+      if (m) m.style.display = 'none';
+    }
+
+    function jumpToStockFromEvoReport(code, name, entryDate, exitDate, reason) {
+      if (!code) return;
+      closeSimEvoReportModal();
+      if (!stockDB[code]) {
+        showToast(`找不到 ${code} 資料，請先同步最新個股資料`);
+        return;
+      }
+      // 切換到日K並確保副圖包含 ★ 天眼合流Pro
+      currentTf = '1d';
+      document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
+      if (Array.isArray(subSlots) && !subSlots.includes('TIANYAN_COMBO_PRO')) {
+        subSlots[2] = 'TIANYAN_COMBO_PRO';
+        try { localStorage.setItem('tw_tdx_sub_slots_v3', JSON.stringify(subSlots)); } catch (_) {}
+        if (typeof refreshAllPickers === 'function') refreshAllPickers();
+      }
+      selectStock(code);
+      switchTab('panelChart');
+      showToast(`抽查 ${code} ${name || ''}：${entryDate} 買 → ${exitDate} 賣（${reason}）`, 4200);
+    }
+
+    function renderSimEvoReportTrades() {
+      const st = window._evoRepState;
+      const listEl = document.getElementById('evoRepTradeList');
+      const cntEl = document.getElementById('evoRepTradeCnt');
+      if (!listEl || !st.data) return;
+      let arr = Array.isArray(st.data.trades) ? [...st.data.trades] : [];
+      if (st.filter === 'win') arr = arr.filter(t => Number(t.ret) > 0);
+      else if (st.filter === 'loss') arr = arr.filter(t => Number(t.ret) <= 0);
+      else if (st.filter === 'oos') arr = arr.filter(t => t.split === 'OOS');
+      else if (st.filter === 'partial') arr = arr.filter(t => !!t.partial_date);
+
+      const q = (st.query || '').trim().toLowerCase();
+      if (q) {
+        arr = arr.filter(t =>
+          String(t.code || '').toLowerCase().includes(q) ||
+          String(t.name || '').toLowerCase().includes(q) ||
+          String(t.reason || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (st.sort === 'ret_desc') arr.sort((a, b) => Number(b.ret) - Number(a.ret));
+      else if (st.sort === 'ret_asc') arr.sort((a, b) => Number(a.ret) - Number(b.ret));
+      else arr.sort((a, b) => String(b.exit_date || '').localeCompare(String(a.exit_date || '')));
+
+      if (cntEl) cntEl.textContent = `顯示 ${arr.length} / ${(st.data.trades || []).length} 筆（點任一筆跳轉 K 線抽查）`;
+
+      if (!arr.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.74rem;padding:18px 0;">此篩選條件下無交易紀錄</div>';
+        return;
+      }
+
+      const reasonStyle = (r) => {
+        if (r === '移動停利') return 'background:rgba(248,113,113,0.16);border-color:rgba(248,113,113,0.42);color:#fca5a5;';
+        if (r === '硬停損') return 'background:rgba(74,222,128,0.15);border-color:rgba(74,222,128,0.42);color:#86efac;';
+        if (r === '籌碼雙死') return 'background:rgba(250,204,21,0.14);border-color:rgba(250,204,21,0.38);color:#fde047;';
+        return 'background:rgba(148,163,184,0.16);border-color:rgba(148,163,184,0.35);color:#cbd5e1;';
+      };
+
+      listEl.innerHTML = arr.map(t => {
+        const ret = Number(t.ret || 0);
+        const retCol = ret >= 0 ? '#f87171' : '#4ade80';
+        const retTxt = `${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%`;
+        const pk = Number(t.peak_ret || 0);
+        const oosTag = t.split === 'OOS'
+          ? '<span style="font-size:0.58rem;padding:1px 5px;border-radius:999px;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.45);color:#e9d5ff;font-weight:700;">OOS</span>'
+          : '';
+        const partialRow = t.partial_date
+          ? `<div style="font-size:0.63rem;color:#fde047;">⚡ ${t.partial_date} 頂背離先減半鎖利 @${Number(t.partial_px || 0).toFixed(2)}</div>`
+          : '';
+        return `
+          <div class="evo-trade-row" data-code="${t.code}" data-name="${t.name || ''}" data-ed="${t.entry_date || ''}" data-xd="${t.exit_date || ''}" data-rs="${t.reason || ''}"
+               style="background:rgba(15,23,42,0.62);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;cursor:pointer;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span style="font-size:0.8rem;font-weight:800;color:#fff;">${t.code} ${t.name || ''}</span>
+                <span style="font-size:0.61rem;padding:1px 6px;border-radius:999px;border:1px solid;font-weight:700;${reasonStyle(t.reason)}">${t.reason}</span>
+                ${oosTag}
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span style="font-size:0.82rem;font-weight:900;color:${retCol};">${retTxt}</span>
+                <span style="font-size:0.64rem;color:#7dd3fc;font-weight:700;">看K線 ›</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#cbd5e1;gap:6px;">
+              <span>買 <b>${t.entry_date}</b> @${Number(t.entry_px || 0).toFixed(2)} → 賣 <b>${t.exit_date}</b> @${Number(t.exit_px || 0).toFixed(2)}</span>
+              <span style="color:var(--muted);white-space:nowrap;">持${t.hold_days || 0}天 · 最高 +${pk.toFixed(1)}%</span>
+            </div>
+            ${partialRow}
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('.evo-trade-row').forEach(row => {
+        row.addEventListener('click', () => {
+          jumpToStockFromEvoReport(row.dataset.code, row.dataset.name, row.dataset.ed, row.dataset.xd, row.dataset.rs);
+        });
+      });
+    }
+
+    async function openSimEvoReportModal(dateStr, reportFile) {
+      const modal = document.getElementById('simEvoReportModal');
+      const titleEl = document.getElementById('evoRepTitle');
+      const subEl = document.getElementById('evoRepSub');
+      const bodyEl = document.getElementById('evoRepSummary');
+      const listEl = document.getElementById('evoRepTradeList');
+      if (!modal || !bodyEl || !listEl) return;
+
+      modal.style.display = 'flex';
+      if (titleEl) titleEl.textContent = `📊 ${dateStr} 天眼詳細回測報告`;
+      if (subEl) subEl.textContent = '載入中…';
+      bodyEl.innerHTML = '';
+      listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.76rem;padding:20px 0;">正在讀取逐筆交易報告…</div>';
+
+      try {
+        const url = `${reportFile || `data/tianyan_reports/${dateStr}.json`}?t=${Date.now()}`;
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rep = await resp.json();
+        window._evoRepState = { data: rep, filter: 'all', sort: 'date', query: '' };
+        const qInp = document.getElementById('evoRepSearch');
+        if (qInp) qInp.value = '';
+        const sSel = document.getElementById('evoRepSort');
+        if (sSel) sSel.value = 'date';
+        document.querySelectorAll('[data-evofilter]').forEach(b => b.classList.toggle('active', b.dataset.evofilter === 'all'));
+
+        const m = rep.metrics || {};
+        const p = rep.params || {};
+        const tmLbl = SIM_EVO_TM_LABEL[p.trendMode] || p.trendMode || '-';
+        if (subEl) subEl.textContent = `${rep.stocks_tested || 0}檔 L2 個股 · ${m.trades || 0}筆交易 · 勝出主軸：${tmLbl}`;
+
+        const exits = Array.isArray(rep.exit_breakdown) ? rep.exit_breakdown : [];
+        const ranks = Array.isArray(rep.mode_ranking) ? rep.mode_ranking : [];
+        const avgR = Number(m.avg_ret || 0);
+        const exitHtml = exits.map(e => {
+          const r = Number(e.avg_ret || 0);
+          const col = r >= 0 ? '#f87171' : '#4ade80';
+          return `<div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.16);border-radius:8px;padding:6px 8px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.68rem;"><b style="color:#e2e8f0;">${e.reason}</b><span style="color:var(--muted);">${e.count}筆</span></div>
+            <div style="font-size:0.68rem;margin-top:2px;">勝率 <b>${Number(e.win_rate || 0).toFixed(0)}%</b> · <b style="color:${col};">${r >= 0 ? '+' : ''}${r.toFixed(2)}%</b></div>
+          </div>`;
+        }).join('');
+
+        const rankHtml = ranks.length ? `
+          <div style="margin-top:8px;">
+            <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;margin-bottom:4px;">🏆 候選趨勢主軸 PK 榜</div>
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              ${ranks.map((rk, idx) => {
+                const lbl = SIM_EVO_TM_LABEL[rk.trendMode] || rk.trendMode;
+                const isTop = idx === 0;
+                return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;padding:4px 7px;border-radius:7px;background:${isTop ? 'rgba(250,204,21,0.12)' : 'rgba(15,23,42,0.45)'};border:1px solid ${isTop ? 'rgba(250,204,21,0.35)' : 'rgba(148,163,184,0.12)'};">
+                  <span style="color:${isTop ? '#fde047' : '#cbd5e1'};font-weight:${isTop ? '800' : '600'};">${idx + 1}. ${lbl}</span>
+                  <span style="color:#e2e8f0;">${rk.trades}筆 · 勝率 ${Number(rk.win_rate).toFixed(1)}% · <b style="color:${rk.avg_ret >= 0 ? '#f87171' : '#4ade80'};">${rk.avg_ret >= 0 ? '+' : ''}${Number(rk.avg_ret).toFixed(2)}%</b> · <b style="color:#fde047;">PF ${Number(rk.pf).toFixed(2)}</b></span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>` : '';
+
+        bodyEl.innerHTML = `
+          <div class="bz-stats-banner" style="margin:0;">
+            <div><div class="bz-sb-val" style="color:#f8fafc;">${Number(m.win_rate || 0).toFixed(1)}%</div><div class="bz-sb-lbl">勝率</div></div>
+            <div><div class="bz-sb-val" style="color:${avgR >= 0 ? '#f87171' : '#4ade80'};">${avgR >= 0 ? '+' : ''}${avgR.toFixed(2)}%</div><div class="bz-sb-lbl">平均報酬</div></div>
+            <div><div class="bz-sb-val" style="color:#fde047;">${Number(m.profit_factor || 0).toFixed(2)}</div><div class="bz-sb-lbl">PF</div></div>
+            <div><div class="bz-sb-val" style="color:#fca5a5;">${Number(m.max_dd || 0).toFixed(1)}%</div><div class="bz-sb-lbl">最大回撤</div></div>
+          </div>
+          ${exits.length ? `<div style="margin-top:8px;"><div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;margin-bottom:4px;">📌 出場原因歸因分析</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;">${exitHtml}</div></div>` : ''}
+          ${rankHtml}
+        `;
+        renderSimEvoReportTrades();
+      } catch (err) {
+        if (subEl) subEl.textContent = '尚無該日詳細報告檔案';
+        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.75rem;padding:20px 0;">此日期尚未生成逐筆明細報告（今日起每次自動迭代皆會保存完整報告）。</div>';
       }
     }
 
@@ -16994,6 +17184,21 @@
       });
       const evoRefBtn = document.getElementById('simEvoRefreshBtn');
       if (evoRefBtn) evoRefBtn.addEventListener('click', () => { renderSimEvoView(true); showToast('已重新載入最新天眼迭代紀錄'); });
+      const evoCloseBtn = document.getElementById('evoRepCloseBtn');
+      if (evoCloseBtn) evoCloseBtn.addEventListener('click', closeSimEvoReportModal);
+      const evoModal = document.getElementById('simEvoReportModal');
+      if (evoModal) evoModal.addEventListener('click', (ev) => { if (ev.target === evoModal) closeSimEvoReportModal(); });
+      document.querySelectorAll('[data-evofilter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-evofilter]').forEach(b => b.classList.toggle('active', b === btn));
+          window._evoRepState.filter = btn.dataset.evofilter || 'all';
+          renderSimEvoReportTrades();
+        });
+      });
+      const evoSort = document.getElementById('evoRepSort');
+      if (evoSort) evoSort.addEventListener('change', () => { window._evoRepState.sort = evoSort.value; renderSimEvoReportTrades(); });
+      const evoSearch = document.getElementById('evoRepSearch');
+      if (evoSearch) evoSearch.addEventListener('input', () => { window._evoRepState.query = evoSearch.value; renderSimEvoReportTrades(); });
       // Mode cards -> open setup modal
       document.querySelectorAll('[data-open-simcfg]').forEach(btn => {
         btn.addEventListener('click', () => openSimConfigModal(btn.dataset.openSimcfg));
@@ -21194,5 +21399,41 @@
       });
     })();
   </script>
+
+  <!-- 📊 天眼迭代詳細回測報告彈窗 -->
+  <div id="simEvoReportModal" style="display:none;position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;padding:10px;">
+    <div style="width:100%;max-width:520px;max-height:88vh;background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);border:1px solid rgba(148,163,184,0.28);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+      <div style="padding:12px 14px;border-bottom:1px solid rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
+        <div style="min-width:0;">
+          <div id="evoRepTitle" style="font-size:0.9rem;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📊 天眼詳細回測報告</div>
+          <div id="evoRepSub" style="font-size:0.66rem;color:var(--muted);margin-top:2px;">-</div>
+        </div>
+        <button id="evoRepCloseBtn" type="button" style="width:30px;height:30px;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.7);color:#e2e8f0;font-size:0.95rem;cursor:pointer;flex-shrink:0;">✕</button>
+      </div>
+      <div style="padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;">
+        <div id="evoRepSummary"></div>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.15);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:0.76rem;font-weight:800;color:#fff;">🔍 操作明細抽查</span>
+            <select id="evoRepSort" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:3px 6px;font-size:0.67rem;">
+              <option value="date">出場日期 新→舊</option>
+              <option value="ret_desc">報酬由高到低</option>
+              <option value="ret_asc">虧損由大到小</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">
+            <button class="home-mini-btn active" data-evofilter="all" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;">全部</button>
+            <button class="home-mini-btn" data-evofilter="win" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fca5a5;">🏆 獲利</button>
+            <button class="home-mini-btn" data-evofilter="loss" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#86efac;">🩸 虧損</button>
+            <button class="home-mini-btn" data-evofilter="oos" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#e9d5ff;">🧪 樣本外</button>
+            <button class="home-mini-btn" data-evofilter="partial" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fde047;">⚡ 減半鎖利</button>
+          </div>
+          <input id="evoRepSearch" type="text" placeholder="輸入代號、股名或出場原因（如 2379、硬停損）…" style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.8);color:#fff;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:6px 9px;font-size:0.72rem;outline:none;"/>
+          <div id="evoRepTradeCnt" style="font-size:0.65rem;color:var(--muted);"></div>
+          <div id="evoRepTradeList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

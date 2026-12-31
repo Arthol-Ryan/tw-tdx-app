@@ -182,7 +182,7 @@ jobs:
             merge_backup
             python3 scripts/build_screener.py --skip-news || true
           python3 scripts/optimize_tianyan_combo.py || true
-            git add docs/data/orderflow.json docs/data/stocks/*.json docs/data/screener.json docs/data/tianyan_combo_params.json
+            git add docs/data/orderflow.json docs/data/stocks/*.json docs/data/screener.json docs/data/tianyan_combo_params.json docs/data/tianyan_reports/*.json
             if git diff --cached --quiet; then
               echo "No L2 changes to commit."
               exit 0

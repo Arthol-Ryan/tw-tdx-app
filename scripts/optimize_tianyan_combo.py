@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "docs" / "data"
 STOCKS_DIR = DATA_DIR / "stocks"
 OUT_PATH = DATA_DIR / "tianyan_combo_params.json"
+REPORTS_DIR = DATA_DIR / "tianyan_reports"
 
 
 def compute_ema(vals: list[float], period: int) -> list[float | None]:
@@ -308,6 +309,8 @@ def prepare_dataset(taiex_bull: dict[str, bool]) -> tuple[list[dict], int]:
 
         dataset.append({
             "code": code,
+            "name": str(s.get("name") or code),
+            "dates": [str(b.get("date") or "") for b in bars],
             "n": n_bars,
             "pit_v": pit_v,
             "pit_a": pit_a,
@@ -491,6 +494,169 @@ def simulate_params(dataset: list[dict], p: dict) -> dict:
     return {"all": all_m, "is": is_m, "oos": oos_m, "total_score": total_score}
 
 
+
+def collect_detailed_trades(dataset: list[dict], p: dict) -> tuple[list[dict], list[dict]]:
+    """Replay winning params to capture per-trade audit records & exit-reason attribution."""
+    trend_mode = p["trendMode"]
+    req_ib = p["requireIb"]
+    use_mkt = p["useTaiexFilter"]
+    min_v = float(p.get("minEntryVol", 300))
+    min_a = float(p.get("minEntryAmtM", 15.0))
+    min_amp = float(p.get("minEntryAmp20", 2.0))
+    hard_sl = 1.0 - p["hardSL"]
+    trail_arm = 1.0 + p["trailArm"]
+    trail_drop = p["trailDrop"]
+    high_dt_th = p["highDtThresh"]
+    div_ratio = p["partialDivDrop"]
+    exit_cost = p["exitCostBreak"]
+
+    trades: list[dict] = []
+    reason_map: dict[str, list[float]] = {}
+
+    for item in dataset:
+        n = item["n"]
+        code = item["code"]
+        name = item.get("name", code)
+        dates = item.get("dates") or [""] * n
+        closes = item["closes"]
+        ch_lv, ch_ma = item["ch_lv"], item["ch_ma"]
+        ty, ty_ma = item["ty"], item["ty_ma"]
+        ema12, ema36 = item["ema12"], item["ema36"]
+        cost8, cost21 = item["cost8"], item["cost21"]
+        ib_up, has_ib = item["ib_up"], item["has_ib"]
+        mkt_bull = item["mkt_bull"]
+        high_dt_shield = item["avg_dt"] >= high_dt_th
+        pit_v = item["pit_v"]
+        pit_a = item["pit_a"]
+        pit_amp = item["pit_amp"]
+
+        l2_indices = [i for i in range(n) if ch_lv[i] is not None and ch_ma[i] is not None]
+        if len(l2_indices) < 15:
+            continue
+        split_idx = l2_indices[int(len(l2_indices) * 0.70)]
+
+        pos = 0.0
+        entry_px = 0.0
+        entry_idx = 0
+        peak_px = 0.0
+        realized = 0.0
+        last_exit = -99
+        last_warn = -99
+        partial_date = None
+        partial_px = None
+
+        for i in range(n):
+            c = closes[i]
+            if c <= 0 or ch_lv[i] is None or ch_ma[i] is None or ty[i] is None or ty_ma[i] is None or ema36[i] is None:
+                continue
+            ch_up = ch_lv[i] > ch_ma[i]
+            ty_up = ty[i] > ty_ma[i]
+            e36_up = c > ema36[i]
+            bull_align = (ema12[i] is not None and c > ema12[i] and ema12[i] > ema36[i])
+            c21 = cost21[i]
+            c8 = cost8[i]
+            cost21_up = (c21 is not None and c > c21)
+            cost_align = (c21 is not None and c8 is not None and c > c21 and c8 >= c21)
+            mb_ok = (not use_mkt) or mkt_bull[i]
+            ib_ok = (not req_ib) or (not has_ib) or ib_up[i]
+
+            if pos == 0.0:
+                if trend_mode == "e36":
+                    tr_ok = e36_up
+                elif trend_mode == "cost21":
+                    tr_ok = cost21_up
+                elif trend_mode == "e36_and_cost21":
+                    tr_ok = e36_up and cost21_up
+                elif trend_mode == "cost_align":
+                    tr_ok = cost_align
+                else:
+                    tr_ok = bull_align and cost21_up
+
+                liq_ok = (pit_v[i] >= min_v) and (pit_a[i] >= min_a) and (pit_amp[i] >= min_amp)
+                if liq_ok and mb_ok and ib_ok and ch_up and ty_up and tr_ok and (i - last_exit >= 3):
+                    pos = 1.0
+                    entry_px = c
+                    entry_idx = i
+                    peak_px = c
+                    realized = 0.0
+                    partial_date = None
+                    partial_px = None
+            else:
+                if c > peak_px:
+                    peak_px = c
+                dd = (peak_px - c) / peak_px if peak_px > 0 else 0.0
+                prev_double_dead = (
+                    i > 0
+                    and ch_lv[i - 1] is not None and ch_ma[i - 1] is not None
+                    and ty[i - 1] is not None and ty_ma[i - 1] is not None
+                    and ch_lv[i - 1] < ch_ma[i - 1] and ty[i - 1] < ty_ma[i - 1]
+                )
+                double_dead_2d = (not ch_up) and (not ty_up) and prev_double_dead
+                trend_break = (not ch_up) and (not e36_up)
+                cost_break = exit_cost and (not ch_up) and (c21 is not None and c < c21)
+
+                sl_hit = c <= entry_px * hard_sl
+                tp_hit = peak_px >= entry_px * trail_arm and dd >= trail_drop
+                chip_exit = (trend_break or cost_break) if high_dt_shield else (double_dead_2d or trend_break or cost_break)
+
+                if sl_hit or tp_hit or chip_exit:
+                    if sl_hit:
+                        reason = "硬停損"
+                    elif tp_hit:
+                        reason = "移動停利"
+                    elif cost_break:
+                        reason = "破成本21"
+                    elif trend_break:
+                        reason = "破EMA36"
+                    else:
+                        reason = "籌碼雙死"
+
+                    trade_ret = realized + pos * ((c / entry_px) - 1.0) - 0.0058
+                    ret_pct = round(trade_ret * 100.0, 2)
+                    peak_pct = round(((peak_px / entry_px) - 1.0) * 100.0, 2)
+                    rec = {
+                        "code": code,
+                        "name": name,
+                        "entry_date": dates[entry_idx],
+                        "entry_px": round(entry_px, 2),
+                        "exit_date": dates[i],
+                        "exit_px": round(c, 2),
+                        "hold_days": i - entry_idx,
+                        "ret": ret_pct,
+                        "peak_ret": peak_pct,
+                        "reason": reason,
+                        "split": "IS" if entry_idx < split_idx else "OOS",
+                    }
+                    if partial_date:
+                        rec["partial_date"] = partial_date
+                        rec["partial_px"] = round(partial_px, 2)
+                    trades.append(rec)
+                    reason_map.setdefault(reason, []).append(ret_pct)
+                    pos = 0.0
+                    last_exit = i
+                elif pos > 0.5 and c / entry_px > 1.18 and (i - last_warn >= 6) and i >= 20:
+                    hi20_px = max(closes[i - 20 : i + 1])
+                    hi20_ch = max(v for v in ch_lv[i - 20 : i + 1] if v is not None)
+                    if hi20_px > 0 and c >= hi20_px * 0.992 and hi20_ch > 0 and ch_lv[i] < hi20_ch * div_ratio:
+                        realized += 0.5 * ((c / entry_px) - 1.0)
+                        pos = 0.5
+                        last_warn = i
+                        partial_date = dates[i]
+                        partial_px = c
+
+    trades.sort(key=lambda x: (x["exit_date"], x["entry_date"]), reverse=True)
+    exit_breakdown = []
+    for rname, rlist in sorted(reason_map.items(), key=lambda kv: -len(kv[1])):
+        wins = sum(1 for x in rlist if x > 0)
+        exit_breakdown.append({
+            "reason": rname,
+            "count": len(rlist),
+            "win_rate": round(wins / len(rlist) * 100.0, 1) if rlist else 0.0,
+            "avg_ret": round(sum(rlist) / len(rlist), 2) if rlist else 0.0,
+        })
+    return trades, exit_breakdown
+
+
 def describe_factors(p: dict) -> list[str]:
     factors = ["天眼扣沖", "天眼籌碼"]
     tm = p["trendMode"]
@@ -572,8 +738,12 @@ def main() -> int:
 
     best_p = baseline
     best_res = simulate_params(dataset, baseline)
+    by_tm: dict[str, tuple[dict, dict]] = {baseline["trendMode"]: (best_res, baseline)}
     for cand in candidates[1:]:
         res = simulate_params(dataset, cand)
+        tm = cand["trendMode"]
+        if tm not in by_tm or res["total_score"] > by_tm[tm][0]["total_score"]:
+            by_tm[tm] = (res, cand)
         if res["total_score"] > best_res["total_score"]:
             best_res = res
             best_p = cand
@@ -640,6 +810,52 @@ def main() -> int:
         },
         "history": prev_hist,
     }
+    # Write daily detailed audit report
+    date_str = now_tw.strftime("%Y-%m-%d")
+    report_rel = f"data/tianyan_reports/{date_str}.json"
+    hist_entry["report_file"] = report_rel
+    out_obj["latest_report"] = report_rel
+
+    trades_list, exit_breakdown = collect_detailed_trades(dataset, best_p)
+    mode_ranking = []
+    for tm_k, (r_tm, p_tm) in sorted(by_tm.items(), key=lambda kv: -kv[1][0]["total_score"]):
+        mode_ranking.append({
+            "trendMode": tm_k,
+            "score": round(r_tm["total_score"], 2),
+            "trades": r_tm["all"]["trades"],
+            "win_rate": r_tm["all"]["win_rate"],
+            "avg_ret": r_tm["all"]["avg_ret"],
+            "pf": r_tm["all"]["pf"],
+            "max_dd": r_tm["all"]["max_dd"],
+            "oos_trades": r_tm["oos"]["trades"],
+            "oos_ret": r_tm["oos"]["avg_ret"],
+        })
+
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report_obj = {
+        "date": date_str,
+        "updated_at": out_obj["updated_at"],
+        "version": ver,
+        "stocks_tested": len(dataset),
+        "total_l2_bars": total_l2_bars,
+        "params": best_p,
+        "active_factors": factors,
+        "metrics": out_obj["metrics"],
+        "exit_breakdown": exit_breakdown,
+        "mode_ranking": mode_ranking,
+        "trades": trades_list,
+    }
+    (REPORTS_DIR / f"{date_str}.json").write_text(
+        json.dumps(report_obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    # Keep last 60 daily report files
+    rep_files = sorted(REPORTS_DIR.glob("*.json"))
+    for old_rf in rep_files[:-60]:
+        try:
+            old_rf.unlink()
+        except Exception:
+            pass
+
     OUT_PATH.write_text(json.dumps(out_obj, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
         f"[optimize_tianyan_combo] Best: {best_p['trendMode']} | factors={','.join(factors)} | "
