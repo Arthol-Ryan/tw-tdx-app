@@ -941,40 +941,71 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    const dow = twNow.getUTCDay(); // 0=Sun .. 6=Sat in Asia/Taipei
-    const hhmm = twNow.getUTCHours() * 60 + twNow.getUTCMinutes();
-    if (dow < 1 || dow > 5 || hhmm < 9 * 60 || hhmm > 13 * 60 + 35) {
-      return;
-    }
     const ghToken = (env.GH_PAT || env.GITHUB_TOKEN || "").trim();
     if (!ghToken) {
-      console.warn("scheduled: missing GH_PAT / GITHUB_TOKEN secret; skipping intraday_snapshot dispatch");
+      console.warn("scheduled: missing GH_PAT / GITHUB_TOKEN secret; skipping dispatch");
       return;
     }
+
+    const cron = String((event && event.cron) || "").trim();
+    const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    const dow = twNow.getUTCDay(); // 0=Sun .. 6=Sat (Asia/Taipei)
+    const hh = twNow.getUTCHours();
+    const mm = twNow.getUTCMinutes();
+    const hhmm = hh * 60 + mm;
+
+    let workflow = "";
+    let inputs = null;
+
+    if (cron === "*/15 1-5 * * 1-5" || (!cron && dow >= 1 && dow <= 5 && hhmm >= 9 * 60 && hhmm <= 13 * 60 + 35)) {
+      if (dow < 1 || dow > 5 || hhmm < 9 * 60 || hhmm > 13 * 60 + 35) return;
+      workflow = "intraday_snapshot.yml";
+    } else if (cron === "35,55 9 * * 1-5") {
+      if (mm >= 45) {
+        workflow = "sync_shioaji.yml";
+        inputs = { safe_mb: "25" };
+      } else {
+        workflow = "daily_update.yml";
+        inputs = { batch_limit: "300" };
+      }
+    } else if (cron === "30 13 * * 1-5") {
+      workflow = "daily_update.yml";
+      inputs = { batch_limit: "300" };
+    } else if (cron === "0 1 * * 6") {
+      workflow = "sync_tdcc_weekly.yml";
+      inputs = { force: "1", backfill_gaps: "0" };
+    } else if (cron === "30 11 * * 0") {
+      workflow = "sync_subsectors.yml";
+    } else {
+      console.log("scheduled: unrecognized cron, skipping:", cron, { dow, hh, mm });
+      return;
+    }
+
+    const payload = inputs ? { ref: "main", inputs } : { ref: "main" };
     const task = fetch(
-      "https://api.github.com/repos/Arthol-Ryan/tw-tdx-app/actions/workflows/intraday_snapshot.yml/dispatches",
+      `https://api.github.com/repos/Arthol-Ryan/tw-tdx-app/actions/workflows/${workflow}/dispatches`,
       {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${ghToken}`,
           "Accept": "application/vnd.github+json",
           "Content-Type": "application/json",
-          "User-Agent": "tw-tdx-fugle-cron/1.0",
+          "User-Agent": "tw-tdx-fugle-cron/2.0",
           "X-GitHub-Api-Version": "2022-11-28"
         },
-        body: JSON.stringify({ ref: "main" })
+        body: JSON.stringify(payload)
       }
     ).then(async (resp) => {
       if (!resp.ok) {
         const body = await resp.text().catch(() => "");
-        console.error("scheduled: dispatch failed", resp.status, body.slice(0, 300));
+        console.error(`scheduled: ${workflow} dispatch failed`, resp.status, body.slice(0, 300));
       } else {
-        console.log("scheduled: intraday_snapshot.yml dispatched OK", resp.status);
+        console.log(`scheduled: ${workflow} dispatched OK (cron=${cron})`, resp.status);
       }
     }).catch((err) => {
-      console.error("scheduled: dispatch error", String(err));
+      console.error(`scheduled: ${workflow} dispatch error`, String(err));
     });
+
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(task);
     } else {
