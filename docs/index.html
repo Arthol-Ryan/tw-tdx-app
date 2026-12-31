@@ -6193,8 +6193,29 @@
         trailDrop: Number(_opt.trailDrop || 0.12),
         highDtThresh: Number(_opt.highDtThresh || 48),
         partialDivDrop: Number(_opt.partialDivDrop || 0.78),
-        exitCostBreak: _opt.exitCostBreak !== undefined ? !!_opt.exitCostBreak : false
+        exitCostBreak: _opt.exitCostBreak !== undefined ? !!_opt.exitCostBreak : false,
+        minEntryVol: _opt.minEntryVol !== undefined ? Number(_opt.minEntryVol) : 300,
+        minEntryAmtM: _opt.minEntryAmtM !== undefined ? Number(_opt.minEntryAmtM) : 15,
+        minEntryAmp20: _opt.minEntryAmp20 !== undefined ? Number(_opt.minEntryAmp20) : 2.0
       };
+      // Point-in-time (zero look-ahead) entry liquidity & volatility arrays
+      const pitV = new Array(n).fill(0), pitA = new Array(n).fill(0), pitAmp = new Array(n).fill(0);
+      let _vRun = 0, _aRun = 0, _ampRun = 0;
+      const _vArr = new Array(n).fill(0), _aArr = new Array(n).fill(0), _ampArr = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i] || {};
+        const _v = Number(b.volume || 0), _c = Number(b.close || 0), _h = Number(b.high || 0), _l = Number(b.low || 0);
+        _vArr[i] = _v;
+        _aArr[i] = _v * _c * 1000 / 1e6;
+        _ampArr[i] = _c > 0 ? ((_h - _l) / _c * 100) : 0;
+        _vRun += _vArr[i]; _aRun += _aArr[i]; _ampRun += _ampArr[i];
+        if (i >= 5) { _vRun -= _vArr[i - 5]; _aRun -= _aArr[i - 5]; }
+        if (i >= 20) { _ampRun -= _ampArr[i - 20]; }
+        const _c5 = Math.min(i + 1, 5), _c20 = Math.min(i + 1, 20);
+        pitV[i] = Math.max(_vArr[i], _vRun / _c5);
+        pitA[i] = Math.max(_aArr[i], _aRun / _c5);
+        pitAmp[i] = _ampRun / _c20;
+      }
       const costLines = computeCostLines(allBars);
       const avgDtPct = dtCnt > 0 ? +(dtSum / dtCnt * 100).toFixed(1) : 0;
       const highDtShield = (avgDtPct >= _p.highDtThresh);
@@ -6251,7 +6272,8 @@
           else if (_p.trendMode === 'cost_align') trendOk = costAlign;
           else if (_p.trendMode === 'bull_and_cost21') trendOk = bullAlign && cost21Up;
 
-          if (mktBull && hasIbOrFallback && chUp && tyUp && trendOk && (i - lastExitIdx >= 3)) {
+          const liqOk = (pitV[i] >= _p.minEntryVol) && (pitA[i] >= _p.minEntryAmtM) && (pitAmp[i] >= _p.minEntryAmp20);
+          if (liqOk && mktBull && hasIbOrFallback && chUp && tyUp && trendOk && (i - lastExitIdx >= 3)) {
             pos = 1.0;
             entryPrice = c;
             peakPrice = c;

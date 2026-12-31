@@ -280,9 +280,38 @@ def prepare_dataset(taiex_bull: dict[str, bool]) -> tuple[list[dict], int]:
                     dt_cnt += 1
         avg_dt = (dt_sum / dt_cnt * 100.0) if dt_cnt > 0 else 0.0
 
+        # Point-in-time (zero look-ahead) daily entry liquidity & volatility arrays
+        n_bars = len(bars)
+        vols_d = [float(b.get("volume") or 0) for b in bars]
+        amts_d = [float(b.get("volume") or 0) * float(b.get("close") or 0) * 1000.0 / 1e6 for b in bars]
+        amps_d = [
+            ((float(b.get("high") or 0) - float(b.get("low") or 0)) / float(b.get("close") or 1) * 100.0)
+            if float(b.get("close") or 0) > 0 else 0.0
+            for b in bars
+        ]
+        pit_v, pit_a, pit_amp = [], [], []
+        v_run, a_run, amp_run = 0.0, 0.0, 0.0
+        for idx in range(n_bars):
+            v_run += vols_d[idx]
+            a_run += amts_d[idx]
+            amp_run += amps_d[idx]
+            if idx >= 5:
+                v_run -= vols_d[idx - 5]
+                a_run -= amts_d[idx - 5]
+            if idx >= 20:
+                amp_run -= amps_d[idx - 20]
+            c5 = min(idx + 1, 5)
+            c20 = min(idx + 1, 20)
+            pit_v.append(max(vols_d[idx], v_run / c5))
+            pit_a.append(max(amts_d[idx], a_run / c5))
+            pit_amp.append(amp_run / c20)
+
         dataset.append({
             "code": code,
-            "n": len(bars),
+            "n": n_bars,
+            "pit_v": pit_v,
+            "pit_a": pit_a,
+            "pit_amp": pit_amp,
             "closes": closes,
             "ch_lv": ch_lv,
             "ch_ma": ch_ma,
@@ -308,6 +337,9 @@ def simulate_params(dataset: list[dict], p: dict) -> dict:
     trend_mode = p["trendMode"]
     req_ib = p["requireIb"]
     use_mkt = p["useTaiexFilter"]
+    min_v = float(p.get("minEntryVol", 300))
+    min_a = float(p.get("minEntryAmtM", 15.0))
+    min_amp = float(p.get("minEntryAmp20", 2.0))
     hard_sl = 1.0 - p["hardSL"]
     trail_arm = 1.0 + p["trailArm"]
     trail_drop = p["trailDrop"]
@@ -325,6 +357,9 @@ def simulate_params(dataset: list[dict], p: dict) -> dict:
         ib_up, has_ib = item["ib_up"], item["has_ib"]
         mkt_bull = item["mkt_bull"]
         high_dt_shield = item["avg_dt"] >= high_dt_th
+        pit_v = item["pit_v"]
+        pit_a = item["pit_a"]
+        pit_amp = item["pit_amp"]
 
         # Find first valid L2 index to compute 70/30 chronological split per stock
         l2_indices = [i for i in range(n) if ch_lv[i] is not None and ch_ma[i] is not None]
@@ -369,7 +404,8 @@ def simulate_params(dataset: list[dict], p: dict) -> dict:
                 else:  # bull_and_cost21
                     tr_ok = bull_align and cost21_up
 
-                if mb_ok and ib_ok and ch_up and ty_up and tr_ok and (i - last_exit >= 3):
+                liq_ok = (pit_v[i] >= min_v) and (pit_a[i] >= min_a) and (pit_amp[i] >= min_amp)
+                if liq_ok and mb_ok and ib_ok and ch_up and ty_up and tr_ok and (i - last_exit >= 3):
                     pos = 1.0
                     entry_px = c
                     entry_idx = i
@@ -474,6 +510,8 @@ def describe_factors(p: dict) -> list[str]:
         factors.append("大盤EMA36濾網")
     if p["exitCostBreak"]:
         factors.append("破成本21風控")
+    if float(p.get("minEntryVol", 0)) > 0:
+        factors.append("活躍出量濾網")
     return factors
 
 
@@ -497,6 +535,9 @@ def main() -> int:
         "highDtThresh": 48,
         "partialDivDrop": 0.78,
         "exitCostBreak": False,
+        "minEntryVol": 300,
+        "minEntryAmtM": 15.0,
+        "minEntryAmp20": 2.0,
     }
 
     # Build curated multi-factor candidate grid (~180 combinations -> runs in ~15-35s)
@@ -524,6 +565,9 @@ def main() -> int:
                             "highDtThresh": 48,
                             "partialDivDrop": 0.78,
                             "exitCostBreak": exit_cost,
+                            "minEntryVol": 300,
+                            "minEntryAmtM": 15.0,
+                            "minEntryAmp20": 2.0,
                         })
 
     best_p = baseline

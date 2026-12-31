@@ -1,38 +1,52 @@
 {
-  "updated_at": "2026-12-31 14:55:00",
+  "updated_at": "2026-12-31 16:22:46",
   "version": "12/31",
-  "stocks_tested": 0,
-  "total_l2_bars": 0,
-  "note": "初始基準參數，將於今日 17:55 L2 同步完成後自動執行全市場 Walk-Forward 回測並覆寫",
+  "stocks_tested": 266,
+  "total_l2_bars": 23297,
   "params": {
-    "trendMode": "e36_and_cost21",
+    "trendMode": "cost_align",
     "requireIb": true,
     "useTaiexFilter": true,
     "hardSL": 0.08,
     "trailArm": 0.18,
     "trailDrop": 0.12,
     "highDtThresh": 48,
-    "partialDivDrop": 0.78,
-    "exitCostBreak": false
+    "partialDivDrop": 0.82,
+    "exitCostBreak": false,
+    "minEntryVol": 300,
+    "minEntryAmtM": 15.0,
+    "minEntryAmp20": 2.0
   },
   "active_factors": [
     "天眼扣沖",
     "天眼籌碼",
-    "維佳斯EMA36",
-    "資金成本21日線",
+    "資金成本8>21多頭",
     "法人大戶合流",
-    "大盤EMA36濾網"
+    "大盤EMA36濾網",
+    "活躍出量濾網"
   ],
   "metrics": {
-    "trades": 0,
-    "win_rate": 0,
-    "avg_ret": 0,
-    "profit_factor": 0,
-    "max_dd": 0,
-    "oos_trades": 0,
-    "oos_win_rate": 0,
-    "oos_avg_ret": 0,
-    "oos_profit_factor": 0
+    "trades": 171,
+    "win_rate": 39.2,
+    "avg_ret": 4.97,
+    "profit_factor": 1.93,
+    "max_dd": 30.7,
+    "oos_trades": 10,
+    "oos_win_rate": 0.0,
+    "oos_avg_ret": -9.57,
+    "oos_profit_factor": 0.0
   },
-  "history": []
+  "history": [
+    {
+      "date": "2026-12-31",
+      "stocks": 266,
+      "trades": 171,
+      "win_rate": 39.2,
+      "avg_ret": 4.97,
+      "pf": 1.93,
+      "oos_wr": 0.0,
+      "oos_ret": -9.57,
+      "trendMode": "cost_align"
+    }
+  ]
 }
