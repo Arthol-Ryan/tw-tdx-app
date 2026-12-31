@@ -46,7 +46,21 @@
       "pf": 1.93,
       "oos_wr": 0.0,
       "oos_ret": -9.57,
-      "trendMode": "cost_align"
+      "trendMode": "cost_align",
+      "max_dd": 30.7,
+      "oos_trades": 10,
+      "hardSL": 0.08,
+      "trailArm": 0.18,
+      "trailDrop": 0.12,
+      "partialDivDrop": 0.82,
+      "factors": [
+        "天眼扣沖",
+        "天眼籌碼",
+        "資金成本8>21多頭",
+        "法人大戶合流",
+        "大盤EMA36濾網",
+        "活躍出量濾網"
+      ]
     }
   ]
 }

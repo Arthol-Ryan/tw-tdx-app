@@ -593,7 +593,7 @@ def main() -> int:
         try:
             old = json.loads(OUT_PATH.read_text(encoding="utf-8"))
             if isinstance(old.get("history"), list):
-                prev_hist = old["history"][-13:]
+                prev_hist = old["history"][-59:]
         except Exception:
             pass
 
@@ -606,9 +606,16 @@ def main() -> int:
         "win_rate": best_res["all"]["win_rate"],
         "avg_ret": best_res["all"]["avg_ret"],
         "pf": best_res["all"]["pf"],
+        "max_dd": best_res["all"]["max_dd"],
+        "oos_trades": best_res["oos"]["trades"],
         "oos_wr": best_res["oos"]["win_rate"],
         "oos_ret": best_res["oos"]["avg_ret"],
         "trendMode": best_p["trendMode"],
+        "hardSL": best_p["hardSL"],
+        "trailArm": best_p["trailArm"],
+        "trailDrop": best_p["trailDrop"],
+        "partialDivDrop": best_p["partialDivDrop"],
+        "factors": factors,
     }
     prev_hist = [h for h in prev_hist if h.get("date") != hist_entry["date"]]
     prev_hist.append(hist_entry)
