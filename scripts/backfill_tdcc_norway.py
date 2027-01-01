@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 低頻禮貌型集保歷史回補腳本（來源：神秘金字塔 norway.twsthr.info）
+- 使用 Python 內建標準 parser / 彈性標籤切分，避開 ASP.NET 巢狀表格與未閉合 <tr> 問題。
 - 不覆蓋集保官網原有的完整 15 級距資料（僅補齊 tdccHistory 中缺漏的更早期週次，通常可回溯至 2023-09）。
 - 支援自選清單優先（WATCHLIST_CODES），再分批回補資料庫其餘個股，並將進度紀錄於 docs/data/tdcc_norway_state.json。
-- 每檔請求間隔預設 4.0 秒（低頻單執行緒，避免觸發網站限流）。
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -58,7 +57,18 @@ def parse_int(txt: str) -> int:
         return 0
 
 
-def fetch_norway_history(code: str) -> list[dict[str, Any]]:
+def strip_tags_to_tokens(snippet: str) -> list[str]:
+    # Split on </td> or </th> boundaries safely
+    parts = re.split(r"</t[dh]>", snippet, flags=re.I)
+    tokens: list[str] = []
+    for p in parts:
+        txt = re.sub(r"<[^>]+>|&nbsp;|\s+", " ", p).strip()
+        if txt:
+            tokens.append(txt)
+    return tokens
+
+
+def fetch_norway_history(code: str, debug: bool = False) -> list[dict[str, Any]]:
     url = f"https://norway.twsthr.info/StockHolders.aspx?STOCK={code}"
     res = subprocess.run(
         ["curl", "-sSL", "--compressed", "--max-time", "25", "-A", UA, url],
@@ -68,47 +78,54 @@ def fetch_norway_history(code: str) -> list[dict[str, Any]]:
         return []
     html = res.stdout.decode("utf-8", errors="replace")
 
-    rows = re.findall(r"<tr[^>]*>([\s\S]*?)</tr>", html)
     out: list[dict[str, Any]] = []
     seen_dates: set[str] = set()
 
-    for row in rows:
-        raw_cells = re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", row)
-        cells = [re.sub(r"<[^>]+>|&nbsp;|\s+", " ", c).strip() for c in raw_cells]
-        cells = [c for c in cells if c]
-        if len(cells) < 12:
-            continue
-        date_idx = -1
-        for i in range(min(3, len(cells))):
-            if re.fullmatch(r"202\d{5}", cells[i]):
-                date_idx = i
-                break
-        if date_idx == -1 or len(cells) < date_idx + 12:
-            continue
-
-        d_raw = cells[date_idx]
+    # Robustly locate every table row starting with a 202xxxxx date cell
+    # Instead of matching outer <tr>...</tr> (which breaks on ASP.NET nested tables),
+    # scan each occurrence of an 8-digit date right inside a <td>...</td> and grab the following 13 <td> cells.
+    date_pat = re.compile(r">\s*(20[12]\d[01]\d[0-3]\d)\s*<")
+    for m in date_pat.finditer(html):
+        d_raw = m.group(1)
         d_iso = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
         if d_iso in seen_dates:
             continue
-        seen_dates.add(d_iso)
 
-        # Columns after date:
-        # +1 集保總張數, +2 總股東人數, +3 平均張數/人, +4 >400張張數, +5 >400張%, +6 >400張人數,
-        # +7 400-600人, +8 600-800人, +9 800-1000人, +10 >1000人, +11 >1000張%
-        total_cnt = parse_int(cells[date_idx + 2])
-        big400_pct = parse_float(cells[date_idx + 5])
-        big400_cnt = parse_int(cells[date_idx + 6])
-        c400_600 = parse_int(cells[date_idx + 7])
-        c600_800 = parse_int(cells[date_idx + 8])
-        c800_1000 = parse_int(cells[date_idx + 9])
-        c1000_plus = parse_int(cells[date_idx + 10])
-        big1000_pct = parse_float(cells[date_idx + 11])
-
-        if big400_pct <= 0 and big1000_pct <= 0:
+        # Take next 1800 chars after the date token up to the next </tr> or next date token
+        chunk = html[m.start():m.start() + 1800]
+        # Stop at the closing </tr> if present
+        end_tr = re.search(r"</tr>", chunk, flags=re.I)
+        if end_tr:
+            chunk = chunk[:end_tr.start()]
+        tokens = strip_tags_to_tokens(chunk)
+        # First token should contain the date itself (clean leading '>')
+        first = re.sub(r"^[^0-9]+", "", tokens[0]) if tokens else ""
+        if not first.startswith(d_raw):
             continue
 
-        # Store in compatible 15-bin format so frontend big-holder line (sum(bins[11:])) works seamlessly.
-        # bins[11] holds (400-1000 lots %), bins[14] holds (>1000 lots %), bins[0..10] remain 0 with src='norway'.
+        # Data rows have >= 12 numeric tokens:
+        # 0: date, 1: total lots, 2: total holders, 3: avg lots, 4: >400 lots,
+        # 5: >400%, 6: >400 cnt, 7: 400-600 cnt, 8: 600-800 cnt, 9: 800-1000 cnt,
+        # 10: >1000 cnt, 11: >1000%
+        if len(tokens) < 12:
+            continue
+
+        # Guard: ensure token[2] (total holders) and token[5] (>400%) look like numbers (not dates)
+        if re.fullmatch(r"20[12]\d{5}", tokens[2]):
+            continue
+        big400_pct = parse_float(tokens[5])
+        big1000_pct = parse_float(tokens[11])
+        if not (0 < big400_pct <= 100.5) and not (0 < big1000_pct <= 100.5):
+            continue
+
+        total_cnt = parse_int(tokens[2])
+        big400_cnt = parse_int(tokens[6])
+        c400_600 = parse_int(tokens[7])
+        c600_800 = parse_int(tokens[8])
+        c800_1000 = parse_int(tokens[9])
+        c1000_plus = parse_int(tokens[10])
+
+        seen_dates.add(d_iso)
         b_400_1000 = max(0.0, round(big400_pct - big1000_pct, 2))
         bins = [0.0] * 15
         bins[11] = b_400_1000
@@ -127,6 +144,11 @@ def fetch_norway_history(code: str) -> list[dict[str, Any]]:
             "cnts": cnts,
             "src": "norway",
         })
+
+    if debug and len(out) < 5:
+        dm = date_pat.search(html)
+        sample = html[dm.start():dm.start() + 900].replace("\n", " ") if dm else html[:300]
+        print(f"    [DEBUG {code}] html_len={len(html)} sample={sample[:450]}", flush=True)
 
     out.sort(key=lambda x: x["date"])
     return out
@@ -155,12 +177,13 @@ def merge_into_stock(code: str, norway_rows: list[dict[str, Any]]) -> int:
 
 
 def main() -> None:
-    batch_size = int(os.environ.get("BATCH_SIZE", "180"))
-    delay_sec = float(os.environ.get("DELAY_SEC", "4.0"))
+    batch_size = int(os.environ.get("BATCH_SIZE", "220"))
+    delay_sec = float(os.environ.get("DELAY_SEC", "2.5"))
     priority = os.environ.get("PRIORITY", "auto").strip().lower()
     codes_env = os.environ.get("CODES", "").strip()
+    reset_state = os.environ.get("RESET_STATE", "0") == "1"
 
-    state = load_state()
+    state = {"done": [], "updated_at": "", "last_batch_added": 0} if reset_state else load_state()
     done_set = set(state.get("done") or [])
 
     all_codes = sorted(
@@ -189,15 +212,17 @@ def main() -> None:
     for idx, code in enumerate(targets, 1):
         t0 = time.time()
         try:
-            rows = fetch_norway_history(code)
+            rows = fetch_norway_history(code, debug=(idx <= 2))
             added = merge_into_stock(code, rows)
             total_added_weeks += added
             if added > 0:
                 updated_files += 1
-            done_set.add(code)
+            if len(rows) > 0:
+                done_set.add(code)
             dt = time.time() - t0
+            rng = f" ({rows[0]['date']}~{rows[-1]['date']})" if rows else ""
             print(
-                f"  [{idx:3d}/{len(targets)}] {code}: 抓到 {len(rows):3d} 週，新補 {added:3d} 週 ({dt:.2f}s)",
+                f"  [{idx:3d}/{len(targets)}] {code}: 抓到 {len(rows):3d} 週，新補 {added:3d} 週{rng} ({dt:.2f}s)",
                 flush=True,
             )
         except Exception as exc:
