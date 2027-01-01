@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 17:43:50",
+  "updated_at": "2027-01-01 21:38:05",
   "total_universe": 2346,
   "synced_count": 2344,
   "stocks": [
@@ -2454,9 +2454,9 @@
       "sector": "ETF",
       "close": 75.45,
       "change_pct": -0.53,
-      "pe": 0,
-      "pb": 0,
-      "dy": 0,
+      "pe": 20.04,
+      "pb": 3.55,
+      "dy": 4.64,
       "bars_count": 1794,
       "last_date": "2026-12-31"
     },
