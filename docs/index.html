@@ -4380,45 +4380,6 @@
           </div>
           </div><!-- /#simLobbyBody -->
 
-          <!-- 子分頁 B：★ 天眼合流Pro 每日自動迭代紀錄 -->
-          <div id="simEvoView" style="display:none;flex-direction:column;gap:9px;">
-            <div class="sim-card" style="gap:8px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span style="font-size:0.86rem;font-weight:800;color:#fff;">★ 天眼合流Pro · 生效參數</span>
-                <span id="simEvoUpdatedAt" style="font-size:0.66rem;color:var(--muted);">載入中…</span>
-              </div>
-              <div class="bz-stats-banner" id="simEvoKpi" style="margin:0;">
-                <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">全期勝率</div></div>
-                <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">平均報酬</div></div>
-                <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">獲利因子</div></div>
-                <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">最大回撤</div></div>
-                <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">樣本數</div></div>
-              </div>
-              <div id="simEvoFactors" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
-              <div id="simEvoParamGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:0.7rem;"></div>
-            </div>
-
-            <div class="sim-card" style="gap:7px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:0.82rem;font-weight:800;color:#fff;">📈 迭代演進趨勢（PF / 平均報酬）</span>
-                <span style="font-size:0.65rem;color:var(--muted);">每日 L2 盤後更新</span>
-              </div>
-              <div id="simEvoChart" style="width:100%;min-height:92px;"></div>
-            </div>
-
-            <div class="sim-card" style="gap:7px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:0.82rem;font-weight:800;color:#fff;">🗂️ 每日迭代日誌（近 60 天）</span>
-                <span id="simEvoHistCnt" style="font-size:0.66rem;color:var(--muted);">0 筆</span>
-              </div>
-              <div id="simEvoHistList" style="display:flex;flex-direction:column;gap:7px;">
-                <div style="font-size:0.75rem;color:var(--muted);text-align:center;padding:12px 0;">載入中…</div>
-              </div>
-            </div>
-
-
-          </div>
-
           <!-- 子分頁 C：⚡ 雙引擎V2（50% HYB33_6 高勝率 ＋ 50% BIG_RIDE 大波段） -->
           <div id="simV2View" style="display:flex;flex-direction:column;gap:9px;">
             <!-- 雙引擎V2 內部子分頁切換：💼 實盤操作 vs 📊 實驗室回測 -->
@@ -18049,8 +18010,18 @@
       return pf;
     }
 
-    function saveV2RealPortfolio(pf) {
+    function saveV2RealPortfolio(pf, skipKv) {
       try { localStorage.setItem(V2_REAL_KEY, JSON.stringify(pf)); } catch (_) {}
+      if (!skipKv) {
+        try {
+          if (typeof userStore !== 'undefined' && userStore && typeof userStore === 'object') {
+            userStore.v2RealPortfolio = pf;
+          }
+          if (typeof window.kvSchedulePushWatchlist === 'function') {
+            window.kvSchedulePushWatchlist();
+          }
+        } catch (_) {}
+      }
     }
 
     window._v2RealStockCache = window._v2RealStockCache || {};
@@ -20394,6 +20365,9 @@
         _kvWlTimer = setTimeout(async () => {
           try {
             if (typeof userStore === 'undefined' || !userStore || !Array.isArray(userStore.users)) return;
+            if (!userStore.v2RealPortfolio && typeof loadV2RealPortfolio === 'function') {
+              userStore.v2RealPortfolio = loadV2RealPortfolio();
+            }
             await fetch(`${WORKER_BASE}/kv/watchlist`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -20413,6 +20387,12 @@
             try {
               userStore = j.data;
               localStorage.setItem(USER_STORE_KEY, JSON.stringify(userStore));
+              if (j.data.v2RealPortfolio && typeof j.data.v2RealPortfolio === 'object' && Array.isArray(j.data.v2RealPortfolio.open)) {
+                localStorage.setItem('tw_tdx_v2_real_portfolio_v1', JSON.stringify(j.data.v2RealPortfolio));
+                localStorage.setItem('tw_tdx_v2_seed_5410_20270101', '1');
+                if (typeof renderV2MyPortfolio === 'function') renderV2MyPortfolio();
+                if (typeof hydrateAllV2RealStocks === 'function') hydrateAllV2RealStocks();
+              }
               if (typeof renderUserPill === 'function') renderUserPill();
               if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
               if (typeof updateTopFavBtn === 'function') updateTopFavBtn();
@@ -22711,12 +22691,17 @@
         }
         if (!listEl) return;
         const picks = weeklyData.picks || [];
-        listEl.innerHTML = picks.map(p => {
+        const isV2Pick = p => /V2|排雷|共振|三買/.test(String(p.tier || ''));
+        const horsePicks = picks.filter(p => !isV2Pick(p));
+        const v2Picks = picks.filter(isV2Pick);
+        const renderRow = p => {
           const q = getLiveQuoteForCode(p.code, p.ref_price);
           const col = !q.hasPct ? '#f8fafc' : (q.pct > 0 ? 'var(--up)' : (q.pct < 0 ? 'var(--down)' : '#cbd5e1'));
           const pctTxt = !q.hasPct ? '--' : `${q.pct > 0 ? '+' : ''}${q.pct.toFixed(2)}%`;
           const starred = isInWl(p.code);
-          const m = p.metrics || {};
+          const subTxt = isV2Pick(p)
+            ? `買限 ${p.entry_zone || '-'} · 停損 ${p.stop_loss || '-'}`
+            : `布局 ${p.entry_zone || '-'} · 停損 ${p.stop_loss || '-'} · 目標 ${p.target_zone || '-'}`;
           return `<div class="aip-list-row" data-aiw-open="${p.code}">
             <div class="aip-row-left">
               <div class="aip-nm-row">
@@ -22724,7 +22709,7 @@
                 <span class="aip-cd">${p.code}</span>
                 <span class="aip-tier">${p.tier || ''}</span>
               </div>
-              <div class="aip-sub-line">入場 ${p.entry_zone || '-'} · PE ${m.pe != null ? m.pe.toFixed(1) + 'x' : '-'} · 殖 ${m.dy != null ? m.dy.toFixed(1) + '%' : '-'} · 營Y ${m.rev_yoy != null ? '+' + m.rev_yoy.toFixed(0) + '%' : '-'}</div>
+              <div class="aip-sub-line">${subTxt}</div>
             </div>
             <div class="aip-row-right">
               <div class="aip-px-col">
@@ -22736,7 +22721,15 @@
               <span class="aip-chev">›</span>
             </div>
           </div>`;
-        }).join('');
+        };
+        const sections = [];
+        if (horsePicks.length) {
+          sections.push(`<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 4px 2px;font-size:0.72rem;font-weight:800;color:#fbbf24;"><span>🔥 中長線翻倍黑馬（${horsePicks.length} 檔・戴維斯雙擊）</span><span style="font-size:0.62rem;font-weight:600;color:#94a3b8;">點卡片看完整邏輯</span></div>${horsePicks.map(renderRow).join('')}`);
+        }
+        if (v2Picks.length) {
+          sections.push(`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 4px 2px;margin-top:2px;border-top:1px dashed rgba(148,163,184,0.2);font-size:0.72rem;font-weight:800;color:#38bdf8;"><span>🛡️ 雙引擎 V2 實戰排雷（${v2Picks.length} 檔・紀律波段）</span><span style="font-size:0.62rem;font-weight:600;color:#94a3b8;">基本面無雷驗證</span></div>${v2Picks.map(renderRow).join('')}`);
+        }
+        listEl.innerHTML = sections.join('');
 
         listEl.querySelectorAll('[data-aiw-open]').forEach(el => {
           el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aiwOpen));
@@ -22791,8 +22784,7 @@
           openStockAnalysisModal(activeModalCode);
         }
       };
-      setTimeout(loadAiPicks, 400);
-      setTimeout(loadAiWeekly, 650);
+      setTimeout(loadAiWeekly, 500);
       setTimeout(ensureScreenerMap, 1200);
     })();
   </script>

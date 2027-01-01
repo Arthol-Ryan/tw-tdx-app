@@ -46,8 +46,6 @@ jobs:
         run: python3 scripts/build_market_boards.py
       - name: Build multi-factor indicator screener snapshot JSON
         run: python3 scripts/build_indicator_screener.py
-      - name: Build daily AI Picks triple-lens watchlist recommendations JSON
-        run: python3 scripts/build_ai_picks.py
       - name: 自動更新 GitHub Pages 資料庫
         run: |
           git config user.name "github-actions[bot]"
