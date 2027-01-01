@@ -4422,6 +4422,87 @@
 
           <!-- 子分頁 C：⚡ 雙引擎V2（50% HYB33_6 高勝率 ＋ 50% BIG_RIDE 大波段） -->
           <div id="simV2View" style="display:none;flex-direction:column;gap:9px;">
+            <!-- 0A. 🎯 今日實戰買賣指令卡 -->
+            <div class="sim-card" id="v2ActionCard" style="gap:7px;border-color:rgba(250,204,21,0.34);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:0.86rem;font-weight:800;color:#fde047;">🎯 今日實戰買賣指令</span>
+                <span id="v2ActionGateBadge" style="font-size:0.65rem;padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(34,197,94,0.16);color:#86efac;">載入中…</span>
+              </div>
+              <div id="v2ActionList" style="display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:0.72rem;color:var(--muted);text-align:center;padding:8px 0;">載入最新訊號中…</div>
+              </div>
+            </div>
+
+            <!-- 0B. 💼 我的實盤持倉帳本（互動紀錄＋即時出場監控） -->
+            <div class="sim-card" id="v2MyPortfolioCard" style="gap:8px;border-color:rgba(56,189,248,0.34);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:0.86rem;font-weight:800;color:#7dd3fc;">💼 我的實盤持倉帳本</span>
+                <div style="display:inline-flex;gap:5px;">
+                  <button type="button" class="home-mini-btn" id="v2ToggleAddBtn" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;border-color:#38bdf8;color:#7dd3fc;">➕ 記買進</button>
+                  <button type="button" class="home-mini-btn" id="v2CopyAiBtn" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;border-color:#ca8a04;color:#fde047;">📋 複製給AI</button>
+                </div>
+              </div>
+
+              <!-- 本金與資金水位設定 -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:8px;padding:6px 8px;flex-wrap:wrap;">
+                <div style="display:inline-flex;align-items:center;gap:5px;font-size:0.7rem;color:#cbd5e1;">
+                  <span>實際本金</span>
+                  <input id="v2RealCapInput" type="number" step="50000" min="10000" value="500000" style="width:92px;background:#0b1220;color:#fde047;font-weight:800;border:1px solid rgba(250,204,21,0.35);border-radius:6px;padding:3px 6px;font-size:0.72rem;text-align:right;" />
+                  <span>元</span>
+                </div>
+                <div id="v2RealCapSummary" style="font-size:0.68rem;color:#94a3b8;">可用現金 - · 持倉 0/4</div>
+              </div>
+
+              <!-- 新增實盤買進表單（預設收合） -->
+              <div id="v2AddPosForm" style="display:none;flex-direction:column;gap:6px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:9px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:0.75rem;font-weight:800;color:#fff;">📝 記錄實際買進部位</span>
+                  <span id="v2FormStockPreview" style="font-size:0.68rem;color:#86efac;">輸入代號自動帶出股名</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">股票代號
+                    <input id="v2InCode" type="text" placeholder="如 2609" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.74rem;" />
+                  </label>
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">買進日期
+                    <input id="v2InDate" type="date" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.74rem;" />
+                  </label>
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">買進均價 (元)
+                    <input id="v2InPrice" type="number" step="0.05" placeholder="如 62.7" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.74rem;" />
+                  </label>
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">股數 (1張=1000股)
+                    <input id="v2InShares" type="number" step="100" value="1000" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.74rem;" />
+                  </label>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">套用出場規則
+                    <select id="v2InSleeve" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;">
+                      <option value="dual">雙倉 50/50（推薦）</option>
+                      <option value="A">純 A倉 · 高勝率 (+6%鎖1/3)</option>
+                      <option value="B">純 B倉 · 大波段 (-12%/守成本8)</option>
+                    </select>
+                  </label>
+                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">備註 (選填)
+                    <input id="v2InNote" type="text" placeholder="如 S級35%進場" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;" />
+                  </label>
+                </div>
+                <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px;">
+                  <button type="button" class="home-mini-btn" id="v2CancelAddBtn" style="padding:4px 10px;font-size:0.7rem;">取消</button>
+                  <button type="button" class="home-mini-btn" id="v2SavePosBtn" style="padding:4px 12px;font-size:0.7rem;background:rgba(34,197,94,0.2);border-color:#22c55e;color:#86efac;font-weight:800;">✓ 儲存買進紀錄</button>
+                </div>
+              </div>
+
+              <!-- 實盤持倉清單 -->
+              <div id="v2MyOpenList" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+              <!-- 已平倉實戰紀錄（有紀錄時顯示） -->
+              <div id="v2MyClosedWrap" style="display:none;border-top:1px solid rgba(148,163,184,0.16);padding-top:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+                  <span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">📜 我的已平倉戰績 <span id="v2MyClosedStats" style="font-weight:700;color:#94a3b8;"></span></span>
+                  <button type="button" class="home-mini-btn" id="v2ToggleClosedBtn" style="font-size:0.63rem;padding:2px 7px;border-radius:999px;">展開明細</button>
+                </div>
+                <div id="v2MyClosedList" style="display:none;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto;"></div>
+              </div>
+            </div>
             <!-- 1. 核心績效總覽與倉位模式切換 -->
             <div class="sim-card" style="gap:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -17620,6 +17701,323 @@
       listEl.innerHTML = arr.slice(0, 220).map(t => renderV2TradeCard(t, false)).join('');
     }
 
+    // ── 🎯 今日實戰買賣指令 ＋ 💼 我的實盤持倉帳本（localStorage 持久化） ──
+    const V2_REAL_KEY = 'tw_tdx_v2_real_portfolio_v1';
+
+    function loadV2RealPortfolio() {
+      try {
+        const raw = localStorage.getItem(V2_REAL_KEY);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj === 'object') {
+            return {
+              capital: Math.max(10000, Number(obj.capital) || 500000),
+              open: Array.isArray(obj.open) ? obj.open : [],
+              closed: Array.isArray(obj.closed) ? obj.closed : []
+            };
+          }
+        }
+      } catch (_) {}
+      return { capital: 500000, open: [], closed: [] };
+    }
+
+    function saveV2RealPortfolio(pf) {
+      try { localStorage.setItem(V2_REAL_KEY, JSON.stringify(pf)); } catch (_) {}
+    }
+
+    function computeStockCostLevels(code, entryDate) {
+      const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+      if (!s || !Array.isArray(s.dailyBars) || !s.dailyBars.length) return null;
+      const bars = s.dailyBars.slice(-160);
+      const n = bars.length;
+      const a1 = 1 / 8 + 1 / 500;
+      const a2 = 1 / 21 + 1 / 500;
+      const nv = new Array(n);
+      const jj = new Array(n);
+      let csum = 0;
+      let num1 = 0, den1 = 0, num2 = 0, den2 = 0;
+      const c8 = new Array(n);
+      const c21 = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const b = bars[i];
+        const o = Number(b.open || b.close || 0);
+        const h = Number(b.high || b.close || 0);
+        const l = Number(b.low || b.close || 0);
+        const c = Number(b.close || 0);
+        const v = Number(b.volume || 0);
+        const dtv = Number(b.dayTradeVol || 0);
+        jj[i] = (o + h + l + c) * 0.25;
+        nv[i] = Math.max(v - dtv, v * 0.1);
+        csum += nv[i];
+        if (i >= 20) csum -= nv[i - 20];
+        const ma20 = Math.max(csum / Math.min(i + 1, 20), 1);
+        const w = Math.max(Math.log1p(nv[i] / ma20) * ma20, 1e-6) * jj[i];
+        if (i === 0) {
+          num1 = jj[0] * w; den1 = w;
+          num2 = jj[0] * w; den2 = w;
+        } else {
+          num1 = a1 * jj[i] * w + (1 - a1) * num1;
+          den1 = a1 * w + (1 - a1) * den1;
+          num2 = a2 * jj[i] * w + (1 - a2) * num2;
+          den2 = a2 * w + (1 - a2) * den2;
+        }
+        c8[i] = den1 > 1e-12 ? num1 / den1 : jj[i];
+        c21[i] = den2 > 1e-12 ? num2 / den2 : jj[i];
+      }
+      const last = bars[n - 1];
+      const curPx = Number(last.close || 0);
+      const curDate = String(last.date || '');
+      let peakSince = curPx;
+      let holdDays = 0;
+      for (let i = 0; i < n; i++) {
+        if (!entryDate || String(bars[i].date || '') >= entryDate) {
+          holdDays++;
+          const hi = Number(bars[i].close || 0);
+          if (hi > peakSince) peakSince = hi;
+        }
+      }
+      let belowC21 = 0;
+      for (let i = n - 1; i >= 0; i--) {
+        if (Number(bars[i].close || 0) < c21[i]) belowC21++;
+        else break;
+      }
+      return {
+        name: s.name || code,
+        curPx,
+        curDate,
+        peakSince,
+        holdDays: Math.max(0, holdDays - 1),
+        c8: c8[n - 1],
+        c21: c21[n - 1],
+        belowC21
+      };
+    }
+
+    function evaluateRealPosition(p) {
+      const ep = Number(p.price || 0);
+      const shares = Number(p.shares || 0);
+      const lv = computeStockCostLevels(p.code, p.date);
+      const curPx = lv ? lv.curPx : ep;
+      const peakPx = lv ? Math.max(lv.peakSince, ep) : ep;
+      const grossRet = ep > 0 ? (curPx / ep - 1) * 100 : 0;
+      const netRet = grossRet - 0.58;
+      const pkGain = ep > 0 ? (peakPx / ep - 1) * 100 : 0;
+      const costVal = ep * shares;
+      const mktVal = curPx * shares;
+      const pnlNt = Math.round(mktVal - costVal - costVal * 0.0058);
+
+      const slA = p.locked ? ep * 1.008 : ep * 0.90;
+      const slB = pkGain >= 15 ? ep * 1.02 : ep * 0.88;
+      const lock6 = ep * 1.06;
+      const mode = p.sleeve || 'dual';
+
+      let actionText = '🟢 續抱觀察';
+      let actionBg = 'rgba(34,197,94,0.15)';
+      let actionCol = '#86efac';
+
+      if ((mode !== 'B' && curPx <= ep * 0.90 && !p.locked) || (mode === 'B' && curPx <= ep * 0.88) || (mode === 'dual' && curPx <= ep * 0.88)) {
+        actionText = '🚨 觸發硬停損（建議出場）';
+        actionBg = 'rgba(239,68,68,0.22)';
+        actionCol = '#fca5a5';
+      } else if (p.locked && mode !== 'B' && curPx <= ep * 1.008) {
+        actionText = '🛡️ A倉觸發保本止盈';
+        actionBg = 'rgba(250,204,21,0.2)';
+        actionCol = '#fde047';
+      } else if (!p.locked && mode !== 'B' && grossRet >= 6.0) {
+        actionText = '💰 達 +6%！建議鎖 1/3 並移保本';
+        actionBg = 'rgba(250,204,21,0.22)';
+        actionCol = '#fde047';
+      } else if (lv && ((mode !== 'B' && pkGain >= 22 && curPx < lv.c8) || (mode !== 'A' && pkGain >= 35 && curPx < lv.c8))) {
+        actionText = '🔥 主升段破成本8（建議收割）';
+        actionBg = 'rgba(251,146,60,0.22)';
+        actionCol = '#fdba74';
+      } else if (lv && ((mode === 'A' && lv.belowC21 >= 2) || (mode === 'B' && lv.belowC21 >= 3) || (mode === 'dual' && lv.belowC21 >= 2))) {
+        actionText = lv.belowC21 >= 3 ? '⚠️ 連3日破成本21（建議全出）' : '⚠️ 連2日破成本21（A倉減碼）';
+        actionBg = 'rgba(249,115,22,0.22)';
+        actionCol = '#fdba74';
+      }
+
+      return { lv, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt, slA, slB, lock6, actionText, actionBg, actionCol };
+    }
+
+    function renderV2ActionBoard() {
+      const st = window._v2State;
+      const d = st.data;
+      const gateEl = document.getElementById('v2ActionGateBadge');
+      const listEl = document.getElementById('v2ActionList');
+      if (!d || !listEl) return;
+      const ab = d.action_board || { can_enter: d.market_breadth?.can_enter, breadth_pct: d.market_breadth?.latest_pct, fresh_signals: [] };
+      const ok = !!ab.can_enter;
+      if (gateEl) {
+        gateEl.textContent = ok
+          ? `🟢 寬度 ${ab.breadth_pct}% ≥45% · 允許開新倉`
+          : `🔴 寬度 ${ab.breadth_pct}% <45% · 空手防禦禁買`;
+        gateEl.style.background = ok ? 'rgba(34,197,94,0.16)' : 'rgba(239,68,68,0.18)';
+        gateEl.style.color = ok ? '#86efac' : '#fca5a5';
+      }
+      const sigs = Array.isArray(ab.fresh_signals) ? ab.fresh_signals : [];
+      const pf = loadV2RealPortfolio();
+      const cap = pf.capital || 500000;
+
+      if (!ok) {
+        listEl.innerHTML = '<div style="font-size:0.73rem;color:#fca5a5;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.28);border-radius:8px;padding:10px;text-align:center;">今日全市場寬度低於 45%，依 V2 紀律<b>不開任何新倉</b>，僅依下方持倉帳本管理既有部位停損／停利。</div>';
+        return;
+      }
+      if (!sigs.length) {
+        listEl.innerHTML = '<div style="font-size:0.73rem;color:#94a3b8;text-align:center;padding:10px 0;">近 3 個交易日無全新 V2 進場訊號，耐心等待下一波起漲點。</div>';
+        return;
+      }
+
+      listEl.innerHTML = sigs.map(s => {
+        const suggestNt = Math.round(cap * (s.alloc_pct / 100));
+        const suggestLots = s.cur_price > 0 ? (suggestNt / (s.cur_price * 1000)).toFixed(1) : '0';
+        const suggestShares = s.cur_price > 0 ? Math.max(100, Math.floor(suggestNt / s.cur_price / 100) * 100) : 1000;
+        const badgeCol = s.chase_status === 'fresh' ? '#86efac' : (s.chase_status === 'watch' ? '#fde047' : '#fdba74');
+        const badgeBg = s.chase_status === 'fresh' ? 'rgba(34,197,94,0.16)' : (s.chase_status === 'watch' ? 'rgba(250,204,21,0.16)' : 'rgba(251,146,60,0.16)');
+        return `
+          <div style="background:rgba(15,23,42,0.68);border:1px solid ${s.chase_status === 'fresh' ? 'rgba(34,197,94,0.38)' : 'rgba(148,163,184,0.2)'};border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span style="font-size:0.84rem;font-weight:900;color:#fff;">${s.code} ${s.name}</span>
+                <span style="font-size:0.62rem;padding:2px 6px;border-radius:4px;background:${badgeBg};color:${badgeCol};font-weight:800;">${s.chase_label}</span>
+                <span style="font-size:0.62rem;padding:2px 6px;border-radius:4px;background:rgba(250,204,21,0.15);color:#fde047;font-weight:700;">${s.is_s_tier ? '⭐S級 ' : '標準 '}${s.alloc_pct}%</span>
+              </div>
+              <span style="font-size:0.72rem;font-weight:800;color:#7dd3fc;">RS20 +${s.rs20}%</span>
+            </div>
+            <div style="font-size:0.69rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <span>訊號 ${s.signal_date} @<b>${s.ep}</b> → 現價 <b>${s.cur_price}</b> (${s.drift_pct >= 0 ? '+' : ''}${s.drift_pct}%)</span>
+              <span style="color:#fde047;">建議 ${(suggestNt/10000).toFixed(1)}萬 ≈ <b>${suggestLots}張</b></span>
+            </div>
+            <div style="font-size:0.65rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <span>不追高上限 <b>${s.max_buy_px}</b> · +6%鎖利 <b>${s.lock6_px}</b></span>
+              <span>防守 A:${s.sl_a} / B:${s.sl_b}</span>
+            </div>
+            <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:1px;">
+              <button type="button" class="home-mini-btn v2-act-kline" data-code="${s.code}" data-name="${s.name}" data-ed="${s.signal_date}" style="font-size:0.66rem;padding:3px 9px;border-radius:999px;border-color:#475569;color:#e2e8f0;">看K線 ›</button>
+              <button type="button" class="home-mini-btn v2-act-buy" data-code="${s.code}" data-px="${s.cur_price}" data-dt="${ab.latest_date}" data-sh="${suggestShares}" data-note="${s.is_s_tier ? 'S級35%進場' : '標準25%進場'}" style="font-size:0.66rem;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.16);border-color:#38bdf8;color:#7dd3fc;font-weight:800;">➕ 記為實盤買進</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderV2MyPortfolio() {
+      const pf = loadV2RealPortfolio();
+      const capEl = document.getElementById('v2RealCapInput');
+      const sumEl = document.getElementById('v2RealCapSummary');
+      const openEl = document.getElementById('v2MyOpenList');
+      const closedWrap = document.getElementById('v2MyClosedWrap');
+      const closedStats = document.getElementById('v2MyClosedStats');
+      const closedList = document.getElementById('v2MyClosedList');
+      if (capEl && document.activeElement !== capEl) capEl.value = pf.capital;
+
+      let totalCost = 0, totalPnl = 0;
+      const evaluated = pf.open.map(p => {
+        const ev = evaluateRealPosition(p);
+        totalCost += ev.costVal;
+        totalPnl += ev.pnlNt;
+        return { p, ev };
+      });
+
+      const freeCash = Math.max(0, pf.capital - totalCost);
+      if (sumEl) {
+        const pnlCol = totalPnl >= 0 ? '#f87171' : '#4ade80';
+        sumEl.innerHTML = `可用 <b style="color:#fff;">${(freeCash/10000).toFixed(1)}萬</b> · 持倉 <b>${pf.open.length}/4</b> · 浮盈 <b style="color:${pnlCol};">${totalPnl >= 0 ? '+' : ''}${totalPnl.toLocaleString()}元</b>`;
+      }
+
+      if (openEl) {
+        if (!evaluated.length) {
+          openEl.innerHTML = '<div style="font-size:0.72rem;color:#94a3b8;text-align:center;padding:12px 6px;background:rgba(15,23,42,0.4);border-radius:8px;">尚未記錄真實持倉。點上方訊號的「➕ 記為實盤買進」或右上角「➕ 記買進」，系統會每天自動追蹤你的停損價、+6% 鎖利與成本8/21線！</div>';
+        } else {
+          openEl.innerHTML = evaluated.map(({ p, ev }) => {
+            const name = (ev.lv && ev.lv.name) ? ev.lv.name : (p.name || p.code);
+            const retCol = ev.netRet >= 0 ? '#f87171' : '#4ade80';
+            const modeLbl = p.sleeve === 'A' ? '純A倉' : (p.sleeve === 'B' ? '純B倉' : '雙倉50/50');
+            const c8Str = ev.lv ? ev.lv.c8.toFixed(1) : '-';
+            const c21Str = ev.lv ? ev.lv.c21.toFixed(1) : '-';
+            return `
+              <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span style="font-size:0.84rem;font-weight:900;color:#fff;">${p.code} ${name}</span>
+                    <span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.18);color:#e2e8f0;font-weight:700;">${modeLbl} · ${p.shares}股</span>
+                    ${p.locked ? '<span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(251,146,60,0.2);color:#fdba74;font-weight:700;">已鎖1/3保本</span>' : ''}
+                  </div>
+                  <div style="text-align:right;">
+                    <span style="font-size:0.82rem;font-weight:900;color:${retCol};">${ev.netRet >= 0 ? '+' : ''}${ev.netRet.toFixed(2)}%</span>
+                    <span style="font-size:0.67rem;color:${retCol};margin-left:4px;">(${ev.pnlNt >= 0 ? '+' : ''}${ev.pnlNt.toLocaleString()}元)</span>
+                  </div>
+                </div>
+                <div style="font-size:0.68rem;padding:4px 7px;border-radius:6px;background:${ev.actionBg};color:${ev.actionCol};font-weight:800;">${ev.actionText}</div>
+                <div style="font-size:0.68rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <span>買 ${p.date} @<b>${p.price}</b> → 現 <b>${ev.curPx}</b></span>
+                  <span style="color:#94a3b8;">最高 +${ev.pkGain.toFixed(1)}% · 成本 ${(ev.costVal/10000).toFixed(1)}萬</span>
+                </div>
+                <div style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <span>A防守 <b>${ev.slA.toFixed(1)}</b> · B防守 <b>${ev.slB.toFixed(1)}</b> · +6%鎖 <b>${ev.lock6.toFixed(1)}</b></span>
+                  <span>成本8:${c8Str} / 成本21:${c21Str}</span>
+                </div>
+                ${p.note ? `<div style="font-size:0.64rem;color:#94a3b8;">備註：${p.note}</div>` : ''}
+                <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;margin-top:2px;">
+                  <button type="button" class="home-mini-btn v2-pos-lock" data-id="${p.id}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#fb923c;color:#fdba74;">${p.locked ? '取消鎖利' : '✓ 標記已鎖1/3'}</button>
+                  <button type="button" class="home-mini-btn v2-pos-close" data-id="${p.id}" data-cur="${ev.curPx}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">📤 平倉</button>
+                  <button type="button" class="home-mini-btn v2-pos-del" data-id="${p.id}" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;border-color:#ef4444;color:#fca5a5;">🗑️</button>
+                  <button type="button" class="home-mini-btn v2-pos-kline" data-code="${p.code}" data-name="${name}" data-ed="${p.date}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#38bdf8;color:#7dd3fc;">看K線 ›</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+      }
+
+      if (closedWrap && closedStats && closedList) {
+        if (pf.closed.length > 0) {
+          closedWrap.style.display = 'block';
+          const wins = pf.closed.filter(x => Number(x.pnlNt) > 0).length;
+          const sumNt = pf.closed.reduce((a, b) => a + Number(b.pnlNt || 0), 0);
+          closedStats.textContent = `(${pf.closed.length}筆 · 勝率 ${(wins/pf.closed.length*100).toFixed(0)}% · 累計 ${sumNt >= 0 ? '+' : ''}${sumNt.toLocaleString()}元)`;
+          closedList.innerHTML = pf.closed.slice().reverse().map(c => {
+            const col = c.pnlNt >= 0 ? '#f87171' : '#4ade80';
+            return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.67rem;padding:5px 7px;background:rgba(15,23,42,0.5);border-radius:6px;">
+              <span><b>${c.code} ${c.name || ''}</b> (${c.shares}股) · ${c.buyDate}@${c.buyPrice} → ${c.sellDate}@${c.sellPrice}</span>
+              <span style="color:${col};font-weight:800;">${c.retPct >= 0 ? '+' : ''}${c.retPct}% (${c.pnlNt >= 0 ? '+' : ''}${c.pnlNt.toLocaleString()}元)</span>
+            </div>`;
+          }).join('');
+        } else {
+          closedWrap.style.display = 'none';
+        }
+      }
+    }
+
+    function copyV2PortfolioForAI() {
+      const pf = loadV2RealPortfolio();
+      const d = window._v2State.data;
+      const lines = [];
+      lines.push(`【雙引擎V2 實盤持倉回報】（資料日：${d?.latest_date || '-'}，市場寬度：${d?.market_breadth?.latest_pct || '-'}%）`);
+      lines.push(`實際本金：${pf.capital.toLocaleString()} 元｜目前持倉：${pf.open.length} 檔`);
+      if (pf.open.length) {
+        lines.push('— 目前持倉 —');
+        pf.open.forEach(p => {
+          const ev = evaluateRealPosition(p);
+          const nm = (ev.lv && ev.lv.name) ? ev.lv.name : (p.name || p.code);
+          lines.push(`• ${p.code} ${nm}｜買 ${p.date} @${p.price} (${p.shares}股, ${p.sleeve})｜現價 ${ev.curPx}｜淨損益 ${ev.netRet >= 0 ? '+' : ''}${ev.netRet.toFixed(2)}% (${ev.pnlNt >= 0 ? '+' : ''}${ev.pnlNt}元)｜已鎖1/3:${p.locked ? '是' : '否'}｜系統燈號：${ev.actionText}`);
+        });
+      } else {
+        lines.push('目前空手，尚未建立實盤持倉。');
+      }
+      if (pf.closed.length) {
+        const sumNt = pf.closed.reduce((a, b) => a + Number(b.pnlNt || 0), 0);
+        lines.push(`— 已平倉戰績：${pf.closed.length} 筆，累計 ${sumNt >= 0 ? '+' : ''}${sumNt.toLocaleString()} 元 —`);
+      }
+      lines.push('請幫我檢視目前部位操作、停損／鎖利與下一個交易日的資金配置建議。');
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('已複製實盤持倉摘要！直接貼到對話即可讓 AI 診斷', 3500)).catch(() => {
+          prompt('請複製以下實盤摘要貼給 AI：', text);
+        });
+      } else {
+        prompt('請複製以下實盤摘要貼給 AI：', text);
+      }
+    }
+
     function renderV2ViewFromState() {
       const st = window._v2State;
       const d = st.data;
@@ -17675,6 +18073,8 @@
 
       renderV2EquityChart(pData, d.split_date);
       renderV2BreadthChart(d.market_breadth);
+      renderV2ActionBoard();
+      renderV2MyPortfolio();
       renderV2OpenPositions();
       renderV2Trades();
     }
@@ -17726,6 +18126,210 @@
 
       const srchEl = document.getElementById('v2TradeSearch');
       if (srchEl) srchEl.addEventListener('input', () => { window._v2State.q = srchEl.value; renderV2Trades(); });
+
+      // Interactive Action Board & Real Portfolio events
+      const capIn = document.getElementById('v2RealCapInput');
+      if (capIn) {
+        capIn.addEventListener('change', () => {
+          const pf = loadV2RealPortfolio();
+          pf.capital = Math.max(10000, Number(capIn.value) || 500000);
+          saveV2RealPortfolio(pf);
+          renderV2ActionBoard();
+          renderV2MyPortfolio();
+          showToast(`已更新實際本金為 ${pf.capital.toLocaleString()} 元`);
+        });
+      }
+
+      const openAddForm = (preset) => {
+        const form = document.getElementById('v2AddPosForm');
+        if (!form) return;
+        form.style.display = 'flex';
+        const cEl = document.getElementById('v2InCode');
+        const dEl = document.getElementById('v2InDate');
+        const pEl = document.getElementById('v2InPrice');
+        const sEl = document.getElementById('v2InShares');
+        const nEl = document.getElementById('v2InNote');
+        if (preset) {
+          if (cEl) cEl.value = preset.code || '';
+          if (dEl) dEl.value = preset.dt || (window._v2State.data?.latest_date || '');
+          if (pEl) pEl.value = preset.px || '';
+          if (sEl) sEl.value = preset.sh || 1000;
+          if (nEl) nEl.value = preset.note || '';
+        } else if (dEl && !dEl.value) {
+          dEl.value = window._v2State.data?.latest_date || new Date().toISOString().slice(0, 10);
+        }
+        if (cEl) cEl.dispatchEvent(new Event('input'));
+        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+
+      const togAddBtn = document.getElementById('v2ToggleAddBtn');
+      if (togAddBtn) {
+        togAddBtn.addEventListener('click', () => {
+          const form = document.getElementById('v2AddPosForm');
+          if (!form) return;
+          if (form.style.display === 'flex') form.style.display = 'none';
+          else openAddForm(null);
+        });
+      }
+      const canAddBtn = document.getElementById('v2CancelAddBtn');
+      if (canAddBtn) canAddBtn.addEventListener('click', () => {
+        const form = document.getElementById('v2AddPosForm');
+        if (form) form.style.display = 'none';
+      });
+
+      const inCode = document.getElementById('v2InCode');
+      if (inCode) {
+        inCode.addEventListener('input', () => {
+          const code = inCode.value.trim();
+          const prev = document.getElementById('v2FormStockPreview');
+          const pEl = document.getElementById('v2InPrice');
+          const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+          if (s && prev) {
+            const bars = s.dailyBars || [];
+            const lastPx = bars.length ? Number(bars[bars.length - 1].close || 0) : 0;
+            prev.textContent = `${s.name || code} · 最新收盤 ${lastPx}`;
+            if (pEl && !pEl.value && lastPx > 0) pEl.value = lastPx;
+          } else if (prev) {
+            prev.textContent = code ? '查無本地代號（仍可手動記錄）' : '輸入代號自動帶出股名';
+          }
+        });
+      }
+
+      const savePosBtn = document.getElementById('v2SavePosBtn');
+      if (savePosBtn) {
+        savePosBtn.addEventListener('click', () => {
+          const code = (document.getElementById('v2InCode')?.value || '').trim();
+          const dt = (document.getElementById('v2InDate')?.value || '').trim();
+          const px = Number(document.getElementById('v2InPrice')?.value || 0);
+          const sh = Math.max(1, Math.round(Number(document.getElementById('v2InShares')?.value || 0)));
+          const sl = document.getElementById('v2InSleeve')?.value || 'dual';
+          const note = (document.getElementById('v2InNote')?.value || '').trim();
+          if (!code || px <= 0 || sh <= 0) {
+            showToast('請填寫正確的股票代號、買進均價與股數');
+            return;
+          }
+          const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+          const pf = loadV2RealPortfolio();
+          pf.open.unshift({
+            id: 'pos_' + Date.now(),
+            code,
+            name: s ? (s.name || code) : code,
+            date: dt || new Date().toISOString().slice(0, 10),
+            price: px,
+            shares: sh,
+            sleeve: sl,
+            locked: false,
+            note
+          });
+          saveV2RealPortfolio(pf);
+          const form = document.getElementById('v2AddPosForm');
+          if (form) form.style.display = 'none';
+          document.getElementById('v2InCode').value = '';
+          document.getElementById('v2InPrice').value = '';
+          document.getElementById('v2InNote').value = '';
+          renderV2MyPortfolio();
+          showToast(`已新增實盤持倉：${code} (${sh}股 @${px})`);
+        });
+      }
+
+      const copyAiBtn = document.getElementById('v2CopyAiBtn');
+      if (copyAiBtn) copyAiBtn.addEventListener('click', copyV2PortfolioForAI);
+
+      const togClosedBtn = document.getElementById('v2ToggleClosedBtn');
+      if (togClosedBtn) {
+        togClosedBtn.addEventListener('click', () => {
+          const cl = document.getElementById('v2MyClosedList');
+          if (!cl) return;
+          const open = cl.style.display === 'flex';
+          cl.style.display = open ? 'none' : 'flex';
+          togClosedBtn.textContent = open ? '展開明細' : '收合明細';
+        });
+      }
+
+      const actList = document.getElementById('v2ActionList');
+      if (actList) {
+        actList.addEventListener('click', (ev) => {
+          const buyBtn = ev.target.closest('.v2-act-buy');
+          if (buyBtn) {
+            openAddForm({
+              code: buyBtn.dataset.code,
+              px: buyBtn.dataset.px,
+              dt: buyBtn.dataset.dt,
+              sh: buyBtn.dataset.sh,
+              note: buyBtn.dataset.note
+            });
+            return;
+          }
+          const kBtn = ev.target.closest('.v2-act-kline');
+          if (kBtn) {
+            jumpToStockFromV2(kBtn.dataset.code, kBtn.dataset.name, kBtn.dataset.ed, '最新訊號', '今日實戰指令', 'V2');
+          }
+        });
+      }
+
+      const myOpenEl = document.getElementById('v2MyOpenList');
+      if (myOpenEl) {
+        myOpenEl.addEventListener('click', (ev) => {
+          const lockBtn = ev.target.closest('.v2-pos-lock');
+          if (lockBtn) {
+            const pf = loadV2RealPortfolio();
+            const item = pf.open.find(x => x.id === lockBtn.dataset.id);
+            if (item) {
+              item.locked = !item.locked;
+              saveV2RealPortfolio(pf);
+              renderV2MyPortfolio();
+              showToast(item.locked ? `已標記 ${item.code} 鎖利1/3並啟用保本` : `已取消 ${item.code} 鎖利標記`);
+            }
+            return;
+          }
+          const closeBtn = ev.target.closest('.v2-pos-close');
+          if (closeBtn) {
+            const pf = loadV2RealPortfolio();
+            const idx = pf.open.findIndex(x => x.id === closeBtn.dataset.id);
+            if (idx >= 0) {
+              const item = pf.open[idx];
+              const defPx = closeBtn.dataset.cur || item.price;
+              const inp = prompt(`記錄 ${item.code} ${item.name || ''} 平倉賣出均價（元）：`, String(defPx));
+              if (inp === null) return;
+              const sellPx = Number(inp);
+              if (!sellPx || sellPx <= 0) { showToast('賣出價格無效'); return; }
+              const costVal = item.price * item.shares;
+              const pnlNt = Math.round(sellPx * item.shares - costVal - costVal * 0.0058);
+              const retPct = Number((((sellPx / item.price - 1) * 100) - 0.58).toFixed(2));
+              pf.closed.push({
+                code: item.code,
+                name: item.name || item.code,
+                shares: item.shares,
+                buyDate: item.date,
+                buyPrice: item.price,
+                sellDate: window._v2State.data?.latest_date || new Date().toISOString().slice(0, 10),
+                sellPrice: sellPx,
+                retPct,
+                pnlNt
+              });
+              pf.open.splice(idx, 1);
+              saveV2RealPortfolio(pf);
+              renderV2MyPortfolio();
+              showToast(`已平倉 ${item.code}：${retPct >= 0 ? '+' : ''}${retPct}% (${pnlNt >= 0 ? '+' : ''}${pnlNt.toLocaleString()}元)`);
+            }
+            return;
+          }
+          const delBtn = ev.target.closest('.v2-pos-del');
+          if (delBtn) {
+            if (!confirm('確定要刪除此筆實盤持倉紀錄？')) return;
+            const pf = loadV2RealPortfolio();
+            pf.open = pf.open.filter(x => x.id !== delBtn.dataset.id);
+            saveV2RealPortfolio(pf);
+            renderV2MyPortfolio();
+            showToast('已刪除該筆持倉');
+            return;
+          }
+          const kBtn = ev.target.closest('.v2-pos-kline');
+          if (kBtn) {
+            jumpToStockFromV2(kBtn.dataset.code, kBtn.dataset.name, kBtn.dataset.ed, '實盤持有中', '我的實盤帳本', 'V2');
+          }
+        });
+      }
 
       // Delegated click handler for both Open Positions and Trade List -> jump to K-line
       ['v2OpenList', 'v2TradeList'].forEach(cid => {

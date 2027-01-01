@@ -398,6 +398,47 @@ def main():
     all_v2_trades.sort(key=lambda x: (x["entry_date"], x["ret"]), reverse=True)
     open_positions = [t for t in all_v2_trades if t["status"] == "open"]
 
+    # Build Today's Actionable Signals (fresh entries within last 3 trading days, deduped by code)
+    recent_3d = set(sim_dates[-3:]) if len(sim_dates) >= 3 else set(sim_dates)
+    seen_codes = set()
+    fresh_signals = []
+    for t in sorted(trades_a, key=lambda x: (x["entry_date"], x["rs20"]), reverse=True):
+        if t["entry_date"] not in recent_3d or t["code"] in seen_codes:
+            continue
+        seen_codes.add(t["code"])
+        ep = float(t["ep"])
+        xp = float(t["xp"])
+        drift = (xp / ep - 1.0) * 100.0 if ep > 0 else 0.0
+        if drift <= 3.0:
+            chase_status = "fresh"
+            chase_label = "🟢 可直接布局"
+        elif drift <= 6.0:
+            chase_status = "watch"
+            chase_label = "🟡 等小回測進"
+        else:
+            chase_status = "extended"
+            chase_label = "🟠 已拉開勿追"
+        fresh_signals.append({
+            "code": t["code"],
+            "name": t["name"],
+            "signal_date": t["entry_date"],
+            "is_today": bool(t["entry_date"] == (sim_dates[-1] if sim_dates else "")),
+            "ep": round(ep, 2),
+            "cur_price": round(xp, 2),
+            "drift_pct": round(drift, 2),
+            "rs20": t["rs20"],
+            "breadth": t["breadth"],
+            "is_s_tier": t["is_s_tier"],
+            "alloc_pct": 35 if t["is_s_tier"] else 25,
+            "max_buy_px": round(ep * 1.03, 2),
+            "sl_a": round(ep * 0.90, 2),
+            "sl_b": round(ep * 0.88, 2),
+            "lock6_px": round(ep * 1.06, 2),
+            "chase_status": chase_status,
+            "chase_label": chase_label,
+        })
+    fresh_signals.sort(key=lambda x: (0 if x["chase_status"] == "fresh" else (1 if x["chase_status"] == "watch" else 2), -x["rs20"]))
+
     latest_dt = sim_dates[-1] if sim_dates else ""
     latest_br = round(float(breadth_pct.get(latest_dt, 50.0)), 1)
     recent_breadth = [{"date": d, "pct": round(float(breadth_pct.get(d, 50.0)), 1)} for d in sim_dates[-30:]]
@@ -472,6 +513,12 @@ def main():
                     "old_base": [int(round(x)) for x in c_old5],
                 },
             },
+        },
+        "action_board": {
+            "latest_date": latest_dt,
+            "can_enter": bool(latest_br >= 45.0),
+            "breadth_pct": latest_br,
+            "fresh_signals": fresh_signals,
         },
         "open_positions": open_positions,
         "trades": all_v2_trades,
