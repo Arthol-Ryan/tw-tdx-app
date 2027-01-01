@@ -4333,22 +4333,20 @@
               <button class="bz-top-tab" data-bzlobby="evo" type="button" title="天眼迭代紀錄" aria-label="天眼迭代紀錄" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;font-size:0.72rem;font-weight:700;"><span>🧬 天眼迭代</span></button>
               <button class="bz-top-tab" data-bzlobby="v2" type="button" title="雙引擎V2策略回測" aria-label="雙引擎V2策略回測" style="height:32px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:3px;flex-shrink:0;font-size:0.71rem;font-weight:700;"><span>⚡ 雙引擎V2</span></button>
             </div>
-            <div id="simTopRightLobby" style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:nowrap;min-width:0;">
-              <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:4px 7px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">👤 預設 ▾</button>
-              <button class="home-mini-btn" id="simRankBtn" type="button" style="border-radius:999px;padding:4px 7px;font-size:0.66rem;border-color:#ca8a04;color:#fde047;white-space:nowrap;">🏆</button>
-              <div class="bz-bal-pill" id="simBalPill" style="white-space:nowrap;font-size:0.66rem;padding:4px 7px;">資金 1,000,000</div>
-            </div>
             <div id="simTopRightEvo" style="display:none;align-items:center;gap:5px;margin-left:auto;flex-wrap:nowrap;min-width:0;">
               <span id="simEvoVerPill" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;background:rgba(250,204,21,0.14);border:1px solid rgba(250,204,21,0.38);color:#fde047;font-weight:700;white-space:nowrap;">每日 17:55 自動迭代</span>
               <button class="home-mini-btn" id="simEvoRefreshBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">↻ 更新</button>
             </div>
-            <div id="simTopRightV2" style="display:none;align-items:center;gap:5px;margin-left:auto;flex-wrap:nowrap;min-width:0;">
-              <span id="simV2BreadthPill" style="font-size:0.64rem;padding:3px 7px;border-radius:999px;background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.4);color:#86efac;font-weight:700;white-space:nowrap;">寬度載入中</span>
-              <button class="home-mini-btn" id="simV2RefreshBtn" type="button" style="border-radius:999px;padding:4px 7px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">↻</button>
-            </div>
           </div>
 
           <div id="simLobbyBody" style="display:flex;flex-direction:column;gap:9px;">
+          <div id="simTopRightLobby" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:4px 10px;font-size:0.7rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">👤 預設 ▾</button>
+              <button class="home-mini-btn" id="simRankBtn" type="button" style="border-radius:999px;padding:4px 10px;font-size:0.7rem;border-color:#ca8a04;color:#fde047;white-space:nowrap;">🏆 排行榜</button>
+            </div>
+            <div class="bz-bal-pill" id="simBalPill" style="white-space:nowrap;font-size:0.7rem;padding:4px 10px;">資金 1,000,000</div>
+          </div>
           <div class="bz-stats-banner" id="simLobbyStats">
             <div><div class="bz-sb-val">0</div><div class="bz-sb-lbl">訓練場次</div></div>
             <div><div class="bz-sb-val">0 天</div><div class="bz-sb-lbl">持倉天數</div></div>
@@ -4419,13 +4417,22 @@
               </div>
             </div>
 
+
+          </div>
+
           <!-- 子分頁 C：⚡ 雙引擎V2（50% HYB33_6 高勝率 ＋ 50% BIG_RIDE 大波段） -->
           <div id="simV2View" style="display:none;flex-direction:column;gap:9px;">
             <!-- 1. 核心績效總覽與倉位模式切換 -->
             <div class="sim-card" style="gap:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V2 · 50/50 複利實驗室</span>
-                <span id="v2UpdatedAt" style="font-size:0.65rem;color:var(--muted);">載入中…</span>
+                <div style="display:flex;flex-direction:column;gap:1px;">
+                  <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V2 · 50/50 複利實驗室</span>
+                  <span id="v2UpdatedAt" style="font-size:0.63rem;color:var(--muted);">載入中…</span>
+                </div>
+                <div id="simTopRightV2" style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
+                  <span id="simV2BreadthPill" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.4);color:#86efac;font-weight:700;white-space:nowrap;">寬度載入中</span>
+                  <button class="home-mini-btn" id="simV2RefreshBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">↻ 更新</button>
+                </div>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
                 <button type="button" class="bz-top-tab active" data-v2mode="conc4" style="flex:1;height:30px;font-size:0.71rem;font-weight:700;">🔥 4檔動態 (25%/S級35%)</button>
@@ -4542,7 +4549,6 @@
               <div id="v2TradeList" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow-y:auto;padding-right:2px;"></div>
             </div>
           </div><!-- /#simV2View -->
-          </div>
         </div>
 
         <!-- 畫面 B：交易回放中（沿用 K 線介面 + 縮放浮動鍵） -->
@@ -17770,26 +17776,20 @@
             if (lobbyBody) lobbyBody.style.display = 'none';
             if (evoView) evoView.style.display = 'flex';
             if (v2View) v2View.style.display = 'none';
-            if (rtLobby) rtLobby.style.display = 'none';
-            if (rtEvo) rtEvo.style.display = 'flex';
-            if (rtV2) rtV2.style.display = 'none';
-            renderSimEvoView(false);
+                        if (rtEvo) rtEvo.style.display = 'flex';
+                        renderSimEvoView(false);
           } else if (mode === 'v2') {
             if (lobbyBody) lobbyBody.style.display = 'none';
             if (evoView) evoView.style.display = 'none';
             if (v2View) v2View.style.display = 'flex';
-            if (rtLobby) rtLobby.style.display = 'none';
-            if (rtEvo) rtEvo.style.display = 'none';
-            if (rtV2) rtV2.style.display = 'flex';
-            renderSimV2View(false);
+                        if (rtEvo) rtEvo.style.display = 'none';
+                        renderSimV2View(false);
           } else {
             if (lobbyBody) lobbyBody.style.display = 'flex';
             if (evoView) evoView.style.display = 'none';
             if (v2View) v2View.style.display = 'none';
-            if (rtLobby) rtLobby.style.display = 'flex';
-            if (rtEvo) rtEvo.style.display = 'none';
-            if (rtV2) rtV2.style.display = 'none';
-            if (mode === 'pick') openSimConfigModal('pick');
+                        if (rtEvo) rtEvo.style.display = 'none';
+                        if (mode === 'pick') openSimConfigModal('pick');
           }
         });
       });
