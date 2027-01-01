@@ -7415,13 +7415,13 @@
     let isAdjusted = true;
 
     // 主圖與可變數量副圖（1～5 個）各自獨立選擇狀態
-    const DEFAULT_SUB_SLOTS = ['VOL_STACK', 'MACD', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'];
+    const DEFAULT_SUB_SLOTS = ['VOL_STACK', 'DUAL_V2', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'];
     const SUB_COUNT_KEY = 'tw_tdx_sub_count_v2';
-    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v3';
+    const SUB_SLOTS_KEY = 'tw_tdx_sub_slots_v4';
     function normalizeSubSlotId(id) {
       if (id === 'TIANYAN' || id === 'TIANYAN_RAW') return 'TIANYAN_NETDT';
       if (id === 'TIANYAN_CHIP_GROSS') return 'TIANYAN_CHIP';
-      if (id === 'TIANYAN_COMBO') return 'TIANYAN_COMBO_PRO';
+      if (id === 'TIANYAN_COMBO' || id === 'TIANYAN_COMBO_PRO') return 'DUAL_V2';
       return id;
     }
     let mainIndId = 'builtin_vegas';
@@ -7560,8 +7560,7 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
-              { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (RS20+寬度+AB雙倉)' },
-              { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日L2多因子自進化)' },
+              { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (V2突破+纏論三買 · 純B倉)' },
               { id: 'TIANYAN_NETDT', name: '天眼扣沖 (留倉加權L2+均20)' },
               { id: 'TIANYAN_CHIP', name: '天眼籌碼 (自由流通淨換手DMA)' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
@@ -15169,11 +15168,11 @@
     }
 
     // === 副圖群組快速切換（3組可自訂，名稱自動依組合縮寫生成） ===
-    const SUB_PRESETS_KEY = 'tw_tdx_sub_presets_v2';
+    const SUB_PRESETS_KEY = 'tw_tdx_sub_presets_v3';
     const DEFAULT_SUB_PRESETS = [
-      ['VOL_STACK', 'MACD', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'],
-      ['TIANYAN_COMBO_PRO', 'SKDJ', 'MARGIN', 'SHORT', 'SM_RATIO'],
-      ['NET_VOL', 'MACD', 'SKDJ', 'RSI', 'BIG']
+      ['VOL_STACK', 'DUAL_V2', 'TIANYAN_NETDT', 'TIANYAN_CHIP', 'INST_BIG'],
+      ['VOL_STACK', 'DUAL_V2', 'MACD', 'SKDJ', 'RSI'],
+      ['NET_VOL', 'BIG', 'SMALL', 'MARGIN', 'SM_RATIO']
     ];
     const SUB_SHORT_LABELS = {
       VOL: 'VOL',
@@ -15216,8 +15215,7 @@
         { id: 'MARGIN', name: '融資 (增減+餘額)' },
         { id: 'SHORT', name: '融券 (增減+餘額)' },
         { id: 'SM_RATIO', name: '資券比 (%)' },
-        { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (RS20+寬度+AB雙倉)' },
-        { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日自進化)' },
+        { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (V2突破+纏論三買 · 純B倉)' },
         { id: 'TIANYAN_NETDT', name: '天眼扣沖' },
         { id: 'TIANYAN_CHIP', name: '天眼籌碼' },
         ...((typeof formulaLib !== 'undefined' && formulaLib && Array.isArray(formulaLib.sub))
@@ -17270,9 +17268,9 @@
       // 切換到日K並確保副圖包含 ★ 天眼合流Pro
       currentTf = '1d';
       document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
-      if (Array.isArray(subSlots) && !subSlots.includes('TIANYAN_COMBO_PRO')) {
-        subSlots[2] = 'TIANYAN_COMBO_PRO';
-        try { localStorage.setItem('tw_tdx_sub_slots_v3', JSON.stringify(subSlots)); } catch (_) {}
+      if (Array.isArray(subSlots) && !subSlots.includes('DUAL_V2')) {
+        subSlots[1] = 'DUAL_V2';
+        try { localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (_) {}
         if (typeof refreshAllPickers === 'function') refreshAllPickers();
       }
       selectStock(code);
@@ -17595,32 +17593,21 @@
             }
           }
         }
+        const isV2Break = (i >= 25 && cb.validDays > 0 && brOk && rsOk && chipOk && costOk);
         flags[i].isBuy3 = isBuy3;
-        const sig = (i >= 25 && cb.validDays > 0 && brOk && rsOk && chipOk && costOk) || isBuy3;
-        let evBuy = false, evLock = false, evExitA = false, evExitB = false;
+        flags[i].isV2Break = isV2Break;
+        const sig = isV2Break || isBuy3;
+        let evBuyTag = null, evBuyBg = '#f87171', evBuyCol = '#0f172a';
+        let evExitTag = null;
 
-        // Sleeve A
-        if (posA === 0) {
-          if (sig && (i - lastExA >= 5)) {
-            posA = 1; epA = ci; pkA = ci; lockA = false; beA = false;
-            evBuy = true;
-          }
-        } else {
-          if (ci > pkA) pkA = ci;
-          const retA = ci / epA - 1, pkG = pkA / epA - 1, dd = (pkA - ci) / pkA;
-          if (!lockA && retA >= 0.06) { lockA = true; beA = true; evLock = true; }
-          const stopA = beA ? epA * 1.008 : epA * 0.90;
-          const brk2 = i >= 1 && ci < c21[i] && Number(allBars[i - 1].close || 0) < c21[i - 1];
-          if (ci <= stopA || (pkG >= 0.22 && ci < c8[i]) || (pkG >= 0.18 && dd >= 0.11) || brk2) {
-            posA = 0; lastExA = i; evExitA = true;
-          }
-        }
-
-        // Sleeve B
+        // 純 B 倉一次進出（-12%硬停損 / +15%移保本+2% / +35%守成本8 / +30%回落15% / 連3日破成本21）
         if (posB === 0) {
           if (sig && (i - lastExB >= 5)) {
             posB = 1; epB = ci; pkB = ci; beB = false;
-            evBuy = true;
+            if (isV2Break && isBuy3) { evBuyTag = '共振'; evBuyBg = '#fb923c'; evBuyCol = '#0f172a'; }
+            else if (isBuy3) { evBuyTag = '三買'; evBuyBg = '#c084fc'; evBuyCol = '#0f172a'; }
+            else if (isSTier) { evBuyTag = 'S買'; evBuyBg = '#facc15'; evBuyCol = '#0f172a'; }
+            else { evBuyTag = 'V2買'; evBuyBg = '#f87171'; evBuyCol = '#0f172a'; }
           }
         } else {
           if (ci > pkB) pkB = ci;
@@ -17628,17 +17615,15 @@
           if (pkG >= 0.15) beB = true;
           const stopB = beB ? epB * 1.02 : epB * 0.88;
           const brk3 = i >= 2 && ci < c21[i] && Number(allBars[i - 1].close || 0) < c21[i - 1] && Number(allBars[i - 2].close || 0) < c21[i - 2];
-          if (ci <= stopB || (pkG >= 0.35 && ci < c8[i]) || (pkG >= 0.30 && dd >= 0.15) || brk3) {
-            posB = 0; lastExB = i; evExitB = true;
-          }
+          if (ci <= stopB) { posB = 0; lastExB = i; evExitTag = beB ? '保本' : '停損'; }
+          else if (pkG >= 0.35 && ci < c8[i]) { posB = 0; lastExB = i; evExitTag = '破8賣'; }
+          else if (pkG >= 0.30 && dd >= 0.15) { posB = 0; lastExB = i; evExitTag = '停利'; }
+          else if (brk3) { posB = 0; lastExB = i; evExitTag = '破21'; }
         }
 
-        if (posA > 0 || posB > 0) holdState[i] = (lockA || beB) ? 2 : 1;
-        if (evBuy) events[i] = { tag: isSTier ? 'S買' : 'B', color: '#0f172a', bg: isSTier ? '#facc15' : '#f87171' };
-        else if (evExitA && evExitB) events[i] = { tag: '全賣', color: '#0f172a', bg: '#4ade80' };
-        else if (evExitB) events[i] = { tag: 'B賣', color: '#fff', bg: '#a855f7' };
-        else if (evExitA) events[i] = { tag: 'A賣', color: '#0f172a', bg: '#38bdf8' };
-        else if (evLock) events[i] = { tag: '鎖⅓', color: '#0f172a', bg: '#fb923c' };
+        if (posB > 0) holdState[i] = beB ? 2 : 1;
+        if (evBuyTag) events[i] = { tag: evBuyTag, color: evBuyCol, bg: evBuyBg };
+        else if (evExitTag) events[i] = { tag: evExitTag, color: '#0f172a', bg: '#4ade80' };
       }
 
       return { validDays: cb.validDays, rs20, flags, events, holdState };
@@ -17646,15 +17631,15 @@
 
     function drawDualV2SubChart(ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax) {
       if (currentTf && currentTf.endsWith('m')) {
-        drawSubHeader(top, '⚡ 雙引擎V2', '日線波段專用（RS20 + 市場寬度 + AB雙倉）');
+        drawSubHeader(top, '⚡ 雙引擎V2', '日線波段專用（V2突破 + 纏論三買 · 純B倉）');
         ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-        ctx.fillText('請切至日線檢視 雙引擎V2（B/S買、鎖⅓、A賣、B賣 與 RS20 強弱線）', padL + 8, top + h / 2 + 3);
+        ctx.fillText('請切至日線檢視 雙引擎V2（V2買/三買/共振、保本/破8賣/破21 與 RS20 強弱線）', padL + 8, top + h / 2 + 3);
         return;
       }
       const d2 = computeDualV2Series(s, allBars, bigMin, smallMax);
       const fl = d2.flags[gIdx] || {};
       const rCur = d2.rs20[gIdx];
-      const stTxt = d2.holdState[gIdx] === 2 ? '鎖利主升中' : (d2.holdState[gIdx] === 1 ? 'V2持倉中' : '觀望');
+      const stTxt = d2.holdState[gIdx] === 2 ? '已保本主升' : (d2.holdState[gIdx] === 1 ? '純B持倉中' : '觀望');
       const brTxt = fl.brVal !== null && fl.brVal !== undefined ? `寬度${fl.brVal}%${fl.brOk ? '✓' : '✗'}` : `大盤${fl.brOk ? '✓' : '✗'}`;
       const rsTxt = `RS20:${rCur !== null && rCur !== undefined ? (rCur >= 0 ? '+' : '') + rCur.toFixed(1) + '%' : '-'}${fl.isSTier ? '⭐S' : (fl.rsOk ? '✓' : '✗')}`;
       drawSubHeader(
