@@ -487,6 +487,7 @@ def main():
             "threshold": 45.0,
             "can_enter": bool(latest_br >= 45.0),
             "recent_30d": recent_breadth,
+            "by_date": {d: round(float(breadth_pct.get(d, 50.0)), 1) for d in sim_dates},
         },
         "sleeves": {
             "A": {

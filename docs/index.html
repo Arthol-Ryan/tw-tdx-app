@@ -4327,7 +4327,7 @@
       <section class="panel" id="panelSim">
         <!-- 畫面 A：暴竹 K 線大廳 -->
         <div id="simSetupView" style="display:flex;flex-direction:column;gap:9px;">
-          <div class="bz-top-bar" style="gap:6px;flex-wrap:nowrap;align-items:center;justify-content:space-between;">
+          <div class="bz-top-bar" style="display:none;gap:6px;flex-wrap:nowrap;align-items:center;justify-content:space-between;">
             <div class="bz-top-tabs" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;">
               <button class="bz-top-tab active" data-bzlobby="random" type="button" title="模擬訓練" aria-label="模擬訓練" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;font-size:0.72rem;font-weight:700;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M7.5 12.5h3"/><path d="M9 11v3"/><circle cx="15.5" cy="11.5" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13.5" r="0.8" fill="currentColor"/></svg><span>訓練</span></button>
               <button class="bz-top-tab" data-bzlobby="evo" type="button" title="天眼迭代紀錄" aria-label="天眼迭代紀錄" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;font-size:0.72rem;font-weight:700;"><span>🧬 天眼迭代</span></button>
@@ -4339,7 +4339,7 @@
             </div>
           </div>
 
-          <div id="simLobbyBody" style="display:flex;flex-direction:column;gap:9px;">
+          <div id="simLobbyBody" style="display:none;flex-direction:column;gap:9px;">
           <div id="simTopRightLobby" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;">
             <div style="display:flex;align-items:center;gap:6px;">
               <button class="home-mini-btn" id="simUserBtn" type="button" style="border-radius:999px;padding:4px 10px;font-size:0.7rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">👤 預設 ▾</button>
@@ -4421,7 +4421,7 @@
           </div>
 
           <!-- 子分頁 C：⚡ 雙引擎V2（50% HYB33_6 高勝率 ＋ 50% BIG_RIDE 大波段） -->
-          <div id="simV2View" style="display:none;flex-direction:column;gap:9px;">
+          <div id="simV2View" style="display:flex;flex-direction:column;gap:9px;">
             <!-- 雙引擎V2 內部子分頁切換：💼 實盤操作 vs 📊 實驗室回測 -->
             <div style="display:flex;gap:6px;align-items:center;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:4px;">
               <button type="button" class="bz-top-tab active" data-v2sub="real" style="flex:1;height:31px;font-size:0.74rem;font-weight:800;">💼 實盤操作</button>
@@ -4824,7 +4824,7 @@
         <button class="nav-btn" data-tab="panelChart"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-5"/><path d="M7 7V5"/><rect x="5.5" y="7" width="3" height="6" rx="0.8"/><path d="M12.5 17v-3"/><path d="M12.5 9V6"/><rect x="11" y="9" width="3" height="5" rx="0.8"/><path d="M18 14v-3"/><path d="M18 6V4"/><rect x="16.5" y="6" width="3" height="5" rx="0.8"/></svg></span><span>K線</span></button>
         <button class="nav-btn" data-tab="panelInfo"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5z"/><path d="M18 9h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1"/><path d="M8 9h6"/><path d="M8 13h6"/><path d="M8 17h4"/></svg></span><span>資訊</span></button>
         <button class="nav-btn" data-tab="panelScreener"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span>選股公式<span id="navScreenCnt" style="display:none;">0</span></span></button>
-        <button class="nav-btn" data-tab="panelSim"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M7.5 12.5h3"/><path d="M9 11v3"/><circle cx="15.5" cy="11.5" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13.5" r="0.8" fill="currentColor"/></svg></span><span>模擬</span></button>
+        <button class="nav-btn" data-tab="panelSim"><span class="ico"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg></span><span>實戰V2</span></button>
       </nav>
     </div>
   </div>
@@ -7561,6 +7561,7 @@
               { id: 'MARGIN', name: '融資 (增減+餘額)' },
               { id: 'SHORT', name: '融券 (增減+餘額)' },
               { id: 'SM_RATIO', name: '資券比 (%)' },
+              { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (RS20+寬度+AB雙倉)' },
               { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日L2多因子自進化)' },
               { id: 'TIANYAN_NETDT', name: '天眼扣沖 (留倉加權L2+均20)' },
               { id: 'TIANYAN_CHIP', name: '天眼籌碼 (自由流通淨換手DMA)' },
@@ -10467,6 +10468,8 @@
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           }
+        } else if (slotType === 'DUAL_V2') {
+          drawDualV2SubChart(ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax);
         } else if (slotType === 'TIANYAN_COMBO' || slotType === 'TIANYAN_COMBO_PRO') {
           const _isPro = (slotType === 'TIANYAN_COMBO_PRO');
           const _cbTitle = _isPro ? '天眼合流Pro' : '天眼實戰合流';
@@ -11781,6 +11784,8 @@
               if (started) { ctx.fillStyle = '#bae6fd'; ctx.beginPath(); ctx.arc(lastX, lastY, 2.5, 0, Math.PI * 2); ctx.fill(); }
             }
           }
+        } else if (slotType === 'DUAL_V2') {
+          drawDualV2SubChart(ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax);
         } else if (slotType === 'TIANYAN_COMBO' || slotType === 'TIANYAN_COMBO_PRO') {
           const _isPro = (slotType === 'TIANYAN_COMBO_PRO');
           const _cbTitle = _isPro ? '天眼合流Pro' : '天眼實戰合流';
@@ -15186,6 +15191,7 @@
       MARGIN: '融資',
       SHORT: '融券',
       SM_RATIO: '資券比',
+      DUAL_V2: '雙引擎V2',
       TIANYAN_COMBO_PRO: '合流Pro',
       TIANYAN_COMBO: '波段合流',
       TIANYAN: '加權天眼',
@@ -15211,6 +15217,7 @@
         { id: 'MARGIN', name: '融資 (增減+餘額)' },
         { id: 'SHORT', name: '融券 (增減+餘額)' },
         { id: 'SM_RATIO', name: '資券比 (%)' },
+        { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (RS20+寬度+AB雙倉)' },
         { id: 'TIANYAN_COMBO_PRO', name: '★ 天眼合流Pro (每日自進化)' },
         { id: 'TIANYAN_NETDT', name: '天眼扣沖' },
         { id: 'TIANYAN_CHIP', name: '天眼籌碼' },
@@ -16404,8 +16411,7 @@
     }
 
     function onOpenSimTab() {
-      renderSimLobby();
-      if (simState.active) drawSimChart();
+      if (typeof renderSimV2View === 'function') renderSimV2View(false);
     }
 
     function getSimBarsForTf(stock, availDaily, tf) {
@@ -17496,8 +17502,8 @@
       if (typeof syncVegasSchemeUI === 'function') syncVegasSchemeUI();
       currentTf = '1d';
       document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
-      if (Array.isArray(subSlots) && !subSlots.includes('TIANYAN_COMBO_PRO')) {
-        subSlots[2] = 'TIANYAN_COMBO_PRO';
+      if (Array.isArray(subSlots) && !subSlots.includes('DUAL_V2')) {
+        subSlots[2] = 'DUAL_V2';
         try { localStorage.setItem('tw_tdx_sub_slots_v3', JSON.stringify(subSlots)); } catch (_) {}
         if (typeof refreshAllPickers === 'function') refreshAllPickers();
       }
@@ -17505,6 +17511,199 @@
       switchTab('panelChart');
       const slTag = sleeve === 'A' ? 'A倉' : (sleeve === 'B' ? 'B倉' : 'V2');
       showToast(`[${slTag}] ${code} ${name || ''}：${entryDate} 買 → ${exitDate}（${reason}）`, 4200);
+    }
+
+    // ── ⚡ 雙引擎V2 K線專屬副圖引擎（RS20曲線 + 5道濾網 + AB雙倉買賣鎖利標記） ──
+    function computeDualV2Series(s, allBars, bigMin, smallMax) {
+      const n = allBars.length;
+      const cb = computeTianyanComboSeries(s, allBars, bigMin, smallMax, true);
+      // Log-spike cost8 & cost21
+      const a1 = 1 / 8 + 1 / 500, a2 = 1 / 21 + 1 / 500;
+      const c8 = new Array(n).fill(0), c21 = new Array(n).fill(0);
+      const nv = new Array(n).fill(0);
+      let csum = 0, n1 = 0, d1 = 0, n2 = 0, d2 = 0;
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i];
+        const o = Number(b.open || b.close || 0), h = Number(b.high || b.close || 0), l = Number(b.low || b.close || 0), c = Number(b.close || 0);
+        const v = Number(b.volume || 0), dtv = Number(b.dayTradeVol || 0);
+        const jj = (o + h + l + c) * 0.25;
+        nv[i] = Math.max(v - dtv, v * 0.1);
+        csum += nv[i];
+        if (i >= 20) csum -= nv[i - 20];
+        const ma20 = Math.max(csum / Math.min(i + 1, 20), 1);
+        const w = Math.max(Math.log1p(nv[i] / ma20) * ma20, 1e-6) * jj;
+        if (i === 0) { n1 = jj * w; d1 = w; n2 = jj * w; d2 = w; }
+        else {
+          n1 = a1 * jj * w + (1 - a1) * n1; d1 = a1 * w + (1 - a1) * d1;
+          n2 = a2 * jj * w + (1 - a2) * n2; d2 = a2 * w + (1 - a2) * d2;
+        }
+        c8[i] = d1 > 1e-12 ? n1 / d1 : jj;
+        c21[i] = d2 > 1e-12 ? n2 / d2 : jj;
+      }
+
+      // TAIEX 20d return lookup
+      const taiexRet20 = {};
+      const tBars = (typeof stockDB !== 'undefined' && stockDB && stockDB['TAIEX'] && Array.isArray(stockDB['TAIEX'].dailyBars)) ? stockDB['TAIEX'].dailyBars : [];
+      for (let i = 20; i < tBars.length; i++) {
+        const p0 = Number(tBars[i - 20].close || 0), p1 = Number(tBars[i].close || 0);
+        if (p0 > 0 && p1 > 0) taiexRet20[tBars[i].date] = (p1 / p0 - 1) * 100;
+      }
+      const brMap = (window._v2State && window._v2State.data && window._v2State.data.market_breadth && window._v2State.data.market_breadth.by_date) || {};
+
+      const rs20 = new Array(n).fill(null);
+      const flags = new Array(n);
+      const events = new Array(n).fill(null); // { tag, color, bg }
+      const holdState = new Array(n).fill(0); // 0=flat, 1=holding, 2=locked/riding
+
+      // Simulate A (HYB33_6) and B (BIG_RIDE) simultaneously
+      let posA = 0, epA = 0, pkA = 0, lockA = false, beA = false, lastExA = -99;
+      let posB = 0, epB = 0, pkB = 0, beB = false, lastExB = -99;
+
+      for (let i = 0; i < n; i++) {
+        const b = allBars[i];
+        const ci = Number(b.close || 0);
+        const dt = b.date || '';
+        const fl0 = (cb.flags && cb.flags[i]) ? cb.flags[i] : { ibUp: false, chUp: false, tyUp: false, mktBull: true };
+        let rVal = null;
+        if (i >= 20 && Number(allBars[i - 20].close || 0) > 0 && ci > 0) {
+          rVal = ((ci / Number(allBars[i - 20].close) - 1) * 100) - (taiexRet20[dt] || 0);
+        }
+        rs20[i] = rVal;
+        const brVal = (dt in brMap) ? Number(brMap[dt]) : null;
+        const brOk = brVal !== null ? (brVal >= 45.0) : !!fl0.mktBull;
+        const costOk = c8[i] > c21[i] && ci > c21[i];
+        const rsOk = rVal !== null && rVal >= 5.0;
+        const isSTier = rVal !== null && rVal >= 8.0;
+        const chipOk = !!fl0.chUp && !!fl0.tyUp && !!fl0.ibUp;
+        flags[i] = { brVal, brOk, rsOk, isSTier, chUp: !!fl0.chUp, tyUp: !!fl0.tyUp, ibUp: !!fl0.ibUp, costOk };
+
+        const sig = (i >= 25 && cb.validDays > 0 && brOk && rsOk && chipOk && costOk);
+        let evBuy = false, evLock = false, evExitA = false, evExitB = false;
+
+        // Sleeve A
+        if (posA === 0) {
+          if (sig && (i - lastExA >= 5)) {
+            posA = 1; epA = ci; pkA = ci; lockA = false; beA = false;
+            evBuy = true;
+          }
+        } else {
+          if (ci > pkA) pkA = ci;
+          const retA = ci / epA - 1, pkG = pkA / epA - 1, dd = (pkA - ci) / pkA;
+          if (!lockA && retA >= 0.06) { lockA = true; beA = true; evLock = true; }
+          const stopA = beA ? epA * 1.008 : epA * 0.90;
+          const brk2 = i >= 1 && ci < c21[i] && Number(allBars[i - 1].close || 0) < c21[i - 1];
+          if (ci <= stopA || (pkG >= 0.22 && ci < c8[i]) || (pkG >= 0.18 && dd >= 0.11) || brk2) {
+            posA = 0; lastExA = i; evExitA = true;
+          }
+        }
+
+        // Sleeve B
+        if (posB === 0) {
+          if (sig && (i - lastExB >= 5)) {
+            posB = 1; epB = ci; pkB = ci; beB = false;
+            evBuy = true;
+          }
+        } else {
+          if (ci > pkB) pkB = ci;
+          const pkG = pkB / epB - 1, dd = (pkB - ci) / pkB;
+          if (pkG >= 0.15) beB = true;
+          const stopB = beB ? epB * 1.02 : epB * 0.88;
+          const brk3 = i >= 2 && ci < c21[i] && Number(allBars[i - 1].close || 0) < c21[i - 1] && Number(allBars[i - 2].close || 0) < c21[i - 2];
+          if (ci <= stopB || (pkG >= 0.35 && ci < c8[i]) || (pkG >= 0.30 && dd >= 0.15) || brk3) {
+            posB = 0; lastExB = i; evExitB = true;
+          }
+        }
+
+        if (posA > 0 || posB > 0) holdState[i] = (lockA || beB) ? 2 : 1;
+        if (evBuy) events[i] = { tag: isSTier ? 'S買' : 'B', color: '#0f172a', bg: isSTier ? '#facc15' : '#f87171' };
+        else if (evExitA && evExitB) events[i] = { tag: '全賣', color: '#0f172a', bg: '#4ade80' };
+        else if (evExitB) events[i] = { tag: 'B賣', color: '#fff', bg: '#a855f7' };
+        else if (evExitA) events[i] = { tag: 'A賣', color: '#0f172a', bg: '#38bdf8' };
+        else if (evLock) events[i] = { tag: '鎖⅓', color: '#0f172a', bg: '#fb923c' };
+      }
+
+      return { validDays: cb.validDays, rs20, flags, events, holdState };
+    }
+
+    function drawDualV2SubChart(ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax) {
+      if (currentTf && currentTf.endsWith('m')) {
+        drawSubHeader(top, '⚡ 雙引擎V2', '日線波段專用（RS20 + 市場寬度 + AB雙倉）');
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+        ctx.fillText('請切至日線檢視 雙引擎V2（B/S買、鎖⅓、A賣、B賣 與 RS20 強弱線）', padL + 8, top + h / 2 + 3);
+        return;
+      }
+      const d2 = computeDualV2Series(s, allBars, bigMin, smallMax);
+      const fl = d2.flags[gIdx] || {};
+      const rCur = d2.rs20[gIdx];
+      const stTxt = d2.holdState[gIdx] === 2 ? '鎖利主升中' : (d2.holdState[gIdx] === 1 ? 'V2持倉中' : '觀望');
+      const brTxt = fl.brVal !== null && fl.brVal !== undefined ? `寬度${fl.brVal}%${fl.brOk ? '✓' : '✗'}` : `大盤${fl.brOk ? '✓' : '✗'}`;
+      const rsTxt = `RS20:${rCur !== null && rCur !== undefined ? (rCur >= 0 ? '+' : '') + rCur.toFixed(1) + '%' : '-'}${fl.isSTier ? '⭐S' : (fl.rsOk ? '✓' : '✗')}`;
+      drawSubHeader(
+        top,
+        '⚡ 雙引擎V2',
+        `【${stTxt}】 ${brTxt} ${rsTxt} 籌碼${fl.chUp ? '✓' : '✗'} 扣沖${fl.tyUp ? '✓' : '✗'} 成本${fl.costOk ? '✓' : '✗'}`
+      );
+
+      const visRs = d2.rs20.slice(startIdx, endIdx).filter(v => v !== null);
+      if (!visRs.length) return;
+      const rMax = Math.max(12, ...visRs) * 1.08;
+      const rMin = Math.min(-8, ...visRs) * 1.08;
+      const rSpan = Math.max(rMax - rMin, 10);
+      const yR = v => top + 6 + ((rMax - v) / rSpan) * Math.max(12, h - 12);
+
+      // Holding state background shading
+      const stepW = bars.length > 1 ? Math.max(1.5, (xB(1) - xB(0))) : 4;
+      for (let i = 0; i < bars.length; i++) {
+        const hs = d2.holdState[startIdx + i];
+        if (!hs) continue;
+        ctx.fillStyle = hs === 2 ? 'rgba(250,204,21,0.12)' : 'rgba(56,189,248,0.10)';
+        ctx.fillRect(xB(i) - stepW * 0.5, top, stepW + 0.5, h);
+      }
+
+      // Reference lines: 0%, +5% launch, +8% S-tier
+      [
+        { v: 0, col: 'rgba(148,163,184,0.35)', dash: [2, 2], lbl: '0%' },
+        { v: 5, col: 'rgba(34,197,94,0.55)', dash: [3, 2], lbl: '+5%' },
+        { v: 8, col: 'rgba(250,204,21,0.55)', dash: [3, 2], lbl: '+8%' }
+      ].forEach(rf => {
+        if (rf.v < rMin || rf.v > rMax) return;
+        const yy = yR(rf.v);
+        ctx.strokeStyle = rf.col; ctx.lineWidth = 1; ctx.setLineDash(rf.dash);
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rf.col; ctx.font = '8.5px monospace';
+        ctx.fillText(rf.lbl, W - padR + 3, yy + 3);
+      });
+
+      // RS20 main curve
+      ctx.lineWidth = 1.65;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < bars.length; i++) {
+        const v = d2.rs20[startIdx + i];
+        if (v === null) { started = false; continue; }
+        const xx = xB(i), yy = yR(v);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+
+      // Highlight bars where RS20 >= 5% with subtle vertical glow ticks
+      for (let i = 0; i < bars.length; i++) {
+        const ev = d2.events[startIdx + i];
+        if (!ev) continue;
+        const v = d2.rs20[startIdx + i];
+        const xx = xB(i);
+        const yy = Math.max(top + 13, Math.min(top + h - 8, v !== null ? yR(v) : top + h / 2));
+        ctx.font = 'bold 8.5px sans-serif';
+        const tw = ctx.measureText(ev.tag).width + 6;
+        const bx = Math.max(padL + 1, Math.min(W - padR - tw - 1, xx - tw / 2));
+        const by = yy - 12;
+        ctx.fillStyle = ev.bg;
+        ctx.fillRect(bx, by, tw, 12);
+        ctx.fillStyle = ev.color;
+        ctx.fillText(ev.tag, bx + 3, by + 9.5);
+      }
     }
 
     function renderV2EquityChart(pData, splitDate) {
@@ -18589,6 +18788,18 @@
         if (tl) tl.innerHTML = `<div style="font-size:0.74rem;color:#fca5a5;text-align:center;padding:16px 0;">無法載入雙引擎V2報告（${e.message}）</div>`;
       }
     }
+
+    // Preload dual_v2_report.json quietly once so K-line DUAL_V2 sub-chart has exact breadth_by_date immediately
+    (async function preloadDualV2Report() {
+      try {
+        if (window._v2State && window._v2State.data) return;
+        const r = await fetch(`./data/dual_v2_report.json?t=${Date.now()}`);
+        if (r.ok) {
+          window._v2State.data = await r.json();
+          if (typeof drawChart === 'function' && Array.isArray(subSlots) && subSlots.includes('DUAL_V2')) drawChart();
+        }
+      } catch (_) {}
+    })();
 
     function bindSimAndSubTabs() {
       // Lobby top tabs (訓練 / 🧬 天眼迭代)
