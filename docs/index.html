@@ -4422,6 +4422,14 @@
 
           <!-- 子分頁 C：⚡ 雙引擎V2（50% HYB33_6 高勝率 ＋ 50% BIG_RIDE 大波段） -->
           <div id="simV2View" style="display:none;flex-direction:column;gap:9px;">
+            <!-- 雙引擎V2 內部子分頁切換：💼 實盤操作 vs 📊 實驗室回測 -->
+            <div style="display:flex;gap:6px;align-items:center;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:4px;">
+              <button type="button" class="bz-top-tab active" data-v2sub="real" style="flex:1;height:31px;font-size:0.74rem;font-weight:800;">💼 實盤操作</button>
+              <button type="button" class="bz-top-tab" data-v2sub="lab" style="flex:1;height:31px;font-size:0.74rem;font-weight:800;">📊 實驗室回測</button>
+            </div>
+
+            <!-- V2 子分頁 1：💼 實盤操作（完全獨立，不影響下方實驗室回測） -->
+            <div id="v2SubReal" style="display:flex;flex-direction:column;gap:9px;">
             <!-- 0A. 🎯 今日實戰買賣指令卡 -->
             <div class="sim-card" id="v2ActionCard" style="gap:7px;border-color:rgba(250,204,21,0.34);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -4503,6 +4511,10 @@
                 <div id="v2MyClosedList" style="display:none;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto;"></div>
               </div>
             </div>
+            </div><!-- /#v2SubReal -->
+
+            <!-- V2 子分頁 2：📊 實驗室回測（純系統回測與明細抽查） -->
+            <div id="v2SubLab" style="display:none;flex-direction:column;gap:9px;">
             <!-- 1. 核心績效總覽與倉位模式切換 -->
             <div class="sim-card" style="gap:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -4629,6 +4641,7 @@
               </div>
               <div id="v2TradeList" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow-y:auto;padding-right:2px;"></div>
             </div>
+            </div><!-- /#v2SubLab -->
           </div><!-- /#simV2View -->
         </div>
 
@@ -17725,8 +17738,51 @@
       try { localStorage.setItem(V2_REAL_KEY, JSON.stringify(pf)); } catch (_) {}
     }
 
+    window._v2RealStockCache = window._v2RealStockCache || {};
+    window._v2RealStockLoading = window._v2RealStockLoading || {};
+
+    async function hydrateV2RealStock(code, onDone) {
+      code = String(code || '').trim();
+      if (!code || window._v2RealStockCache[code] || window._v2RealStockLoading[code]) {
+        if (onDone && window._v2RealStockCache[code]) onDone(window._v2RealStockCache[code]);
+        return;
+      }
+      window._v2RealStockLoading[code] = true;
+      try {
+        const resp = await fetch(`./data/stocks/${encodeURIComponent(code)}.json?t=${Date.now()}`);
+        if (resp.ok) {
+          const obj = await resp.json();
+          if (obj && Array.isArray(obj.dailyBars) && obj.dailyBars.length) {
+            window._v2RealStockCache[code] = obj;
+            if (typeof stockDB !== 'undefined' && stockDB && stockDB[code]) {
+              stockDB[code].dailyBars = obj.dailyBars;
+              if (obj.name) stockDB[code].name = obj.name;
+              const lastB = obj.dailyBars[obj.dailyBars.length - 1];
+              if (lastB && lastB.close) stockDB[code].price = Number(lastB.close);
+            }
+            if (onDone) onDone(obj);
+          }
+        }
+      } catch (_) {}
+      delete window._v2RealStockLoading[code];
+    }
+
+    async function hydrateAllV2RealStocks() {
+      const pf = loadV2RealPortfolio();
+      const codes = [...new Set(pf.open.map(p => String(p.code || '').trim()).filter(Boolean))];
+      if (!codes.length) return;
+      let changed = false;
+      await Promise.all(codes.map(c => hydrateV2RealStock(c, () => { changed = true; })));
+      if (changed) renderV2MyPortfolio();
+    }
+
     function computeStockCostLevels(code, entryDate) {
-      const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+      const cached = window._v2RealStockCache && window._v2RealStockCache[code];
+      const dbObj = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+      const s = cached || dbObj;
+      if (!cached && code) {
+        hydrateV2RealStock(code, () => { renderV2MyPortfolio(); });
+      }
       if (!s || !Array.isArray(s.dailyBars) || !s.dailyBars.length) return null;
       const bars = s.dailyBars.slice(-160);
       const n = bars.length;
@@ -18075,6 +18131,7 @@
       renderV2BreadthChart(d.market_breadth);
       renderV2ActionBoard();
       renderV2MyPortfolio();
+      hydrateAllV2RealStocks();
       renderV2OpenPositions();
       renderV2Trades();
     }
@@ -18085,6 +18142,18 @@
 
       const refBtn = document.getElementById('simV2RefreshBtn');
       if (refBtn) refBtn.addEventListener('click', () => { renderSimV2View(true); showToast('已重新載入雙引擎V2最新報告'); });
+
+      document.querySelectorAll('[data-v2sub]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-v2sub]').forEach(b => b.classList.toggle('active', b === btn));
+          const sub = btn.dataset.v2sub || 'real';
+          const realEl = document.getElementById('v2SubReal');
+          const labEl = document.getElementById('v2SubLab');
+          if (realEl) realEl.style.display = sub === 'real' ? 'flex' : 'none';
+          if (labEl) labEl.style.display = sub === 'lab' ? 'flex' : 'none';
+          if (sub === 'real') hydrateAllV2RealStocks();
+        });
+      });
 
       document.querySelectorAll('[data-v2mode]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -18183,14 +18252,23 @@
           const code = inCode.value.trim();
           const prev = document.getElementById('v2FormStockPreview');
           const pEl = document.getElementById('v2InPrice');
-          const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
-          if (s && prev) {
-            const bars = s.dailyBars || [];
-            const lastPx = bars.length ? Number(bars[bars.length - 1].close || 0) : 0;
-            prev.textContent = `${s.name || code} · 最新收盤 ${lastPx}`;
+          const showObj = (obj) => {
+            if (!obj || !prev) return;
+            const bars = obj.dailyBars || [];
+            const lastB = bars.length ? bars[bars.length - 1] : null;
+            const lastPx = lastB ? Number(lastB.close || 0) : 0;
+            prev.textContent = `${obj.name || code} · ${lastB ? lastB.date : ''} 收盤 ${lastPx}`;
             if (pEl && !pEl.value && lastPx > 0) pEl.value = lastPx;
+          };
+          if (window._v2RealStockCache && window._v2RealStockCache[code]) {
+            showObj(window._v2RealStockCache[code]);
+          } else if (code.length >= 4) {
+            if (prev) prev.textContent = `讀取 ${code} 最新收盤中…`;
+            hydrateV2RealStock(code, (obj) => {
+              if (inCode.value.trim() === code) showObj(obj);
+            });
           } else if (prev) {
-            prev.textContent = code ? '查無本地代號（仍可手動記錄）' : '輸入代號自動帶出股名';
+            prev.textContent = '輸入代號自動帶出最新收盤';
           }
         });
       }
