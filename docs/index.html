@@ -14,7 +14,7 @@
       --muted: #8b949e;
       --up: #f23645;
       --up-bg: rgba(242, 54, 69, 0.16);
-      --down: #00d2d3;
+      --down: #22c55e;
       --down-bg: rgba(0, 210, 211, 0.15);
       --accent: #38bdf8;
       --warn: #f59e0b;
@@ -272,7 +272,7 @@
     .of-kv { display: flex; justify-content: space-between; font-size: 0.69rem; line-height: 1.35; }
     .of-kv .l { color: var(--muted); }
     .of-kv .v { font-weight: 700; }
-    .of-bar-track { height: 6px; border-radius: 99px; background: #00d2d3; overflow: hidden; display: flex; margin: 2px 0; }
+    .of-bar-track { height: 6px; border-radius: 99px; background: #22c55e; overflow: hidden; display: flex; margin: 2px 0; }
     .of-bar-buy { background: #f23645; height: 100%; }
     .of-tier { background: #0d121a; border: 1px solid #19212c; border-radius: 5px; padding: 4px 5px; display: flex; flex-direction: column; gap: 2px; }
     .of-tier-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.68rem; }
@@ -987,7 +987,7 @@
     .sim-btn:active { transform: scale(0.97); }
     .sim-btn.next { background: #1d4ed8; border-color: #3b82f6; color: #fff; font-size: 0.8rem; }
     .sim-btn.buy { background: rgba(242,54,69,0.2); border-color: #f23645; color: #fecaca; }
-    .sim-btn.sell { background: rgba(0,210,211,0.18); border-color: #00d2d3; color: #cffafe; }
+    .sim-btn.sell { background: rgba(34,197,94,0.18); border-color: #22c55e; color: #dcfce7; }
     .sim-btn.end { background: rgba(245,158,11,0.16); border-color: #f59e0b; color: #fde68a; }
     .sim-log { max-height: 150px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; background: #06090e; }
     .sim-log-row {
@@ -1266,7 +1266,7 @@
       box-shadow: 0 0 0 1px rgba(245,158,11,0.35);
     }
     .subsec-tile.is-up { background: rgba(242,54,69,0.16); border-color: rgba(242,54,69,0.42); }
-    .subsec-tile.is-dn { background: rgba(0,210,211,0.13); border-color: rgba(0,210,211,0.38); }
+    .subsec-tile.is-dn { background: rgba(34,197,94,0.13); border-color: rgba(34,197,94,0.38); }
     .subsec-tile.is-mine.is-up { border-color: #f59e0b; }
     .subsec-tile.is-mine.is-dn { border-color: #f59e0b; }
     .subsec-nm {
@@ -4022,7 +4022,7 @@
             <div class="wl-list" id="homeWatchlist"></div>
           </div>
         </div>
-        <div id="wlViewPicks" style="display:none;flex-direction:column;gap:10px;">
+        <div id="wlViewPicks" style="display:none;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px;">
           <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
             <div class="home-block-head">
               <span class="title">🤖 AI日報</span>
@@ -4032,7 +4032,7 @@
           </div>
           <div id="aipCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
-        <div id="wlViewWeekly" style="display:none;flex-direction:column;gap:10px;">
+        <div id="wlViewWeekly" style="display:none;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px;">
           <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
             <div class="home-block-head">
               <span class="title">📅 AI週報（翻倍黑馬＋V2排雷）</span>
@@ -9144,7 +9144,7 @@
       const pDec = fs.prevClose >= 1000 ? 1 : 2;
       mCtx.font = '10px monospace';
       mCtx.textAlign = 'left';
-      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
+      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#22c55e'; mCtx.fillText(yMax.toFixed(pDec), padL + 2, padT + 10);
       if (!isMulti) {
         if (yMid >= padT + 14 && yMid <= padT + mainH - 12) {
           mCtx.fillStyle = '#cbd5e1'; mCtx.fillText(fs.prevClose.toFixed(pDec), padL + 2, yMid - 3);
@@ -9162,10 +9162,10 @@
         });
         mCtx.font = '10px monospace';
       }
-      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
+      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#22c55e'; mCtx.fillText(yMin.toFixed(pDec), padL + 2, padT + mainH - 3);
       mCtx.textAlign = 'right';
-      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(`${topPct >= 0 ? '+' : ''}${topPct.toFixed(2)}%`, totalW - padR - 2, padT + 10);
-      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#00d2d3'; mCtx.fillText(`${botPct >= 0 ? '+' : ''}${botPct.toFixed(2)}%`, totalW - padR - 2, padT + mainH - 3);
+      mCtx.fillStyle = topPct >= 0 ? '#f23645' : '#22c55e'; mCtx.fillText(`${topPct >= 0 ? '+' : ''}${topPct.toFixed(2)}%`, totalW - padR - 2, padT + 10);
+      mCtx.fillStyle = botPct >= 0 ? '#f23645' : '#22c55e'; mCtx.fillText(`${botPct >= 0 ? '+' : ''}${botPct.toFixed(2)}%`, totalW - padR - 2, padT + mainH - 3);
       mCtx.textAlign = 'left';
 
       // 中間固定 X 軸時間／日期標籤列（永遠鎖在主圖與可捲動副圖之間）
@@ -9362,7 +9362,7 @@
           sCtx.fillText(maxV.toFixed(0), padL + 2, top + 9);
           pts.forEach((pt, i) => {
             const prevP = i > 0 ? pts[i - 1].price : fs.prevClose;
-            sCtx.fillStyle = pt.price >= prevP ? '#f23645' : '#00d2d3';
+            sCtx.fillStyle = pt.price >= prevP ? '#f23645' : '#22c55e';
             const bh = (pt.vol / maxV) * (h - 3);
             sCtx.fillRect(xOf(i) - bw / 2, top + h - bh, bw, Math.max(1, bh));
           });
@@ -9395,7 +9395,7 @@
           sCtx.fillText(mAbs.toFixed(2), padL + 2, top + 9);
           sCtx.fillText((-mAbs).toFixed(2), padL + 2, top + h - 2);
           fs.macd.forEach((v, i) => {
-            sCtx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
+            sCtx.fillStyle = v >= 0 ? '#f23645' : '#22c55e';
             const yv = yM(v);
             sCtx.fillRect(xOf(i) - bw / 2, Math.min(yM0, yv), bw, Math.max(1, Math.abs(yv - yM0)));
           });
@@ -9415,10 +9415,10 @@
           const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h;
           const y80 = yK(80), y20 = yK(20);
           sCtx.fillStyle = 'rgba(242,54,69,0.10)'; sCtx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          sCtx.fillStyle = 'rgba(0,210,211,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          sCtx.fillStyle = 'rgba(34,197,94,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           sCtx.save(); sCtx.setLineDash([3, 3]);
           sCtx.strokeStyle = 'rgba(242,54,69,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y80); sCtx.lineTo(totalW - padR, y80); sCtx.stroke();
-          sCtx.strokeStyle = 'rgba(0,210,211,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
+          sCtx.strokeStyle = 'rgba(34,197,94,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
           sCtx.restore();
           [[fsBi.K, '#facc15'], [fsBi.D, '#38bdf8'], [fsBi.J, '#c084fc']].forEach(([arr, col]) => {
             sCtx.strokeStyle = col; sCtx.lineWidth = 1.1; sCtx.beginPath();
@@ -9435,10 +9435,10 @@
           const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h;
           const y80 = yK(80), y20 = yK(20);
           sCtx.fillStyle = 'rgba(242,54,69,0.10)'; sCtx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          sCtx.fillStyle = 'rgba(0,210,211,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          sCtx.fillStyle = 'rgba(34,197,94,0.10)'; sCtx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           sCtx.save(); sCtx.setLineDash([3, 3]);
           sCtx.strokeStyle = 'rgba(242,54,69,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y80); sCtx.lineTo(totalW - padR, y80); sCtx.stroke();
-          sCtx.strokeStyle = 'rgba(0,210,211,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
+          sCtx.strokeStyle = 'rgba(34,197,94,0.45)'; sCtx.beginPath(); sCtx.moveTo(padL, y20); sCtx.lineTo(totalW - padR, y20); sCtx.stroke();
           sCtx.restore();
           [[fsBi.skdjK, '#facc15'], [fsBi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
             sCtx.strokeStyle = col; sCtx.lineWidth = 1.15; sCtx.beginPath();
@@ -9492,7 +9492,7 @@
               arr.forEach((v, i) => {
                 if (v == null || !isFinite(v)) return;
                 const yv = yS(v);
-                sCtx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
+                sCtx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#22c55e') : col;
                 sCtx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
               });
             } else {
@@ -9535,7 +9535,7 @@
 
       const diff = curPt.price - fs.prevClose;
       const pct = fs.prevClose ? (diff / fs.prevClose * 100) : 0;
-      const col = diff >= 0 ? '#f23645' : '#00d2d3';
+      const col = diff >= 0 ? '#f23645' : '#22c55e';
       { const oh = document.getElementById('ohlcHud'); if (oh) oh.className = 'ohlc-hud'; }
       document.getElementById('chartLegend').innerHTML =
         `<span><b>${curPt.label}</b></span>` +
@@ -9899,7 +9899,7 @@
 
       // K線
       bars.forEach((b, i) => {
-        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#00d2d3';
+        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#22c55e';
         ctx.strokeStyle = col; ctx.fillStyle = col;
         ctx.beginPath(); ctx.moveTo(x, yP(b.high)); ctx.lineTo(x, yP(b.low)); ctx.stroke();
         const yo = yP(b.open), yc = yP(b.close);
@@ -9971,12 +9971,12 @@
         const rad = Math.max(1.8, Math.min(3.5, cw * 0.28));
         for (let i = 0; i < bars.length; i++) {
           const v = bi.sar[startIdx + i]; if (v == null || !isFinite(v)) continue;
-          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#00d2d3';
+          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#22c55e';
           ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         const sv = bi.sar[gIdx];
-        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#00d2d3'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
+        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#22c55e'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
       } else if (customMainRes?.ok) {
         const lStyles = customMainRes.lineStyles || {};
         Object.entries(customMainRes.lines).forEach(([k, arr], ki) => {
@@ -10025,7 +10025,7 @@
         });
         ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
         customMainRes.buyIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#f23645'; ctx.fillText('▲買', xB(i), Math.min(padT + mainH - 2, yP(bars[i].low) + 11)); } });
-        customMainRes.sellIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#00d2d3'; ctx.fillText('▼賣', xB(i), Math.max(padT + 10, yP(bars[i].high) - 4)); } });
+        customMainRes.sellIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#22c55e'; ctx.fillText('▼賣', xB(i), Math.max(padT + 10, yP(bars[i].high) - 4)); } });
         ctx.textAlign = 'left';
       }
 
@@ -10054,7 +10054,7 @@
             ctx.fillStyle = '#ffffff'; ctx.fillText('買', x, y + 1);
           } else {
             const y = Math.max(padT + 14, yP(bars[i].high) - 10);
-            ctx.fillStyle = '#00d2d3';
+            ctx.fillStyle = '#22c55e';
             ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
             ctx.fillStyle = '#041216'; ctx.fillText('賣', x, y + 1);
           }
@@ -10074,7 +10074,7 @@
           const vE = Math.min(bars.length - 1, w.endIdx - startIdx);
           const x1 = Math.max(padL, xB(vS) - cw / 2);
           const x2 = Math.min(W - padR, xB(vE) + cw / 2);
-          const bCol = w.isUp ? '#f23645' : '#00d2d3';
+          const bCol = w.isUp ? '#f23645' : '#22c55e';
           const bgBand = w.isUp ? 'rgba(242, 54, 69, 0.10)' : 'rgba(0, 210, 211, 0.09)';
 
           // 半透明波段區間陰影＋虛線邊界
@@ -10128,7 +10128,7 @@
             ctx.fillText(tag, cx + 5, ry);
             ctx.fillStyle = '#e6edf3'; ctx.font = '9px sans-serif';
             ctx.fillText(String(ld.name || ld.code).slice(0, 5), cx + 26, ry);
-            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#00d2d3';
+            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#22c55e';
             ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right';
             ctx.fillText(`${ld.pct >= 0 ? '+' : ''}${ld.pct.toFixed(1)}%`, cx + cardW - 4, ry);
             ctx.textAlign = 'left';
@@ -10140,7 +10140,7 @@
       // 最高／最低價標籤
       ctx.font = 'bold 10px monospace';
       ctx.fillStyle = '#f23645'; ctx.fillText(hiVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(hiBarIdx) - 14)), Math.max(padT + 9, yP(hiVal) - 3));
-      ctx.fillStyle = '#00d2d3'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
+      ctx.fillStyle = '#22c55e'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
@@ -10178,7 +10178,7 @@
           { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (s && s.code === 'TXF') ? '口' : ((s && (s.isIndex || s.code === 'TAIEX' || s.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '總成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
-          bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
+          bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#22c55e'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
           [[bi.volMa5, '#facc15'], [bi.volMa10, '#38bdf8'], [bi.volMa20, '#e879f9']].forEach(([arr, col]) => {
             ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
             for (let i = 0; i < bars.length; i++) { const v = arr[startIdx + i]; if (v == null) continue; const x = xB(i), y = top + h - (v / maxV) * (h - 3); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
@@ -10267,7 +10267,7 @@
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
           let mAbs = 0.01; for (let i = 0; i < bars.length; i++) mAbs = Math.max(mAbs, Math.abs(dif[i]), Math.abs(dea[i]), Math.abs(osc[i]));
           mAbs *= 1.1; const yM = v => top + (mAbs - v) / (2 * mAbs) * h, y0 = yM(0);
-          osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
+          osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#22c55e'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
           [[dif, '#facc15'], [dea, '#38bdf8']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); arr.forEach((v, i) => { const x = xB(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); });
         } else if (slotType === 'KDJ') {
           const kv = bi.K[gIdx], dv = bi.D[gIdx], jv = bi.J[gIdx];
@@ -10275,26 +10275,26 @@
           drawSubHeader(top, 'KDJ', `K:${kv.toFixed(1)}${arrArrowTxt(bi.K, gIdx)}  D:${dv.toFixed(1)}${arrArrowTxt(bi.D, gIdx)}  J:${jv.toFixed(1)}${arrArrowTxt(bi.J, gIdx)}${note}`);
           const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h, y80 = yK(80), y20 = yK(20);
           ctx.fillStyle = 'rgba(242,54,69,0.12)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.12)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.fillStyle = 'rgba(34,197,94,0.12)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = 'rgba(242,54,69,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.strokeStyle = 'rgba(34,197,94,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
-          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          ctx.fillStyle = '#22c55e'; ctx.fillText('20', W - padR + 4, y20 + 3);
           [[bi.K, '#facc15'], [bi.D, '#38bdf8'], [bi.J, '#c084fc']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); });
         } else if (slotType === 'SKDJ') {
           const sk = bi.skdjK[gIdx], sd = bi.skdjD[gIdx];
           drawSubHeader(top, 'SKDJ', `(${indParams.skdjN},${indParams.skdjM}) K:${sk.toFixed(1)}${arrArrowTxt(bi.skdjK, gIdx)}  D:${sd.toFixed(1)}${arrArrowTxt(bi.skdjD, gIdx)}`);
           const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h, y80 = yK(80), y20 = yK(20);
           ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.fillStyle = 'rgba(34,197,94,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.strokeStyle = 'rgba(34,197,94,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
-          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          ctx.fillStyle = '#22c55e'; ctx.fillText('20', W - padR + 4, y20 + 3);
           [[bi.skdjK, '#facc15'], [bi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
             ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
@@ -10320,7 +10320,7 @@
           ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
           bars.forEach((b, i) => {
             const v = netArr[i], yv = yN(v);
-            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
+            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(34,197,94,0.82)';
             ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
           });
           const validBal = balArr.filter(v => v !== null);
@@ -10807,7 +10807,7 @@
               arr.forEach((v, i) => {
                 if (v == null || !isFinite(v)) return;
                 const yv = yS(v);
-                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : col;
+                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#22c55e') : col;
                 ctx.fillRect(xOf(i) - bw / 2, Math.min(y0, yv), bw, Math.max(1, Math.abs(yv - y0)));
               });
             } else {
@@ -10863,7 +10863,7 @@
 
       const diff = curPt.price - fs.prevClose;
       const pct = fs.prevClose ? (diff / fs.prevClose * 100) : 0;
-      const col = diff >= 0 ? '#f23645' : '#00d2d3';
+      const col = diff >= 0 ? '#f23645' : '#22c55e';
       { const oh = document.getElementById('ohlcHud'); if (oh) oh.className = 'ohlc-hud'; }
       document.getElementById('chartLegend').innerHTML =
         `<span><b>${curPt.label}</b></span>` +
@@ -11227,7 +11227,7 @@
 
       // K線
       bars.forEach((b, i) => {
-        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#00d2d3';
+        const x = xB(i), col = b.close >= b.open ? '#f23645' : '#22c55e';
         ctx.strokeStyle = col; ctx.fillStyle = col;
         ctx.beginPath(); ctx.moveTo(x, yP(b.high)); ctx.lineTo(x, yP(b.low)); ctx.stroke();
         const yo = yP(b.open), yc = yP(b.close);
@@ -11294,12 +11294,12 @@
         const rad = Math.max(1.8, Math.min(3.5, cw * 0.28));
         for (let i = 0; i < bars.length; i++) {
           const v = bi.sar[startIdx + i]; if (v == null || !isFinite(v)) continue;
-          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#00d2d3';
+          ctx.fillStyle = bi.sarUp[startIdx + i] ? '#f23645' : '#22c55e';
           ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         const sv = bi.sar[gIdx];
-        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#00d2d3'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
+        mainLegend += `<span style="color:${bi.sarUp[gIdx] ? '#f23645' : '#22c55e'}">SAR(${indParams.sarStep},${indParams.sarMax}):${sv != null ? sv.toFixed(2) : '-'}${arrArrowHtml(bi.sar, gIdx)}</span>`;
       } else if (customMainRes?.ok) {
         const lStyles = customMainRes.lineStyles || {};
         Object.entries(customMainRes.lines).forEach(([k, arr], ki) => {
@@ -11348,7 +11348,7 @@
         });
         ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
         customMainRes.buyIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#f23645'; ctx.fillText('▲買', xB(i), Math.min(padT + mainH - 2, yP(bars[i].low) + 11)); } });
-        customMainRes.sellIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#00d2d3'; ctx.fillText('▼賣', xB(i), Math.max(padT + 10, yP(bars[i].high) - 4)); } });
+        customMainRes.sellIdx.forEach(gi => { const i = gi - startIdx; if (i >= 0 && i < bars.length) { ctx.fillStyle = '#22c55e'; ctx.fillText('▼賣', xB(i), Math.max(padT + 10, yP(bars[i].high) - 4)); } });
         ctx.textAlign = 'left';
       }
 
@@ -11377,7 +11377,7 @@
             ctx.fillStyle = '#ffffff'; ctx.fillText('買', x, y + 1);
           } else {
             const y = Math.max(padT + 14, yP(bars[i].high) - 10);
-            ctx.fillStyle = '#00d2d3';
+            ctx.fillStyle = '#22c55e';
             ctx.beginPath(); ctx.roundRect(x - 9, y - 8, 18, 12, 3); ctx.fill();
             ctx.fillStyle = '#041216'; ctx.fillText('賣', x, y + 1);
           }
@@ -11397,7 +11397,7 @@
           const vE = Math.min(bars.length - 1, w.endIdx - startIdx);
           const x1 = Math.max(padL, xB(vS) - cw / 2);
           const x2 = Math.min(W - padR, xB(vE) + cw / 2);
-          const bCol = w.isUp ? '#f23645' : '#00d2d3';
+          const bCol = w.isUp ? '#f23645' : '#22c55e';
           const bgBand = w.isUp ? 'rgba(242, 54, 69, 0.10)' : 'rgba(0, 210, 211, 0.09)';
 
           // 半透明波段區間陰影＋虛線邊界
@@ -11451,7 +11451,7 @@
             ctx.fillText(tag, cx + 5, ry);
             ctx.fillStyle = '#e6edf3'; ctx.font = '9px sans-serif';
             ctx.fillText(String(ld.name || ld.code).slice(0, 5), cx + 26, ry);
-            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#00d2d3';
+            ctx.fillStyle = ld.pct >= 0 ? '#f23645' : '#22c55e';
             ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right';
             ctx.fillText(`${ld.pct >= 0 ? '+' : ''}${ld.pct.toFixed(1)}%`, cx + cardW - 4, ry);
             ctx.textAlign = 'left';
@@ -11463,7 +11463,7 @@
       // 最高／最低價標籤
       ctx.font = 'bold 10px monospace';
       ctx.fillStyle = '#f23645'; ctx.fillText(hiVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(hiBarIdx) - 14)), Math.max(padT + 9, yP(hiVal) - 3));
-      ctx.fillStyle = '#00d2d3'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
+      ctx.fillStyle = '#22c55e'; ctx.fillText(loVal.toFixed(2), Math.min(W - padR - 38, Math.max(padL, xB(loBarIdx) - 14)), Math.min(padT + mainH - 2, yP(loVal) + 10));
 
       // 主圖左上角可點擊切換指標標籤
       window._indHitboxes = [];
@@ -11501,7 +11501,7 @@
           { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (s && s.code === 'TXF') ? '口' : ((s && (s.isIndex || s.code === 'TAIEX' || s.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '總成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
-          bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
+          bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#22c55e'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
           [[bi.volMa5, '#facc15'], [bi.volMa10, '#38bdf8'], [bi.volMa20, '#e879f9']].forEach(([arr, col]) => {
             ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); let st = false;
             for (let i = 0; i < bars.length; i++) { const v = arr[startIdx + i]; if (v == null) continue; const x = xB(i), y = top + h - (v / maxV) * (h - 3); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
@@ -11590,7 +11590,7 @@
           drawSubHeader(top, 'MACD', `DIF:${bi.DIF[gIdx].toFixed(2)}${arrArrowTxt(bi.DIF, gIdx)}  DEA:${bi.DEA[gIdx].toFixed(2)}${arrArrowTxt(bi.DEA, gIdx)}  OSC:${bi.OSC[gIdx].toFixed(2)}${arrArrowTxt(bi.OSC, gIdx)}`);
           let mAbs = 0.01; for (let i = 0; i < bars.length; i++) mAbs = Math.max(mAbs, Math.abs(dif[i]), Math.abs(dea[i]), Math.abs(osc[i]));
           mAbs *= 1.1; const yM = v => top + (mAbs - v) / (2 * mAbs) * h, y0 = yM(0);
-          osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
+          osc.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#22c55e'; const yv = yM(v); ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0))); });
           [[dif, '#facc15'], [dea, '#38bdf8']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); arr.forEach((v, i) => { const x = xB(i), y = yM(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); });
         } else if (slotType === 'KDJ') {
           const kv = bi.K[gIdx], dv = bi.D[gIdx], jv = bi.J[gIdx];
@@ -11598,26 +11598,26 @@
           drawSubHeader(top, 'KDJ', `K:${kv.toFixed(1)}${arrArrowTxt(bi.K, gIdx)}  D:${dv.toFixed(1)}${arrArrowTxt(bi.D, gIdx)}  J:${jv.toFixed(1)}${arrArrowTxt(bi.J, gIdx)}${note}`);
           const yK = v => top + (105 - Math.max(-10, Math.min(105, v))) / 115 * h, y80 = yK(80), y20 = yK(20);
           ctx.fillStyle = 'rgba(242,54,69,0.12)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.12)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.fillStyle = 'rgba(34,197,94,0.12)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = 'rgba(242,54,69,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.strokeStyle = 'rgba(34,197,94,0.5)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
-          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          ctx.fillStyle = '#22c55e'; ctx.fillText('20', W - padR + 4, y20 + 3);
           [[bi.K, '#facc15'], [bi.D, '#38bdf8'], [bi.J, '#c084fc']].forEach(([arr, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); });
         } else if (slotType === 'SKDJ') {
           const sk = bi.skdjK[gIdx], sd = bi.skdjD[gIdx];
           drawSubHeader(top, 'SKDJ', `(${indParams.skdjN},${indParams.skdjM}) K:${sk.toFixed(1)}${arrArrowTxt(bi.skdjK, gIdx)}  D:${sd.toFixed(1)}${arrArrowTxt(bi.skdjD, gIdx)}`);
           const yK = v => top + (100 - Math.max(0, Math.min(100, v))) / 100 * h, y80 = yK(80), y20 = yK(20);
           ctx.fillStyle = 'rgba(242,54,69,0.10)'; ctx.fillRect(padL, top, plotW, Math.max(0, y80 - top));
-          ctx.fillStyle = 'rgba(0,210,211,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
+          ctx.fillStyle = 'rgba(34,197,94,0.10)'; ctx.fillRect(padL, y20, plotW, Math.max(0, (top + h) - y20));
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = 'rgba(242,54,69,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y80); ctx.lineTo(W - padR, y80); ctx.stroke();
-          ctx.strokeStyle = 'rgba(0,210,211,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
+          ctx.strokeStyle = 'rgba(34,197,94,0.45)'; ctx.beginPath(); ctx.moveTo(padL, y20); ctx.lineTo(W - padR, y20); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = '#f23645'; ctx.font = '9px monospace'; ctx.fillText('80', W - padR + 4, y80 + 3);
-          ctx.fillStyle = '#00d2d3'; ctx.fillText('20', W - padR + 4, y20 + 3);
+          ctx.fillStyle = '#22c55e'; ctx.fillText('20', W - padR + 4, y20 + 3);
           [[bi.skdjK, '#facc15'], [bi.skdjD, '#38bdf8']].forEach(([arr, col]) => {
             ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
             for (let i = 0; i < bars.length; i++) { const x = xB(i), y = yK(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
@@ -11643,7 +11643,7 @@
           ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
           bars.forEach((b, i) => {
             const v = netArr[i], yv = yN(v);
-            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(0,210,211,0.82)';
+            ctx.fillStyle = v >= 0 ? 'rgba(242,54,69,0.82)' : 'rgba(34,197,94,0.82)';
             ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
           });
           const validBal = balArr.filter(v => v !== null);
@@ -12116,7 +12116,7 @@
           const arr = bars.map(b => Number(b.inst) || 0);
           drawSubHeader(top, '三大法人', `合計:${arr[idx] >= 0 ? '+' : ''}${arr[idx]}張  外資:${hb.foreign ?? 0}  投信:${hb.trust ?? 0}`);
           const mAbs = Math.max(10, ...arr.map(Math.abs)), y0 = top + h / 2;
-          arr.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3'; const hb2 = (Math.abs(v) / mAbs) * (h / 2 - 2); ctx.fillRect(xB(i) - cw / 2, v >= 0 ? y0 - hb2 : y0, cw, Math.max(1, hb2)); });
+          arr.forEach((v, i) => { ctx.fillStyle = v >= 0 ? '#f23645' : '#22c55e'; const hb2 = (Math.abs(v) / mAbs) * (h / 2 - 2); ctx.fillRect(xB(i) - cw / 2, v >= 0 ? y0 - hb2 : y0, cw, Math.max(1, hb2)); });
         } else {
           // 自訂副圖指標（支援通達信 COLOR / LINETHICK / DOTLINE / COLORSTICK / STICKLINE / DRAWICON / DRAWTEXT）
           const f = formulaLib.sub.find(x => x.id === slotType);
@@ -12169,7 +12169,7 @@
               slice.forEach((v, i) => {
                 if (v == null || !isFinite(v)) return;
                 const yv = yS(v);
-                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#00d2d3') : (st.volStick ? (bars[i].close >= bars[i].open ? '#f23645' : '#00d2d3') : col);
+                ctx.fillStyle = st.colorStick ? (v >= 0 ? '#f23645' : '#22c55e') : (st.volStick ? (bars[i].close >= bars[i].open ? '#f23645' : '#22c55e') : col);
                 ctx.fillRect(xB(i) - cw / 2, Math.min(y0, yv), cw, Math.max(1, Math.abs(yv - y0)));
               });
             } else {
@@ -12293,7 +12293,7 @@
             <div style="display:flex;flex-direction:column;gap:5px;">${upTop.slice(0, 5).map((x, i) => mkRow(x, `<span style="background:#f23645;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">龍${i+1}</span>`)).join('')}</div>
           </div>
           <div class="profile-card">
-            <div style="font-size:0.84rem;font-weight:800;color:#00d2d3;margin-bottom:6px;">❄️ 領跌個股（前 5 名）</div>
+            <div style="font-size:0.84rem;font-weight:800;color:#22c55e;margin-bottom:6px;">❄️ 領跌個股（前 5 名）</div>
             <div style="display:flex;flex-direction:column;gap:5px;">${dnTop.slice(0, 5).map((x, i) => mkRow(x, `<span style="background:#0284c7;color:#fff;font-size:0.62rem;padding:1px 4px;border-radius:3px;font-weight:800;">弱${i+1}</span>`)).join('')}</div>
           </div>
           <div class="profile-card">
@@ -12495,7 +12495,9 @@
         if (!curLineOpts.some(o => o.v === activeChipLineKey)) {
           activeChipLineKey = curLineOpts[0].v;
         }
-        box.innerHTML = `
+        const _isEtfChip = (s.market === 'ETF' || s.sector === 'ETF' || /^00\d+/.test(String(s.code || '')));
+        const _etfChipNote = _isEtfChip ? `<div style="font-size:0.7rem;line-height:1.45;color:#93c5fd;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:6px 9px;margin-bottom:6px;">💡 <b>ETF 籌碼說明：</b>指數型 ETF 主要觀察「三大法人買賣超」與「L2 內外盤資金流」；個股專屬欄位（融資融券／集保大戶分級）無公開分級資料屬正常現象。</div>` : '';
+        box.innerHTML = `${_etfChipNote}
           <div class="chip-tab-row">
             ${barTabs.map(t => `<button class="bar-pill ${activeChipBarKey === t.k ? 'active' : ''}" data-barkey="${t.k}">${t.label}</button>`).join('')}
             <button type="button" class="tdcc-btn" id="openTdccModalBtn">集保</button>
@@ -12628,23 +12630,138 @@
           : '';
         const introHtml = `<div style="font-size:0.76rem;color:var(--muted);line-height:1.5;">${s.intro || '暫無個股介紹'}</div>`;
 
+        const isEtf = (s.market === 'ETF' || s.sector === 'ETF' || /^00\d+/.test(String(s.code || '')));
+        const mktLbl = isEtf ? 'ETF 受益憑證' : (s.market === '市' ? '上市' : '上櫃');
+
+        // ── ⭐ 個股／ETF 綜合體質評級卡（4 維度即時評分） ──
+        const ma8Bars = bars.slice(-8), ma21Bars = bars.slice(-21);
+        const ma8 = ma8Bars.length >= 5 ? ma8Bars.reduce((a, b) => a + (b.close || 0), 0) / ma8Bars.length : null;
+        const ma21 = ma21Bars.length >= 10 ? ma21Bars.reduce((a, b) => a + (b.close || 0), 0) / ma21Bars.length : null;
+        const hi60 = ma60Bars.length ? Math.max(...ma60Bars.map(b => b.high || b.close || 0)) : null;
+        const dd60 = (hi60 && last.close) ? ((last.close - hi60) / hi60 * 100) : null;
+
+        let scTrend = 10, scChip = 12, scFund = 12, scPos = 13;
+        if (last.close && ma8 && ma21 && ma60) {
+          scTrend = 6 + (last.close > ma8 ? 5 : 0) + (last.close > ma21 ? 7 : 0) + (last.close > ma60 ? 7 : 0);
+        } else if (last.close && ma21) {
+          scTrend = last.close > ma21 ? 18 : 9;
+        }
+        scChip = 12 + (inst5 > 0 ? 5 : (inst5 < 0 ? -4 : 0)) + (inst20 > 0 ? 4 : (inst20 < 0 ? -3 : 0)) + (chg20 !== null ? (chg20 >= 8 ? 4 : (chg20 >= 0 ? 2 : (chg20 < -10 ? -3 : 0))) : 0);
+        scChip = Math.max(2, Math.min(25, scChip));
+        if (isEtf) {
+          scFund = 20;
+        } else {
+          const gmV = Number(s.gm), peV = Number(s.pe), yoyV = latestRev ? Number(latestRev.yoy) : NaN;
+          scFund = 10;
+          if (Number.isFinite(gmV)) scFund += gmV >= 35 ? 6 : (gmV >= 20 ? 4 : (gmV >= 10 ? 2 : 0));
+          if (Number.isFinite(yoyV)) scFund += yoyV >= 30 ? 6 : (yoyV >= 10 ? 4 : (yoyV > 0 ? 2 : -2));
+          if (Number.isFinite(peV) && peV > 0) scFund += (peV <= 22 ? 3 : (peV <= 35 ? 1 : -2));
+          scFund = Math.max(3, Math.min(25, scFund));
+        }
+        if (dd60 !== null) {
+          if (dd60 >= -8 && (bias60 === null || bias60 <= 18)) scPos = 21;
+          else if (dd60 >= -20) scPos = 19;
+          else if (dd60 >= -35) scPos = 14;
+          else scPos = 8;
+          if (bias60 !== null && bias60 > 25) scPos -= 5;
+        }
+        const totScore = Math.max(10, Math.min(99, Math.round(scTrend + scChip + scFund + scPos)));
+        const gradeObj = totScore >= 82 ? { g: 'S', c: '#fbbf24', bg: 'rgba(251,191,36,0.18)', bd: 'rgba(251,191,36,0.45)', lbl: '強勢優質' }
+          : totScore >= 70 ? { g: 'A', c: '#4ade80', bg: 'rgba(34,197,94,0.16)', bd: 'rgba(34,197,94,0.42)', lbl: '多頭健康' }
+          : totScore >= 56 ? { g: 'B', c: '#38bdf8', bg: 'rgba(56,189,248,0.16)', bd: 'rgba(56,189,248,0.42)', lbl: '中性觀察' }
+          : totScore >= 42 ? { g: 'C', c: '#fb923c', bg: 'rgba(251,146,60,0.16)', bd: 'rgba(251,146,60,0.42)', lbl: '偏弱整理' }
+          : { g: 'D', c: '#f87171', bg: 'rgba(239,68,68,0.16)', bd: 'rgba(239,68,68,0.42)', lbl: '空頭警戒' };
+        const diagParts = [];
+        if (scTrend >= 20) diagParts.push('均線多頭排列');
+        else if (scTrend <= 11) diagParts.push('位於主要均線下方');
+        else diagParts.push('均線震盪整理');
+        if (inst5 > 0) diagParts.push('近5日法人偏多');
+        else if (inst5 < 0) diagParts.push('近5日法人調節');
+        if (isEtf) diagParts.push('市值分散型底倉');
+        else if (scFund >= 20) diagParts.push('獲利／成長體質強');
+        else if (scFund <= 10) diagParts.push('基本面動能偏弱');
+        const mkBar = (lbl, val, col) => `<div style="display:flex;align-items:center;gap:6px;font-size:0.68rem;">
+          <span style="width:46px;color:#94a3b8;flex-shrink:0;">${lbl}</span>
+          <div style="flex:1;height:6px;background:rgba(148,163,184,0.16);border-radius:99px;overflow:hidden;"><div style="width:${Math.round(val/25*100)}%;height:100%;background:${col};border-radius:99px;"></div></div>
+          <span style="width:30px;text-align:right;font-weight:700;color:#e2e8f0;font-variant-numeric:tabular-nums;">${val}/25</span>
+        </div>`;
+        const ratingCardHtml = `<div class="profile-card" style="border-color:${gradeObj.bd};background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(15,23,42,0.75));">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+              <div style="width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:900;color:${gradeObj.c};background:${gradeObj.bg};border:1px solid ${gradeObj.bd};flex-shrink:0;">${gradeObj.g}</div>
+              <div style="min-width:0;">
+                <div style="font-size:0.84rem;font-weight:800;color:#fff;">綜合體質評級 · <span style="color:${gradeObj.c};">${totScore} 分（${gradeObj.lbl}）</span></div>
+                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:2px;">${diagParts.join(' · ')}</div>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;">
+            ${mkBar('趨勢結構', scTrend, scTrend >= 18 ? '#f23645' : (scTrend >= 12 ? '#fbbf24' : '#22c55e'))}
+            ${mkBar('籌碼動能', scChip, scChip >= 18 ? '#f23645' : (scChip >= 12 ? '#38bdf8' : '#22c55e'))}
+            ${mkBar(isEtf ? 'ETF體質' : '基本面', scFund, '#a78bfa')}
+            ${mkBar('位階風險', scPos, '#38bdf8')}
+          </div>
+        </div>`;
+
+        // ── 📦 ETF 專屬成分股與產業分布卡 ──
+        let etfCardHtml = '';
+        if (isEtf && s.etfProfile) {
+          const ep = s.etfProfile;
+          const maxW = Math.max(1, ...(ep.topHoldings || []).map(x => Number(x.weight) || 0));
+          etfCardHtml = `<div class="profile-card" style="margin-top:8px;border-color:rgba(56,189,248,0.32);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+              <span style="font-size:0.84rem;font-weight:800;color:#7dd3fc;">📦 ETF 基本檔案與前十大成分股</span>
+              <span style="font-size:0.64rem;color:#94a3b8;">快照 ${ep.asOf || '-'}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:0.71rem;color:#cbd5e1;margin-bottom:8px;background:rgba(15,23,42,0.55);padding:7px 8px;border-radius:8px;">
+              <div><span style="color:#94a3b8;">追蹤指數：</span>${ep.indexName || '-'}</div>
+              <div><span style="color:#94a3b8;">配息頻率：</span>${ep.divFreq || '-'}</div>
+              <div><span style="color:#94a3b8;">基金規模：</span>${ep.aum || '-'}（共 ${ep.holdingsCount || '-'} 檔）</div>
+              <div><span style="color:#94a3b8;">內扣費用：</span>${ep.fee || '-'}</div>
+              <div style="grid-column:1/-1;"><span style="color:#94a3b8;">2026 配息：</span><b style="color:#fde047;">${ep.div2026 || '-'}</b>（前十大合計 <b>${ep.top10Weight || '-'}%</b>）</div>
+            </div>
+            <div style="font-size:0.72rem;font-weight:700;color:#e2e8f0;margin-bottom:5px;">前十大成分股（點擊可直接看該股 K 線）</div>
+            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;">
+              ${(ep.topHoldings || []).map((h, i) => `<div class="etf-hold-row" data-code="${h.code}" style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:rgba(30,41,59,0.55);cursor:pointer;font-size:0.72rem;">
+                <span style="width:16px;color:#94a3b8;font-size:0.65rem;">${i+1}</span>
+                <span style="width:38px;font-weight:700;color:#7dd3fc;font-variant-numeric:tabular-nums;">${h.code}</span>
+                <span style="width:74px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${h.name}</span>
+                <div style="flex:1;height:6px;background:rgba(148,163,184,0.14);border-radius:99px;overflow:hidden;"><div style="width:${Math.max(4, Math.round(h.weight/maxW*100))}%;height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:99px;"></div></div>
+                <span style="width:44px;text-align:right;font-weight:700;color:#fde68a;font-variant-numeric:tabular-nums;">${Number(h.weight).toFixed(2)}%</span>
+              </div>`).join('')}
+            </div>
+            ${(ep.sectors && ep.sectors.length) ? `<div style="font-size:0.7rem;color:#94a3b8;display:flex;flex-wrap:wrap;gap:5px;border-top:1px dashed rgba(148,163,184,0.2);padding-top:6px;">
+              <span style="color:#cbd5e1;font-weight:700;">主要產業：</span>
+              ${ep.sectors.map(sc => `<span style="background:rgba(56,189,248,0.12);color:#bae6fd;padding:1px 6px;border-radius:999px;font-size:0.66rem;">${sc.name} ${sc.weight}%</span>`).join('')}
+            </div>` : ''}
+          </div>`;
+        } else if (isEtf) {
+          etfCardHtml = `<div class="profile-card" style="margin-top:8px;border-color:rgba(56,189,248,0.28);">
+            <div style="font-size:0.8rem;font-weight:800;color:#7dd3fc;margin-bottom:4px;">📦 ETF 成分股查詢</div>
+            <div style="font-size:0.73rem;color:#cbd5e1;margin-bottom:6px;">此檔 ETF 尚未快取完整成分股清單，可點擊下方連結查看最新官方持股比重：</div>
+            <a href="https://tw.stock.yahoo.com/quote/${s.code}.TW/holding" target="_blank" rel="noopener" class="icon-btn" style="display:block;text-align:center;text-decoration:none;font-size:0.72rem;">查看 ${s.code} 最新成分股明細 (Yahoo) ↗</a>
+          </div>`;
+        }
+
         box.innerHTML = `
-          <div class="profile-card">
+          ${ratingCardHtml}
+          <div class="profile-card" style="margin-top:8px;">
             <div class="tag-row">
-              <span class="cat-tag">${s.market === '市' ? '上市' : '上櫃'} · ${s.sector}</span>
-              <span class="cat-tag">股本 ${s.capital || '-'}</span>
+              <span class="cat-tag">${mktLbl} · ${s.sector}</span>
+              ${isEtf ? (s.etfProfile ? `<span class="cat-tag">規模 ${s.etfProfile.aum}</span>` : '') : `<span class="cat-tag">股本 ${s.capital || '-'}</span>`}
               ${(s.tags || []).map(t => `<span class="cat-tag">#${t}</span>`).join('')}
             </div>
             ${bizHtml}
             ${introHtml}
             <div style="margin-top:8px;display:flex;gap:6px;">
-              <a href="https://tw.stock.yahoo.com/quote/${s.code}.${ySfx}/profile" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">詳細公司業務 (Yahoo) ↗</a>
+              <a href="https://tw.stock.yahoo.com/quote/${s.code}.${ySfx}/${isEtf ? 'holding' : 'profile'}" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">${isEtf ? 'ETF 持股明細 (Yahoo) ↗' : '詳細公司業務 (Yahoo) ↗'}</a>
               <a href="https://news.google.com/search?q=${encodeURIComponent((s.name || '') + ' ' + s.code)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant" target="_blank" rel="noopener" class="icon-btn" style="flex:1;text-align:center;text-decoration:none;font-size:0.72rem;">Google 即時新聞 ↗</a>
             </div>
           </div>
-          <div class="kpi-grid fund-kpi-three">
-            <div class="kpi"><div class="lbl">本益比</div><div class="val">${s.pe || '-'}</div></div>
-            <div class="kpi"><div class="lbl">淨值比</div><div class="val">${s.pb || '-'}</div></div>
+          ${etfCardHtml}
+          <div class="kpi-grid fund-kpi-three" style="margin-top:8px;">
+            <div class="kpi"><div class="lbl">${isEtf ? '持股本益比' : '本益比'}</div><div class="val">${s.pe || '-'}</div></div>
+            <div class="kpi"><div class="lbl">${isEtf ? '持股淨值比' : '淨值比'}</div><div class="val">${s.pb || '-'}</div></div>
             <div class="kpi"><div class="lbl">現金殖利率</div><div class="val">${s.dy ? s.dy + '%' : '-'}</div></div>
           </div>
           <div class="profile-card" style="margin-top:8px;">
@@ -12654,6 +12771,7 @@
             </ul>
             ${newsDigestHtml}
           </div>`;
+        box.querySelectorAll('.etf-hold-row').forEach(r => r.addEventListener('click', () => { const c = r.dataset.code; if (c && typeof selectStock === 'function') { selectStock(c); if (typeof switchTab === 'function') switchTab('panelChart'); } }));
 
       } else if (infoTab === 'fin') {
         const qList = (s.quarters || []).slice(0, 20);
@@ -13099,7 +13217,7 @@
         const yv = yBar(v);
         ctx.save();
         ctx.globalAlpha = (hoverIdx >= 0 && i !== focusIdx) ? 0.36 : 0.88;
-        ctx.fillStyle = v >= 0 ? '#f23645' : '#00d2d3';
+        ctx.fillStyle = v >= 0 ? '#f23645' : '#22c55e';
         ctx.fillRect(x - bw / 2, Math.min(y0, yv), bw, Math.max(1.5, Math.abs(yv - y0)));
         if (hoverIdx >= 0 && i === focusIdx) {
           ctx.strokeStyle = '#ffffff';
@@ -14774,7 +14892,7 @@
           const _pts = _spPairs.map(p => `${_xFn(p[0])},${_yFn(p[1])}`).join(' ');
           const _lastP = _spPairs[_spPairs.length - 1];
           const _lx = _xFn(_lastP[0]), _ly = _yFn(_lastP[1]);
-          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#00d2d3' : '#94a3b8')) : (_lastP[1] >= _prevC ? '#f23645' : '#00d2d3');
+          const _sc = q.hasPct ? (q.pct > 0 ? '#f23645' : (q.pct < 0 ? '#22c55e' : '#94a3b8')) : (_lastP[1] >= _prevC ? '#f23645' : '#22c55e');
           const _dot = _inTradeW ? `<circle cx="${_lx}" cy="${_ly}" r="1.9" fill="${_sc}"/>` : '';
           _spSvg = `<svg width="60" height="22" viewBox="0 0 60 22" style="display:block;flex-shrink:0;overflow:visible;"><line x1="0" y1="11" x2="58" y2="11" stroke="rgba(148,163,184,0.42)" stroke-width="0.8" stroke-dasharray="2,2"/><polyline points="${_pts}" fill="none" stroke="${_sc}" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/>${_dot}</svg>`;
         }
@@ -16867,12 +16985,12 @@
         const rad = Math.max(1.6, Math.min(3.2, cw * 0.28));
         for (let i = 0; i < bars.length; i++) {
           const v = bi.sar[startOff + i]; if (v == null || !isFinite(v)) continue;
-          ctx.fillStyle = bi.sarUp[startOff + i] ? '#f23645' : '#00d2d3';
+          ctx.fillStyle = bi.sarUp[startOff + i] ? '#f23645' : '#22c55e';
           ctx.beginPath(); ctx.arc(xB(i), yP(v), rad, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
         const sv = bi.sar[gIdx];
-        if (sv != null && isFinite(sv)) mainLegendParts.push([`SAR:${sv.toFixed(2)}`, bi.sarUp[gIdx] ? '#f23645' : '#00d2d3']);
+        if (sv != null && isFinite(sv)) mainLegendParts.push([`SAR:${sv.toFixed(2)}`, bi.sarUp[gIdx] ? '#f23645' : '#22c55e']);
       } else {
         const cfMain = (typeof customFormulas !== 'undefined') ? customFormulas.find(f => f.id === mainIndId) : null;
         if (cfMain && typeof compileAndRunFormula === 'function') {
