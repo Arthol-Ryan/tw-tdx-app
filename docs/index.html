@@ -7424,7 +7424,7 @@
       if (id === 'TIANYAN_COMBO' || id === 'TIANYAN_COMBO_PRO') return 'DUAL_V2';
       return id;
     }
-    let mainIndId = 'builtin_vegas';
+    let mainIndId = 'builtin_cost_ma';
     let subChartCount = (() => {
       try {
         const v = Number(localStorage.getItem(SUB_COUNT_KEY));
@@ -17495,7 +17495,8 @@
         return;
       }
       // 嚴格遵守規則：跳轉 K 線時默認關閉買賣點標記
-      if (typeof activeVegasScheme !== 'undefined') activeVegasScheme = 'off';
+      if (typeof activeVegasScheme !== 'undefined') mainIndId = 'builtin_cost_ma';
+      activeVegasScheme = 'off';
       if (typeof syncVegasSchemeUI === 'function') syncVegasSchemeUI();
       currentTf = '1d';
       document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
