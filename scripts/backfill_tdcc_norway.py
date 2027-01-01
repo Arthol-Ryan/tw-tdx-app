@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 低頻禮貌型集保歷史回補腳本（來源：神秘金字塔 norway.twsthr.info）
-- 使用 Python 內建標準 parser / 彈性標籤切分，避開 ASP.NET 巢狀表格與未閉合 <tr> 問題。
+- 使用標準 HTMLParser（支援巢狀 <table>、&nbsp; 與未閉合 <td>/<tr>）精準擷取歷週大戶持股資料列。
 - 不覆蓋集保官網原有的完整 15 級距資料（僅補齊 tdccHistory 中缺漏的更早期週次，通常可回溯至 2023-09）。
 - 支援自選清單優先（WATCHLIST_CODES），再分批回補資料庫其餘個股，並將進度紀錄於 docs/data/tdcc_norway_state.json。
 """
@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import time
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,63 @@ DEFAULT_WATCHLIST = [
     "00850", "5410", "3006", "8112", "4770", "3264", "6239",
     "3036", "2316", "6640", "8358", "2472", "1773"
 ]
+
+DATE_RE = re.compile(r"^(20[12]\d)[/\-]?([01]\d)[/\-]?([0-3]\d)$")
+
+
+class TableRowParser(HTMLParser):
+    """Stack-based HTML table row extractor that survives nested ASP.NET tables."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[tuple[str, str]]] = []
+        self._row_stack: list[list[tuple[str, str]]] = []
+        self._cur_cell: list[str] | None = None
+        self._cur_tag: str = ""
+
+    def _flush_cell(self) -> None:
+        if self._cur_cell is not None:
+            raw = "".join(self._cur_cell).replace("\xa0", " ")
+            txt = re.sub(r"\s+", " ", raw).strip()
+            if self._row_stack:
+                self._row_stack[-1].append((self._cur_tag, txt))
+            self._cur_cell = None
+            self._cur_tag = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t == "tr":
+            self._flush_cell()
+            self._row_stack.append([])
+        elif t in ("td", "th"):
+            self._flush_cell()
+            if not self._row_stack:
+                self._row_stack.append([])
+            self._cur_cell = []
+            self._cur_tag = t
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("td", "th"):
+            self._flush_cell()
+        elif t == "tr":
+            self._flush_cell()
+            if self._row_stack:
+                row = self._row_stack.pop()
+                if row:
+                    self.rows.append(row)
+
+    def handle_data(self, data: str) -> None:
+        if self._cur_cell is not None:
+            self._cur_cell.append(data)
+
+    def close(self) -> None:
+        self._flush_cell()
+        while self._row_stack:
+            row = self._row_stack.pop()
+            if row:
+                self.rows.append(row)
+        super().close()
 
 
 def load_state() -> dict[str, Any]:
@@ -57,73 +115,76 @@ def parse_int(txt: str) -> int:
         return 0
 
 
-def strip_tags_to_tokens(snippet: str) -> list[str]:
-    # Split on </td> or </th> boundaries safely
-    parts = re.split(r"</t[dh]>", snippet, flags=re.I)
-    tokens: list[str] = []
-    for p in parts:
-        txt = re.sub(r"<[^>]+>|&nbsp;|\s+", " ", p).strip()
-        if txt:
-            tokens.append(txt)
-    return tokens
-
-
-def fetch_norway_history(code: str, debug: bool = False) -> list[dict[str, Any]]:
-    url = f"https://norway.twsthr.info/StockHolders.aspx?STOCK={code}"
-    res = subprocess.run(
-        ["curl", "-sSL", "--compressed", "--max-time", "25", "-A", UA, url],
-        capture_output=True,
-    )
-    if res.returncode != 0 or not res.stdout:
-        return []
-    html = res.stdout.decode("utf-8", errors="replace")
+def parse_norway_html(html: str, code: str = "", debug: bool = False) -> list[dict[str, Any]]:
+    parser = TableRowParser()
+    parser.feed(html)
+    parser.close()
 
     out: list[dict[str, Any]] = []
     seen_dates: set[str] = set()
+    debug_candidate_rows: list[list[str]] = []
 
-    # Robustly locate every table row starting with a 202xxxxx date cell
-    # Instead of matching outer <tr>...</tr> (which breaks on ASP.NET nested tables),
-    # scan each occurrence of an 8-digit date right inside a <td>...</td> and grab the following 13 <td> cells.
-    date_pat = re.compile(r">\s*(20[12]\d[01]\d[0-3]\d)\s*<")
-    for m in date_pat.finditer(html):
-        d_raw = m.group(1)
-        d_iso = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
-        if d_iso in seen_dates:
+    for row in parser.rows:
+        # Only inspect rows with <td> cells (skip pure <th> horizontal header bars)
+        td_cells = [txt for tag, txt in row if tag == "td"]
+        if len(td_cells) < 10:
             continue
 
-        # Take next 1800 chars after the date token up to the next </tr> or next date token
-        chunk = html[m.start():m.start() + 1800]
-        # Stop at the closing </tr> if present
-        end_tr = re.search(r"</tr>", chunk, flags=re.I)
-        if end_tr:
-            chunk = chunk[:end_tr.start()]
-        tokens = strip_tags_to_tokens(chunk)
-        # First token should contain the date itself (clean leading '>')
-        first = re.sub(r"^[^0-9]+", "", tokens[0]) if tokens else ""
-        if not first.startswith(d_raw):
+        # Find date cell in first 4 <td> cells
+        date_idx = -1
+        d_iso = ""
+        for idx in range(min(4, len(td_cells))):
+            m = DATE_RE.match(td_cells[idx])
+            if m:
+                date_idx = idx
+                d_iso = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+                break
+        if date_idx < 0 or d_iso in seen_dates:
             continue
 
-        # Data rows have >= 12 numeric tokens:
-        # 0: date, 1: total lots, 2: total holders, 3: avg lots, 4: >400 lots,
-        # 5: >400%, 6: >400 cnt, 7: 400-600 cnt, 8: 600-800 cnt, 9: 800-1000 cnt,
-        # 10: >1000 cnt, 11: >1000%
-        if len(tokens) < 12:
+        # Slice from the date cell onward; keep non-empty values for alignment
+        vals = [c for c in td_cells[date_idx:] if c != ""]
+        if debug and len(debug_candidate_rows) < 3:
+            debug_candidate_rows.append(vals[:15])
+
+        # Standard StockHolders.aspx #Details row layout from date cell onward:
+        # 0: date (YYYYMMDD)
+        # 1: total lots (集保總張數)
+        # 2: total holders (總股東人數)
+        # 3: avg lots/holder (平均張數/人)
+        # 4: >400 lots (大股東持有張數)
+        # 5: >400% (>400張持股比例)
+        # 6: >400 cnt (>400張人數)
+        # 7: 400-600 cnt
+        # 8: 600-800 cnt
+        # 9: 800-1000 cnt
+        # 10: >1000 cnt
+        # 11: >1000% (>1000張持股比例)
+        # 12: close price (收盤價, optional)
+        if len(vals) < 12:
             continue
 
-        # Guard: ensure token[2] (total holders) and token[5] (>400%) look like numbers (not dates)
-        if re.fullmatch(r"20[12]\d{5}", tokens[2]):
-            continue
-        big400_pct = parse_float(tokens[5])
-        big1000_pct = parse_float(tokens[11])
-        if not (0 < big400_pct <= 100.5) and not (0 < big1000_pct <= 100.5):
+        # Guard against accidentally reading another date in column 2
+        if DATE_RE.match(vals[2]):
             continue
 
-        total_cnt = parse_int(tokens[2])
-        big400_cnt = parse_int(tokens[6])
-        c400_600 = parse_int(tokens[7])
-        c600_800 = parse_int(tokens[8])
-        c800_1000 = parse_int(tokens[9])
-        c1000_plus = parse_int(tokens[10])
+        total_cnt = parse_int(vals[2])
+        big400_pct = parse_float(vals[5])
+        big1000_pct = parse_float(vals[11])
+        if total_cnt <= 0:
+            continue
+        if not (0.0 <= big400_pct <= 100.5) or not (0.0 <= big1000_pct <= 100.5):
+            continue
+        if big400_pct == 0.0 and big1000_pct == 0.0 and parse_int(vals[6]) == 0:
+            # Allow genuinely 0 big-holders only if total lots looks numeric
+            if parse_int(vals[1]) <= 0:
+                continue
+
+        big400_cnt = parse_int(vals[6])
+        c400_600 = parse_int(vals[7])
+        c600_800 = parse_int(vals[8])
+        c800_1000 = parse_int(vals[9])
+        c1000_plus = parse_int(vals[10])
 
         seen_dates.add(d_iso)
         b_400_1000 = max(0.0, round(big400_pct - big1000_pct, 2))
@@ -146,12 +207,34 @@ def fetch_norway_history(code: str, debug: bool = False) -> list[dict[str, Any]]
         })
 
     if debug and len(out) < 5:
-        dm = date_pat.search(html)
-        sample = html[dm.start():dm.start() + 900].replace("\n", " ") if dm else html[:300]
-        print(f"    [DEBUG {code}] html_len={len(html)} sample={sample[:450]}", flush=True)
+        print(f"    [DEBUG {code}] html_len={len(html)} total_tr={len(parser.rows)} cand_rows={len(debug_candidate_rows)}", flush=True)
+        for cr in debug_candidate_rows:
+            print(f"    [DEBUG {code} CAND] {cr}", flush=True)
+        if not debug_candidate_rows:
+            # Print first 3 rows that mention any 2025/2026 token
+            hits = 0
+            for row in parser.rows:
+                joined = " | ".join(f"{t}:{v}" for t, v in row if v)
+                if "2026" in joined or "2025" in joined:
+                    print(f"    [DEBUG {code} TR] {joined[:300]}", flush=True)
+                    hits += 1
+                    if hits >= 4:
+                        break
 
     out.sort(key=lambda x: x["date"])
     return out
+
+
+def fetch_norway_history(code: str, debug: bool = False) -> list[dict[str, Any]]:
+    url = f"https://norway.twsthr.info/StockHolders.aspx?STOCK={code}"
+    res = subprocess.run(
+        ["curl", "-sSL", "--compressed", "--max-time", "25", "-A", UA, url],
+        capture_output=True,
+    )
+    if res.returncode != 0 or not res.stdout:
+        return []
+    html = res.stdout.decode("utf-8", errors="replace")
+    return parse_norway_html(html, code=code, debug=debug)
 
 
 def merge_into_stock(code: str, norway_rows: list[dict[str, Any]]) -> int:
