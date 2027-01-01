@@ -1,8 +1,8 @@
 {
-  "updated_at": "2027-01-01 18:23:48",
+  "updated_at": "2027-01-01 22:44:08",
   "version": "01/01",
-  "stocks_tested": 289,
-  "total_l2_bars": 28592,
+  "stocks_tested": 292,
+  "total_l2_bars": 28769,
   "params": {
     "trendMode": "cost_align",
     "requireIb": true,
@@ -26,10 +26,10 @@
     "活躍出量濾網"
   ],
   "metrics": {
-    "trades": 249,
-    "win_rate": 38.6,
-    "avg_ret": 4.11,
-    "profit_factor": 1.73,
+    "trades": 250,
+    "win_rate": 38.4,
+    "avg_ret": 4.03,
+    "profit_factor": 1.71,
     "max_dd": 36.8,
     "oos_trades": 12,
     "oos_win_rate": 0.0,
@@ -65,11 +65,11 @@
     },
     {
       "date": "2027-01-01",
-      "stocks": 289,
-      "trades": 249,
-      "win_rate": 38.6,
-      "avg_ret": 4.11,
-      "pf": 1.73,
+      "stocks": 292,
+      "trades": 250,
+      "win_rate": 38.4,
+      "avg_ret": 4.03,
+      "pf": 1.71,
       "max_dd": 36.8,
       "oos_trades": 12,
       "oos_wr": 0.0,
