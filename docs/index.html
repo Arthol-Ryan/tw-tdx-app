@@ -3369,8 +3369,7 @@
       padding: 10px var(--ui-gutter) 0 !important;
       gap: 10px !important;
     }
-    #wlViewMine,
-    #wlViewPicks {
+    #wlViewMine {
       flex: 1 1 auto !important;
       min-height: 0 !important;
       overflow-y: auto !important;
@@ -3378,8 +3377,7 @@
       -webkit-overflow-scrolling: touch !important;
       padding-bottom: 18px !important;
     }
-    #wlViewMine > *,
-    #wlViewPicks > * {
+    #wlViewMine > * {
       flex-shrink: 0 !important;
     }
     .wl-subtabs {
@@ -4022,16 +4020,6 @@
             <div class="wl-list" id="homeWatchlist"></div>
           </div>
         </div>
-        <div id="wlViewPicks" style="display:none;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px;">
-          <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="home-block-head">
-              <span class="title">🤖 AI日報</span>
-              <span id="aipDateBadge" style="font-size:0.62rem;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,0.14);color:#7dd3fc;border:1px solid rgba(56,189,248,0.28);white-space:nowrap;">載入中…</span>
-            </div>
-            <div class="aip-note-box" id="aipMarketNote">正在載入三重視角分析報告…</div>
-          </div>
-          <div id="aipCardsList" style="display:flex;flex-direction:column;gap:10px;"></div>
-        </div>
         <div id="wlViewWeekly" style="display:none;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px;">
           <div class="home-block" style="display:flex;flex-direction:column;gap:8px;">
             <div class="home-block-head">
@@ -4329,12 +4317,7 @@
           <div class="bz-top-bar" style="display:none;gap:6px;flex-wrap:nowrap;align-items:center;justify-content:space-between;">
             <div class="bz-top-tabs" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;">
               <button class="bz-top-tab active" data-bzlobby="random" type="button" title="模擬訓練" aria-label="模擬訓練" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;font-size:0.72rem;font-weight:700;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="5.5"/><path d="M7.5 12.5h3"/><path d="M9 11v3"/><circle cx="15.5" cy="11.5" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13.5" r="0.8" fill="currentColor"/></svg><span>訓練</span></button>
-              <button class="bz-top-tab" data-bzlobby="evo" type="button" title="天眼迭代紀錄" aria-label="天眼迭代紀錄" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;font-size:0.72rem;font-weight:700;"><span>🧬 天眼迭代</span></button>
               <button class="bz-top-tab" data-bzlobby="v2" type="button" title="雙引擎V2策略回測" aria-label="雙引擎V2策略回測" style="height:32px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:3px;flex-shrink:0;font-size:0.71rem;font-weight:700;"><span>⚡ 雙引擎V2</span></button>
-            </div>
-            <div id="simTopRightEvo" style="display:none;align-items:center;gap:5px;margin-left:auto;flex-wrap:nowrap;min-width:0;">
-              <span id="simEvoVerPill" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;background:rgba(250,204,21,0.14);border:1px solid rgba(250,204,21,0.38);color:#fde047;font-weight:700;white-space:nowrap;">每日 17:55 自動迭代</span>
-              <button class="home-mini-btn" id="simEvoRefreshBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">↻ 更新</button>
             </div>
           </div>
 
@@ -12755,6 +12738,22 @@
         box.querySelectorAll('.etf-hold-row').forEach(r => r.addEventListener('click', () => { const c = r.dataset.code; if (c && typeof selectStock === 'function') { selectStock(c); if (typeof switchTab === 'function') switchTab('panelChart'); } }));
 
       } else if (infoTab === 'fin') {
+        const _isEtfFin = (s.market === 'ETF' || s.sector === 'ETF' || /^00\d+/.test(String(s.code || '')));
+        if (_isEtfFin) {
+          const ep = s.etfProfile || null;
+          box.innerHTML = `<div class="card" style="padding:18px 14px;text-align:center;color:var(--muted);font-size:0.83rem;line-height:1.65;">
+            <div style="font-size:1.1rem;font-weight:900;color:#e2e8f0;margin-bottom:6px;">📦 ${s.name}（${s.code}）為 ETF 受益憑證</div>
+            <div>ETF 追蹤一籃子成分股指數，無單一企業季報 EPS、毛利率與月營收資料。</div>
+            ${ep ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);color:#cbd5e1;font-size:0.76rem;">
+              追蹤指數：<b>${ep.indexName || '-'}</b> ｜ 配息頻率：<b>${ep.dividendFreq || '-'}</b> ｜ 經理費：<b>${ep.mgmtFee || '-'}</b>
+            </div>` : ''}
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:12px;">
+              <button type="button" class="home-mini-btn" style="padding:6px 12px;border-radius:999px;border-color:rgba(56,189,248,0.45);color:#7dd3fc;" onclick="document.querySelector('#panelInfo .tri-btn[data-info=\'fund\']')?.click()">📋 看成分股與基本資料</button>
+              <button type="button" class="home-mini-btn" style="padding:6px 12px;border-radius:999px;border-color:rgba(250,204,21,0.45);color:#fde047;" onclick="document.querySelector('#panelInfo .tri-btn[data-info=\'chips\']')?.click()">📊 看法人與集保籌碼</button>
+            </div>
+          </div>`;
+          return;
+        }
         const qList = (s.quarters || []).slice(0, 20);
         const rList = (s.revenues || []).slice(0, 60);
         const qRows = qList.map(q => `<tr><td>${q.q}</td><td>${q.eps}</td><td>${q.gm ?? '-'}</td><td>${q.om ?? '-'}</td><td>${q.roe ?? '-'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">暫無季度財報</td></tr>';
@@ -17194,374 +17193,6 @@
       bull_and_cost21: '維加斯多頭+成本21'
     };
 
-    async function renderSimEvoView(forceFetch = false) {
-      const kpiEl = document.getElementById('simEvoKpi');
-      const facEl = document.getElementById('simEvoFactors');
-      const gridEl = document.getElementById('simEvoParamGrid');
-      const chartEl = document.getElementById('simEvoChart');
-      const histEl = document.getElementById('simEvoHistList');
-      const updEl = document.getElementById('simEvoUpdatedAt');
-      const verPill = document.getElementById('simEvoVerPill');
-      const cntEl = document.getElementById('simEvoHistCnt');
-      if (!kpiEl || !histEl) return;
-
-      let data = (!forceFetch && window._tianyanComboParams) ? window._tianyanComboParams : null;
-      if (!data) {
-        try {
-          const resp = await fetch(`data/tianyan_combo_params.json?t=${Date.now()}`, { cache: 'no-store' });
-          if (resp.ok) {
-            data = await resp.json();
-            window._tianyanComboParams = data;
-          }
-        } catch (_) {}
-      }
-      if (!data || !data.params) {
-        histEl.innerHTML = '<div style="font-size:0.75rem;color:var(--muted);text-align:center;padding:12px 0;">尚無迭代參數資料，待今日 17:55 L2 同步後自動產生。</div>';
-        return;
-      }
-
-      const m = data.metrics || {};
-      const p = data.params || {};
-      const factors = Array.isArray(data.active_factors) ? data.active_factors : [];
-      const hist = Array.isArray(data.history) ? data.history : [];
-
-      if (updEl) updEl.textContent = data.updated_at ? `更新 ${data.updated_at}` : '';
-      if (verPill) verPill.textContent = data.version ? `v${data.version} · 每日 17:55 迭代` : '每日 17:55 自動迭代';
-      if (cntEl) cntEl.textContent = `${hist.length} 天`;
-
-      const avgRetNum = Number(m.avg_ret || 0);
-      const retColor = avgRetNum >= 0 ? '#f87171' : '#4ade80';
-      const retTxt = `${avgRetNum >= 0 ? '+' : ''}${avgRetNum.toFixed(2)}%`;
-      kpiEl.innerHTML = `
-        <div><div class="bz-sb-val" style="color:#f8fafc;">${Number(m.win_rate || 0).toFixed(1)}%</div><div class="bz-sb-lbl">全期勝率</div></div>
-        <div><div class="bz-sb-val" style="color:${retColor};">${retTxt}</div><div class="bz-sb-lbl">平均報酬</div></div>
-        <div><div class="bz-sb-val" style="color:#fde047;">${Number(m.profit_factor || 0).toFixed(2)}</div><div class="bz-sb-lbl">獲利因子 PF</div></div>
-        <div><div class="bz-sb-val" style="color:#fca5a5;">${Number(m.max_dd || 0).toFixed(1)}%</div><div class="bz-sb-lbl">最大回撤</div></div>
-        <div><div class="bz-sb-val" style="color:#93c5fd;">${data.stocks_tested || 0}檔</div><div class="bz-sb-lbl">${m.trades || 0} 筆交易</div></div>
-      `;
-
-      if (facEl) {
-        facEl.innerHTML = factors.map(f =>
-          `<span style="font-size:0.67rem;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;font-weight:700;">✓ ${f}</span>`
-        ).join('');
-      }
-
-      if (gridEl) {
-        const tmLbl = SIM_EVO_TM_LABEL[p.trendMode] || p.trendMode || '-';
-        const oosN = Number(m.oos_trades || 0);
-        const oosTxt = oosN > 0
-          ? `${oosN}筆 · 勝率 ${Number(m.oos_win_rate || 0).toFixed(1)}% · ${Number(m.oos_avg_ret || 0) >= 0 ? '+' : ''}${Number(m.oos_avg_ret || 0).toFixed(2)}%${oosN < 20 ? ' (累積中)' : ''}`
-          : '待 L2 歷史累積';
-        const cellStyle = 'background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.16);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;';
-        gridEl.innerHTML = `
-          <div style="${cellStyle}"><span style="color:var(--muted);font-size:0.63rem;">勝出趨勢主軸</span><b style="color:#fde047;">${tmLbl}</b></div>
-          <div style="${cellStyle}"><span style="color:var(--muted);font-size:0.63rem;">硬停損 / 移動停利</span><b style="color:#e2e8f0;">-${Math.round((p.hardSL || 0.08) * 100)}% / +${Math.round((p.trailArm || 0.18) * 100)}% 回落 ${Math.round((p.trailDrop || 0.12) * 100)}%</b></div>
-          <div style="${cellStyle}"><span style="color:var(--muted);font-size:0.63rem;">活躍出量濾網（進場當下）</span><b style="color:#86efac;">≥${p.minEntryVol ?? 300}張 · ≥${p.minEntryAmtM ?? 15}M · 振幅≥${p.minEntryAmp20 ?? 2}%</b></div>
-          <div style="${cellStyle}"><span style="color:var(--muted);font-size:0.63rem;">高當沖盾 / 頂背離鎖利</span><b style="color:#e2e8f0;">當沖≥${p.highDtThresh ?? 48}% / 門檻 ${p.partialDivDrop ?? 0.82}</b></div>
-          <div style="${cellStyle};grid-column:1 / -1;"><span style="color:var(--muted);font-size:0.63rem;">樣本外 Walk-Forward（後 30% 時段）</span><b style="color:#cbd5e1;">${oosTxt}</b></div>
-        `;
-      }
-
-      if (chartEl) {
-        if (hist.length < 2) {
-          const h0 = hist[0] || { date: data.version || '今日', pf: m.profit_factor || 0, avg_ret: m.avg_ret || 0 };
-          chartEl.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.5);border:1px dashed rgba(148,163,184,0.28);border-radius:10px;padding:12px 12px;font-size:0.72rem;color:#cbd5e1;">
-              <div><div style="font-weight:700;color:#fde047;">基準點已建立（${h0.date}）</div><div style="font-size:0.66rem;color:var(--muted);margin-top:2px;">PF ${Number(h0.pf || 0).toFixed(2)} · 平均報酬 ${Number(h0.avg_ret || 0) >= 0 ? '+' : ''}${Number(h0.avg_ret || 0).toFixed(2)}% — 累積 ≥2 天後自動繪製雙線演進圖</div></div>
-              <span style="font-size:1.15rem;">📊</span>
-            </div>`;
-        } else {
-          const W = 320, H = 96, padL = 28, padR = 28, padT = 12, padB = 18;
-          const pfs = hist.map(x => Number(x.pf || 0));
-          const rets = hist.map(x => Number(x.avg_ret || 0));
-          const pfMin = Math.min(...pfs) * 0.92, pfMax = Math.max(...pfs) * 1.08 + 0.01;
-          const rtMin = Math.min(...rets, 0) - 0.5, rtMax = Math.max(...rets, 1) + 0.5;
-          const xAt = idx => padL + (idx / Math.max(hist.length - 1, 1)) * (W - padL - padR);
-          const yPf = v => padT + (1 - (v - pfMin) / Math.max(pfMax - pfMin, 0.01)) * (H - padT - padB);
-          const yRt = v => padT + (1 - (v - rtMin) / Math.max(rtMax - rtMin, 0.01)) * (H - padT - padB);
-          const pfPts = pfs.map((v, i) => `${xAt(i).toFixed(1)},${yPf(v).toFixed(1)}`).join(' ');
-          const rtPts = rets.map((v, i) => `${xAt(i).toFixed(1)},${yRt(v).toFixed(1)}`).join(' ');
-          chartEl.innerHTML = `
-            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:96px;display:block;overflow:visible;">
-              <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
-              <polyline fill="none" stroke="#fde047" stroke-width="2" points="${pfPts}"/>
-              <polyline fill="none" stroke="#f87171" stroke-width="1.8" stroke-dasharray="3 2" points="${rtPts}"/>
-              ${pfs.map((v, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yPf(v).toFixed(1)}" r="2.6" fill="#fde047"/>`).join('')}
-              <text x="${padL}" y="${H - 4}" fill="#94a3b8" font-size="8.5">${hist[0].date.slice(5)}</text>
-              <text x="${W - padR}" y="${H - 4}" text-anchor="end" fill="#94a3b8" font-size="8.5">${hist[hist.length - 1].date.slice(5)}</text>
-              <text x="${padL}" y="9" fill="#fde047" font-size="8.5">● PF (${pfs[pfs.length - 1].toFixed(2)})</text>
-              <text x="${W - padR}" y="9" text-anchor="end" fill="#f87171" font-size="8.5">--- 平均報酬 (${rets[rets.length - 1] >= 0 ? '+' : ''}${rets[rets.length - 1].toFixed(2)}%)</text>
-            </svg>`;
-        }
-      }
-
-      if (hist.length === 0) {
-        histEl.innerHTML = '<div style="font-size:0.75rem;color:var(--muted);text-align:center;padding:12px 0;">尚無歷史迭代日誌</div>';
-      } else {
-        const rev = [...hist].reverse();
-        histEl.innerHTML = rev.map((item, idx) => {
-          const prev = rev[idx + 1] || null;
-          const pfDiff = prev ? (Number(item.pf || 0) - Number(prev.pf || 0)) : null;
-          const diffBadge = pfDiff === null ? '' : (
-            pfDiff > 0.005 ? `<span style="color:#f87171;font-size:0.64rem;margin-left:3px;">▲${pfDiff.toFixed(2)}</span>` :
-            pfDiff < -0.005 ? `<span style="color:#4ade80;font-size:0.64rem;margin-left:3px;">▼${Math.abs(pfDiff).toFixed(2)}</span>` :
-            `<span style="color:#94a3b8;font-size:0.64rem;margin-left:3px;">持平</span>`
-          );
-          const tmLbl = SIM_EVO_TM_LABEL[item.trendMode] || item.trendMode || '-';
-          const rVal = Number(item.avg_ret || 0);
-          const rCol = rVal >= 0 ? '#f87171' : '#4ade80';
-          const slTxt = item.hardSL ? `停損-${Math.round(item.hardSL * 100)}% · 移停${Math.round((item.trailArm || 0.18) * 100)}/${Math.round((item.trailDrop || 0.12) * 100)}%` : '';
-          const ddTxt = item.max_dd !== undefined ? ` · 回撤 ${Number(item.max_dd).toFixed(1)}%` : '';
-          const repFile = item.report_file || `data/tianyan_reports/${item.date}.json`;
-          return `
-            <div class="evo-log-card" data-evo-date="${item.date}" data-evo-file="${repFile}" style="background:rgba(15,23,42,0.58);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:border-color .15s;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                  <span style="font-size:0.78rem;font-weight:800;color:#fff;">${item.date}</span>
-                  <span style="font-size:0.64rem;padding:1px 6px;border-radius:999px;background:rgba(250,204,21,0.14);border:1px solid rgba(250,204,21,0.35);color:#fde047;font-weight:700;white-space:nowrap;">${tmLbl}</span>
-                </div>
-                <div style="font-size:0.75rem;font-weight:800;color:#fde047;white-space:nowrap;">PF ${Number(item.pf || 0).toFixed(2)}${diffBadge}</div>
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.69rem;color:#cbd5e1;">
-                <span>勝率 <b>${Number(item.win_rate || 0).toFixed(1)}%</b> · 平均 <b style="color:${rCol};">${rVal >= 0 ? '+' : ''}${rVal.toFixed(2)}%</b>${ddTxt}</span>
-                <span style="color:var(--muted);">${item.stocks || 0}檔 / ${item.trades || 0}筆</span>
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-                <span style="font-size:0.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${slTxt}${item.partialDivDrop ? ` · 背離鎖利 ${item.partialDivDrop}` : ''}</span>
-                <span style="font-size:0.65rem;color:#7dd3fc;font-weight:700;white-space:nowrap;flex-shrink:0;">詳細報告與抽查 ›</span>
-              </div>
-            </div>`;
-        }).join('');
-        histEl.querySelectorAll('.evo-log-card').forEach(card => {
-          card.addEventListener('click', () => {
-            openSimEvoReportModal(card.dataset.evoDate, card.dataset.evoFile);
-          });
-        });
-      }
-    }
-
-    // ── 天眼迭代詳細回測報告彈窗 & 個股抽查跳轉 ──
-    window._evoRepState = { data: null, filter: 'all', sort: 'date', query: '' };
-
-    function closeSimEvoReportModal() {
-      const m = document.getElementById('simEvoReportModal');
-      if (m) m.style.display = 'none';
-    }
-
-    function jumpToStockFromEvoReport(code, name, entryDate, exitDate, reason) {
-      if (!code) return;
-      closeSimEvoReportModal();
-      if (!stockDB[code]) {
-        showToast(`找不到 ${code} 資料，請先同步最新個股資料`);
-        return;
-      }
-      // 切換到日K並確保副圖包含 ★ 天眼合流Pro
-      currentTf = '1d';
-      document.querySelectorAll('.period-bar .tf-btn').forEach(x => x.classList.toggle('active', x.dataset.tf === '1d'));
-      if (Array.isArray(subSlots) && !subSlots.includes('DUAL_V2')) {
-        subSlots[1] = 'DUAL_V2';
-        try { localStorage.setItem(SUB_SLOTS_KEY, JSON.stringify(subSlots)); } catch (_) {}
-        if (typeof refreshAllPickers === 'function') refreshAllPickers();
-      }
-      selectStock(code);
-      switchTab('panelChart');
-      showToast(`抽查 ${code} ${name || ''}：${entryDate} 買 → ${exitDate} 賣（${reason}）`, 4200);
-    }
-
-    function renderSimEvoReportTrades() {
-      const st = window._evoRepState;
-      const listEl = document.getElementById('evoRepTradeList');
-      const cntEl = document.getElementById('evoRepTradeCnt');
-      if (!listEl || !st.data) return;
-      let arr = Array.isArray(st.data.trades) ? [...st.data.trades] : [];
-      if (st.filter === 'win') arr = arr.filter(t => Number(t.ret) > 0);
-      else if (st.filter === 'loss') arr = arr.filter(t => Number(t.ret) <= 0);
-      else if (st.filter === 'oos') arr = arr.filter(t => t.split === 'OOS');
-      else if (st.filter === 'partial') arr = arr.filter(t => !!t.partial_date);
-
-      const q = (st.query || '').trim().toLowerCase();
-      if (q) {
-        arr = arr.filter(t =>
-          String(t.code || '').toLowerCase().includes(q) ||
-          String(t.name || '').toLowerCase().includes(q) ||
-          String(t.reason || '').toLowerCase().includes(q)
-        );
-      }
-
-      if (st.sort === 'ret_desc') arr.sort((a, b) => Number(b.ret) - Number(a.ret));
-      else if (st.sort === 'ret_asc') arr.sort((a, b) => Number(a.ret) - Number(b.ret));
-      else arr.sort((a, b) => String(b.exit_date || '').localeCompare(String(a.exit_date || '')));
-
-      if (cntEl) cntEl.textContent = `${arr.length}/${(st.data.trades || []).length}筆`;
-
-      if (!arr.length) {
-        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.74rem;padding:18px 0;">此篩選條件下無交易紀錄</div>';
-        return;
-      }
-
-      const reasonStyle = (r) => {
-        if (r === '移動停利') return 'background:rgba(248,113,113,0.16);border-color:rgba(248,113,113,0.42);color:#fca5a5;';
-        if (r === '硬停損') return 'background:rgba(74,222,128,0.15);border-color:rgba(74,222,128,0.42);color:#86efac;';
-        if (r === '籌碼雙死') return 'background:rgba(250,204,21,0.14);border-color:rgba(250,204,21,0.38);color:#fde047;';
-        return 'background:rgba(148,163,184,0.16);border-color:rgba(148,163,184,0.35);color:#cbd5e1;';
-      };
-
-      listEl.innerHTML = arr.map(t => {
-        const ret = Number(t.ret || 0);
-        const retCol = ret >= 0 ? '#f87171' : '#4ade80';
-        const retTxt = `${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%`;
-        const pk = Number(t.peak_ret || 0);
-        const oosTag = t.split === 'OOS'
-          ? '<span style="font-size:0.58rem;padding:1px 5px;border-radius:999px;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.45);color:#e9d5ff;font-weight:700;">OOS</span>'
-          : '';
-        const partialRow = t.partial_date
-          ? `<div style="font-size:0.63rem;color:#fde047;">⚡ ${t.partial_date} 頂背離先減半鎖利 @${Number(t.partial_px || 0).toFixed(2)}</div>`
-          : '';
-        return `
-          <div class="evo-trade-row" data-code="${t.code}" data-name="${t.name || ''}" data-ed="${t.entry_date || ''}" data-xd="${t.exit_date || ''}" data-rs="${t.reason || ''}"
-               style="background:rgba(15,23,42,0.62);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;cursor:pointer;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                <span style="font-size:0.8rem;font-weight:800;color:#fff;">${t.code} ${t.name || ''}</span>
-                <span style="font-size:0.61rem;padding:1px 6px;border-radius:999px;border:1px solid;font-weight:700;${reasonStyle(t.reason)}">${t.reason}</span>
-                ${oosTag}
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <span style="font-size:0.82rem;font-weight:900;color:${retCol};">${retTxt}</span>
-                <span style="font-size:0.64rem;color:#7dd3fc;font-weight:700;">看K線 ›</span>
-              </div>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;color:#cbd5e1;gap:6px;">
-              <span>買 <b>${t.entry_date}</b> @${Number(t.entry_px || 0).toFixed(2)} → 賣 <b>${t.exit_date}</b> @${Number(t.exit_px || 0).toFixed(2)}</span>
-              <span style="color:var(--muted);white-space:nowrap;">持${t.hold_days || 0}天 · 最高 +${pk.toFixed(1)}%</span>
-            </div>
-            ${partialRow}
-          </div>`;
-      }).join('');
-
-      listEl.querySelectorAll('.evo-trade-row').forEach(row => {
-        row.addEventListener('click', () => {
-          jumpToStockFromEvoReport(row.dataset.code, row.dataset.name, row.dataset.ed, row.dataset.xd, row.dataset.rs);
-        });
-      });
-    }
-
-    function updateEvoFilterPillStyles() {
-      const cur = window._evoRepState.filter || 'all';
-      document.querySelectorAll('[data-evofilter]').forEach(b => {
-        const isAct = (b.dataset.evofilter === cur);
-        b.classList.toggle('active', isAct);
-        b.style.background = isAct ? 'rgba(56,189,248,0.24)' : '';
-        b.style.borderColor = isAct ? 'rgba(56,189,248,0.75)' : '';
-        b.style.fontWeight = isAct ? '800' : '';
-      });
-    }
-
-    function ensureSimEvoModalBound() {
-      const modal = document.getElementById('simEvoReportModal');
-      if (!modal || modal.dataset.bound === '1') return;
-      modal.dataset.bound = '1';
-      const closeBtn = document.getElementById('evoRepCloseBtn');
-      if (closeBtn) closeBtn.addEventListener('click', closeSimEvoReportModal);
-      modal.addEventListener('click', (ev) => { if (ev.target === modal) closeSimEvoReportModal(); });
-      const toggleBtn = document.getElementById('evoRepToggleSumBtn');
-      const sumEl = document.getElementById('evoRepSummary');
-      if (toggleBtn && sumEl) {
-        toggleBtn.addEventListener('click', () => {
-          const hidden = sumEl.style.display === 'none';
-          sumEl.style.display = hidden ? '' : 'none';
-          toggleBtn.textContent = hidden ? '▾ 收合摘要' : '▸ 展開摘要';
-        });
-      }
-      modal.querySelectorAll('[data-evofilter]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          window._evoRepState.filter = btn.dataset.evofilter || 'all';
-          updateEvoFilterPillStyles();
-          renderSimEvoReportTrades();
-        });
-      });
-      const evoSort = document.getElementById('evoRepSort');
-      if (evoSort) evoSort.addEventListener('change', () => { window._evoRepState.sort = evoSort.value; renderSimEvoReportTrades(); });
-      const evoSearch = document.getElementById('evoRepSearch');
-      if (evoSearch) evoSearch.addEventListener('input', () => { window._evoRepState.query = evoSearch.value; renderSimEvoReportTrades(); });
-    }
-
-    async function openSimEvoReportModal(dateStr, reportFile) {
-      ensureSimEvoModalBound();
-      const modal = document.getElementById('simEvoReportModal');
-      const titleEl = document.getElementById('evoRepTitle');
-      const subEl = document.getElementById('evoRepSub');
-      const bodyEl = document.getElementById('evoRepSummary');
-      const listEl = document.getElementById('evoRepTradeList');
-      if (!modal || !bodyEl || !listEl) return;
-
-      modal.style.display = 'flex';
-      if (titleEl) titleEl.textContent = `📊 ${dateStr} 天眼詳細回測報告`;
-      if (subEl) subEl.textContent = '載入中…';
-      bodyEl.innerHTML = '';
-      listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.76rem;padding:20px 0;">正在讀取逐筆交易報告…</div>';
-
-      try {
-        const url = `${reportFile || `data/tianyan_reports/${dateStr}.json`}?t=${Date.now()}`;
-        const resp = await fetch(url, { cache: 'no-store' });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const rep = await resp.json();
-        window._evoRepState = { data: rep, filter: 'all', sort: 'date', query: '' };
-        const qInp = document.getElementById('evoRepSearch');
-        if (qInp) qInp.value = '';
-        const sSel = document.getElementById('evoRepSort');
-        if (sSel) sSel.value = 'date';
-        updateEvoFilterPillStyles();
-
-        const m = rep.metrics || {};
-        const p = rep.params || {};
-        const tmLbl = SIM_EVO_TM_LABEL[p.trendMode] || p.trendMode || '-';
-        if (subEl) subEl.textContent = `${rep.stocks_tested || 0}檔 L2 個股 · ${m.trades || 0}筆交易 · 勝出主軸：${tmLbl}`;
-
-        const exits = Array.isArray(rep.exit_breakdown) ? rep.exit_breakdown : [];
-        const ranks = Array.isArray(rep.mode_ranking) ? rep.mode_ranking : [];
-        const avgR = Number(m.avg_ret || 0);
-        const exitHtml = exits.map(e => {
-          const r = Number(e.avg_ret || 0);
-          const col = r >= 0 ? '#f87171' : '#4ade80';
-          return `<div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.16);border-radius:8px;padding:6px 8px;">
-            <div style="display:flex;justify-content:space-between;font-size:0.68rem;"><b style="color:#e2e8f0;">${e.reason}</b><span style="color:var(--muted);">${e.count}筆</span></div>
-            <div style="font-size:0.68rem;margin-top:2px;">勝率 <b>${Number(e.win_rate || 0).toFixed(0)}%</b> · <b style="color:${col};">${r >= 0 ? '+' : ''}${r.toFixed(2)}%</b></div>
-          </div>`;
-        }).join('');
-
-        const rankHtml = ranks.length ? `
-          <div style="margin-top:8px;">
-            <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;margin-bottom:4px;">🏆 候選趨勢主軸 PK 榜</div>
-            <div style="display:flex;flex-direction:column;gap:3px;">
-              ${ranks.map((rk, idx) => {
-                const lbl = SIM_EVO_TM_LABEL[rk.trendMode] || rk.trendMode;
-                const isTop = idx === 0;
-                return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:0.66rem;padding:4px 7px;border-radius:7px;background:${isTop ? 'rgba(250,204,21,0.12)' : 'rgba(15,23,42,0.45)'};border:1px solid ${isTop ? 'rgba(250,204,21,0.35)' : 'rgba(148,163,184,0.12)'};">
-                  <span style="color:${isTop ? '#fde047' : '#cbd5e1'};font-weight:${isTop ? '800' : '600'};">${idx + 1}. ${lbl}</span>
-                  <span style="color:#e2e8f0;">${rk.trades}筆 · 勝率 ${Number(rk.win_rate).toFixed(1)}% · <b style="color:${rk.avg_ret >= 0 ? '#f87171' : '#4ade80'};">${rk.avg_ret >= 0 ? '+' : ''}${Number(rk.avg_ret).toFixed(2)}%</b> · <b style="color:#fde047;">PF ${Number(rk.pf).toFixed(2)}</b></span>
-                </div>`;
-              }).join('')}
-            </div>
-          </div>` : '';
-
-        bodyEl.innerHTML = `
-          <div class="bz-stats-banner" style="margin:0;">
-            <div><div class="bz-sb-val" style="color:#f8fafc;">${Number(m.win_rate || 0).toFixed(1)}%</div><div class="bz-sb-lbl">勝率</div></div>
-            <div><div class="bz-sb-val" style="color:${avgR >= 0 ? '#f87171' : '#4ade80'};">${avgR >= 0 ? '+' : ''}${avgR.toFixed(2)}%</div><div class="bz-sb-lbl">平均報酬</div></div>
-            <div><div class="bz-sb-val" style="color:#fde047;">${Number(m.profit_factor || 0).toFixed(2)}</div><div class="bz-sb-lbl">PF</div></div>
-            <div><div class="bz-sb-val" style="color:#fca5a5;">${Number(m.max_dd || 0).toFixed(1)}%</div><div class="bz-sb-lbl">最大回撤</div></div>
-          </div>
-          ${exits.length ? `<div style="margin-top:8px;"><div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;margin-bottom:4px;">📌 出場原因歸因分析</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;">${exitHtml}</div></div>` : ''}
-          ${rankHtml}
-        `;
-        renderSimEvoReportTrades();
-      } catch (err) {
-        if (subEl) subEl.textContent = '尚無該日詳細報告檔案';
-        listEl.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:0.75rem;padding:20px 0;">此日期尚未生成逐筆明細報告（今日起每次自動迭代皆會保存完整報告）。</div>';
-      }
-    }
-
     // ── ⚡ 雙引擎V2 獨立實驗子分頁（完全不影響既有天眼迭代） ──
     window._v2State = {
       data: null,
@@ -18693,7 +18324,6 @@
         const dEl = document.getElementById('v2InDate');
         const pEl = document.getElementById('v2InPrice');
         const sEl = document.getElementById('v2InShares');
-        const slEl = document.getElementById('v2InSleeve');
         const nEl = document.getElementById('v2InNote');
         const tEl = document.getElementById('v2FormTitle');
         const bEl = document.getElementById('v2SavePosBtn');
@@ -18706,13 +18336,11 @@
           if (dEl) dEl.value = preset.dt || (window._v2State.data?.latest_date || '');
           if (pEl) pEl.value = preset.px != null ? preset.px : '';
           if (sEl) sEl.value = preset.sh || 1000;
-          if (slEl) slEl.value = preset.sleeve || 'B';
           if (nEl) nEl.value = preset.note || '';
         } else {
           if (cEl) cEl.value = '';
           if (pEl) pEl.value = '';
           if (sEl) sEl.value = 1000;
-          if (slEl) slEl.value = 'B';
           if (nEl) nEl.value = '';
           if (dEl) dEl.value = window._v2State.data?.latest_date || new Date().toISOString().slice(0, 10);
         }
@@ -19033,49 +18661,20 @@
           document.querySelectorAll('[data-bzlobby]').forEach(b => b.classList.toggle('active', b === btn));
           const mode = btn.dataset.bzlobby;
           const lobbyBody = document.getElementById('simLobbyBody');
-          const evoView = document.getElementById('simEvoView');
           const v2View = document.getElementById('simV2View');
           const rtLobby = document.getElementById('simTopRightLobby');
-          const rtEvo = document.getElementById('simTopRightEvo');
           const rtV2 = document.getElementById('simTopRightV2');
-          if (mode === 'evo') {
+          if (mode === 'v2') {
             if (lobbyBody) lobbyBody.style.display = 'none';
-            if (evoView) evoView.style.display = 'flex';
-            if (v2View) v2View.style.display = 'none';
-                        if (rtEvo) rtEvo.style.display = 'flex';
-                        renderSimEvoView(false);
-          } else if (mode === 'v2') {
-            if (lobbyBody) lobbyBody.style.display = 'none';
-            if (evoView) evoView.style.display = 'none';
             if (v2View) v2View.style.display = 'flex';
-                        if (rtEvo) rtEvo.style.display = 'none';
                         renderSimV2View(false);
           } else {
             if (lobbyBody) lobbyBody.style.display = 'flex';
-            if (evoView) evoView.style.display = 'none';
             if (v2View) v2View.style.display = 'none';
-                        if (rtEvo) rtEvo.style.display = 'none';
                         if (mode === 'pick') openSimConfigModal('pick');
           }
         });
       });
-      const evoRefBtn = document.getElementById('simEvoRefreshBtn');
-      if (evoRefBtn) evoRefBtn.addEventListener('click', () => { renderSimEvoView(true); showToast('已重新載入最新天眼迭代紀錄'); });
-      const evoCloseBtn = document.getElementById('evoRepCloseBtn');
-      if (evoCloseBtn) evoCloseBtn.addEventListener('click', closeSimEvoReportModal);
-      const evoModal = document.getElementById('simEvoReportModal');
-      if (evoModal) evoModal.addEventListener('click', (ev) => { if (ev.target === evoModal) closeSimEvoReportModal(); });
-      document.querySelectorAll('[data-evofilter]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('[data-evofilter]').forEach(b => b.classList.toggle('active', b === btn));
-          window._evoRepState.filter = btn.dataset.evofilter || 'all';
-          renderSimEvoReportTrades();
-        });
-      });
-      const evoSort = document.getElementById('evoRepSort');
-      if (evoSort) evoSort.addEventListener('change', () => { window._evoRepState.sort = evoSort.value; renderSimEvoReportTrades(); });
-      const evoSearch = document.getElementById('evoRepSearch');
-      if (evoSearch) evoSearch.addEventListener('input', () => { window._evoRepState.query = evoSearch.value; renderSimEvoReportTrades(); });
       // Mode cards -> open setup modal
       document.querySelectorAll('[data-open-simcfg]').forEach(btn => {
         btn.addEventListener('click', () => openSimConfigModal(btn.dataset.openSimcfg));
@@ -22055,7 +21654,6 @@
 
   <script>
     (function initAiPicksSubtab() {
-      let picksData = null;
       let weeklyData = null;
       let screenerMap = null;
       let screenerDate = '';
@@ -22065,20 +21663,15 @@
       let activeModalCode = null;
 
       function switchWlView(view) {
-        currentWlView = (view === 'picks' || view === 'weekly') ? view : 'mine';
+        currentWlView = (view === 'weekly') ? 'weekly' : 'mine';
         document.querySelectorAll('#wlSubTabs [data-wlview]').forEach(b => {
           b.classList.toggle('active', b.dataset.wlview === currentWlView);
         });
         const mineEl = document.getElementById('wlViewMine');
-        const picksEl = document.getElementById('wlViewPicks');
         const weeklyEl = document.getElementById('wlViewWeekly');
         if (mineEl) mineEl.style.display = currentWlView === 'mine' ? 'flex' : 'none';
-        if (picksEl) picksEl.style.display = currentWlView === 'picks' ? 'flex' : 'none';
         if (weeklyEl) weeklyEl.style.display = currentWlView === 'weekly' ? 'flex' : 'none';
-        if (currentWlView === 'picks') {
-          if (!picksData) loadAiPicks();
-          else renderAiPicks();
-        } else if (currentWlView === 'weekly') {
+        if (currentWlView === 'weekly') {
           if (!weeklyData) loadAiWeekly();
           else renderAiWeekly();
         }
@@ -22710,76 +22303,6 @@
         if (e.target && e.target.id === 'aiPickDetailModal') e.target.classList.remove('open');
       });
 
-      function renderAiPicks() {
-        if (!picksData) return;
-        const badge = document.getElementById('aipDateBadge');
-        const note = document.getElementById('aipMarketNote');
-        const listEl = document.getElementById('aipCardsList');
-        if (badge) {
-          const snap = window._latestIntradaySnap;
-          if (snap && typeof isValidTodayIntradaySnap === 'function' && typeof getTwTodayStr === 'function' && isValidTodayIntradaySnap(snap, getTwTodayStr())) {
-            const mt = (typeof window.clampTwMarketTime === 'function') ? window.clampTwMarketTime(snap.time) : { time: '13:30', isClosed: true, tag: '盤後' };
-            badge.textContent = `${snap.date} ${mt.time}（${mt.isClosed ? '盤後' : '盤中'}）`;
-          } else {
-            badge.textContent = `${picksData.updated_date || ''} 分析基準`;
-          }
-        }
-        if (note) {
-          note.innerHTML = `<div style="color:#7dd3fc;font-weight:800;margin-bottom:2px;">${picksData.framework || ''}</div><div>${picksData.market_note || ''} 點擊任一標的查看完整三重視角分析與停損規劃。</div>`;
-        }
-        if (!listEl) return;
-        const picks = picksData.picks || [];
-        listEl.innerHTML = picks.map(p => {
-          const q = getLiveQuoteForCode(p.code, p.ref_price);
-          const col = !q.hasPct ? '#f8fafc' : (q.pct > 0 ? 'var(--up)' : (q.pct < 0 ? 'var(--down)' : '#cbd5e1'));
-          const pctTxt = !q.hasPct ? '--' : `${q.pct > 0 ? '+' : ''}${q.pct.toFixed(2)}%`;
-          const starred = isInWl(p.code);
-          const m = p.metrics || {};
-          return `<div class="aip-list-row" data-aip-open="${p.code}">
-            <div class="aip-row-left">
-              <div class="aip-nm-row">
-                <span class="aip-nm">${p.name}</span>
-                <span class="aip-cd">${p.code}</span>
-                <span class="aip-tier">${p.tier || ''}</span>
-              </div>
-              <div class="aip-sub-line">入場 ${p.entry_zone || '-'} · PE ${m.pe != null ? m.pe.toFixed(1) + 'x' : '-'} · 殖 ${m.dy != null ? m.dy.toFixed(1) + '%' : '-'} · 營Y ${m.rev_yoy != null ? '+' + m.rev_yoy.toFixed(0) + '%' : '-'}</div>
-            </div>
-            <div class="aip-row-right">
-              <div class="aip-px-col">
-                <div class="aip-px" style="color:${col};">${q.px > 0 ? q.px.toFixed(2) : '--'}</div>
-                <div class="aip-pct" style="color:${col};">${pctTxt}</div>
-              </div>
-              <button class="home-mini-btn" data-aip-kline="${p.code}" type="button" title="直接看K線" style="padding:3px 7px;border-radius:999px;font-size:0.64rem;font-weight:700;border-color:rgba(56,189,248,0.45);color:#7dd3fc;background:rgba(56,189,248,0.12);white-space:nowrap;flex-shrink:0;">K線</button>
-              <button class="ind-star-btn ${starred ? 'starred' : ''}" data-aip-star="${p.code}" type="button" title="加入或移除自選">${starred ? '★' : '☆'}</button>
-              <span class="aip-chev">›</span>
-            </div>
-          </div>`;
-        }).join('');
-
-        listEl.querySelectorAll('[data-aip-open]').forEach(el => {
-          el.addEventListener('click', () => openStockAnalysisModal(el.dataset.aipOpen));
-        });
-        listEl.querySelectorAll('[data-aip-kline]').forEach(btn => {
-          btn.addEventListener('click', e => {
-            e.stopPropagation();
-            const c = btn.dataset.aipKline;
-            if (c && typeof selectStock === 'function') {
-              selectStock(c);
-              if (typeof switchTab === 'function') switchTab('panelChart');
-            }
-          });
-        });
-        listEl.querySelectorAll('[data-aip-star]').forEach(btn => {
-          btn.addEventListener('click', e => {
-            e.stopPropagation();
-            const c = btn.dataset.aipStar;
-            if (typeof toggleWatchlist === 'function') toggleWatchlist(c);
-            else if (typeof addToWatchlist === 'function') addToWatchlist(c);
-            renderAiPicks();
-          });
-        });
-      }
-
       function renderAiWeekly() {
         if (!weeklyData) return;
         const badge = document.getElementById('aiwDateBadge');
@@ -22855,15 +22378,6 @@
         });
       }
 
-      async function loadAiPicks() {
-        try {
-          const r = await fetch('./data/ai_picks.json?t=' + Date.now());
-          if (!r.ok) return;
-          picksData = await r.json();
-          renderAiPicks();
-        } catch (e) {}
-      }
-
       async function loadAiWeekly() {
         try {
           const r = await fetch('./data/ai_weekly.json?t=' + Date.now());
@@ -22874,9 +22388,6 @@
       }
 
       window.refreshAiPicksLive = function() {
-        if (picksData && currentWlView === 'picks') {
-          renderAiPicks();
-        }
         if (weeklyData && currentWlView === 'weekly') {
           renderAiWeekly();
         }
@@ -23321,41 +22832,5 @@
     })();
   </script>
 
-  <!-- 📊 天眼迭代詳細回測報告彈窗 -->
-  <div id="simEvoReportModal" style="display:none;position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:max(14px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));box-sizing:border-box;">
-    <div style="width:100%;max-width:520px;height:min(82dvh, 690px);max-height:calc(100dvh - 36px);background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);border:1px solid rgba(148,163,184,0.3);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.68);">
-      <div style="padding:10px 12px;border-bottom:1px solid rgba(148,163,184,0.18);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;">
-        <div style="min-width:0;flex:1;">
-          <div id="evoRepTitle" style="font-size:0.86rem;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📊 天眼詳細回測報告</div>
-          <div id="evoRepSub" style="font-size:0.64rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</div>
-        </div>
-        <button id="evoRepToggleSumBtn" type="button" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:0.64rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">▾ 收合摘要</button>
-        <button id="evoRepCloseBtn" type="button" style="width:28px;height:28px;border-radius:999px;border:1px solid rgba(148,163,184,0.32);background:rgba(30,41,59,0.75);color:#e2e8f0;font-size:0.9rem;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;">✕</button>
-      </div>
-      <div id="evoRepSummary" style="padding:8px 12px;border-bottom:1px solid rgba(148,163,184,0.16);max-height:34%;overflow-y:auto;-webkit-overflow-scrolling:touch;flex-shrink:0;"></div>
-      <div style="padding:8px 12px 6px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;background:rgba(11,17,32,0.92);border-bottom:1px solid rgba(148,163,184,0.12);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span style="font-size:0.75rem;font-weight:800;color:#fff;">🔍 操作明細抽查</span>
-          <select id="evoRepSort" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:3px 6px;font-size:0.66rem;">
-            <option value="date">出場日期 新→舊</option>
-            <option value="ret_desc">報酬由高到低</option>
-            <option value="ret_asc">虧損由大到小</option>
-          </select>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;">
-          <button class="home-mini-btn active" data-evofilter="all" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;">全部</button>
-          <button class="home-mini-btn" data-evofilter="win" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fca5a5;">🏆 獲利</button>
-          <button class="home-mini-btn" data-evofilter="loss" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#86efac;">🩸 虧損</button>
-          <button class="home-mini-btn" data-evofilter="oos" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#e9d5ff;">🧪 樣本外</button>
-          <button class="home-mini-btn" data-evofilter="partial" type="button" style="font-size:0.65rem;padding:3px 8px;border-radius:999px;color:#fde047;">⚡ 減半鎖利</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <input id="evoRepSearch" type="text" placeholder="搜尋代號、股名或出場原因（如 2379、硬停損）…" style="flex:1;min-width:0;box-sizing:border-box;background:rgba(15,23,42,0.85);color:#fff;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:5px 8px;font-size:0.71rem;outline:none;"/>
-          <span id="evoRepTradeCnt" style="font-size:0.62rem;color:var(--muted);white-space:nowrap;flex-shrink:0;"></span>
-        </div>
-      </div>
-      <div id="evoRepTradeList" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 12px 12px;display:flex;flex-direction:column;gap:6px;"></div>
-    </div>
-  </div>
 </body>
 </html>
