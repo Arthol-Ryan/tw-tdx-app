@@ -8,21 +8,20 @@ on:
         required: false
         default: 'auto'
       batch_size:
-        description: '每批處理檔數（預設 180，約 14 分鐘）'
+        description: '每批處理檔數（預設 220，約 12 分鐘）'
         required: false
-        default: '180'
+        default: '220'
       delay_sec:
-        description: '每檔間隔秒數（預設 4.0）'
+        description: '每檔間隔秒數（預設 2.5）'
         required: false
-        default: '4.0'
+        default: '2.5'
       codes:
         description: '指定股號（選填，逗號分隔）'
         required: false
         default: ''
   schedule:
-    # 每日台灣時間 06:30 與 15:30 低頻分批自動補齊（每批約 180 檔）
-    - cron: '30 22 * * *'
-    - cron: '30 7 * * *'
+    # 每 2 小時自動跑 1 批（每日 12 批 × 220 檔 ≈ 2,640 檔，約 1 天內完成全市場）
+    - cron: '10 */2 * * *'
 
 concurrency:
   group: stocks-data-writer
@@ -45,8 +44,8 @@ jobs:
       - name: Run polite low-rate TDCC history backfill
         env:
           PRIORITY: ${{ github.event.inputs.priority || 'auto' }}
-          BATCH_SIZE: ${{ github.event.inputs.batch_size || '180' }}
-          DELAY_SEC: ${{ github.event.inputs.delay_sec || '4.0' }}
+          BATCH_SIZE: ${{ github.event.inputs.batch_size || '220' }}
+          DELAY_SEC: ${{ github.event.inputs.delay_sec || '2.5' }}
           CODES: ${{ github.event.inputs.codes || '' }}
         run: python3 scripts/backfill_tdcc_norway.py
       - name: Commit & push updated stock JSONs
