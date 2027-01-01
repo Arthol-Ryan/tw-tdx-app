@@ -4478,7 +4478,7 @@
               <!-- 新增實盤買進表單（預設收合） -->
               <div id="v2AddPosForm" style="display:none;flex-direction:column;gap:6px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:9px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <span style="font-size:0.75rem;font-weight:800;color:#fff;">📝 記錄實際買進部位</span>
+                  <span id="v2FormTitle" style="font-size:0.75rem;font-weight:800;color:#fff;">📝 記錄實際買進部位</span>
                   <span id="v2FormStockPreview" style="font-size:0.68rem;color:#86efac;">輸入代號自動帶出股名</span>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
@@ -18321,6 +18321,7 @@
                 </div>
                 ${p.note ? `<div style="font-size:0.64rem;color:#94a3b8;">備註：${p.note}</div>` : ''}
                 <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;margin-top:2px;">
+                  <button type="button" class="home-mini-btn v2-pos-edit" data-id="${p.id}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#a78bfa;color:#c4b5fd;">✏️ 編輯</button>
                   <button type="button" class="home-mini-btn v2-pos-lock" data-id="${p.id}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#fb923c;color:#fdba74;">${p.locked ? '取消鎖利' : '✓ 標記已鎖1/3'}</button>
                   <button type="button" class="home-mini-btn v2-pos-close" data-id="${p.id}" data-cur="${ev.curPx}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">📤 平倉</button>
                   <button type="button" class="home-mini-btn v2-pos-del" data-id="${p.id}" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;border-color:#ef4444;color:#fca5a5;">🗑️</button>
@@ -18525,15 +18526,28 @@
         const dEl = document.getElementById('v2InDate');
         const pEl = document.getElementById('v2InPrice');
         const sEl = document.getElementById('v2InShares');
+        const slEl = document.getElementById('v2InSleeve');
         const nEl = document.getElementById('v2InNote');
+        const tEl = document.getElementById('v2FormTitle');
+        const bEl = document.getElementById('v2SavePosBtn');
+        const isEdit = !!(preset && preset.editId);
+        window._v2EditingPosId = isEdit ? preset.editId : null;
+        if (tEl) tEl.textContent = isEdit ? '✏️ 編輯實盤持倉部位' : '📝 記錄實際買進部位';
+        if (bEl) bEl.textContent = isEdit ? '✓ 儲存修改' : '✓ 儲存買進紀錄';
         if (preset) {
           if (cEl) cEl.value = preset.code || '';
           if (dEl) dEl.value = preset.dt || (window._v2State.data?.latest_date || '');
-          if (pEl) pEl.value = preset.px || '';
+          if (pEl) pEl.value = preset.px != null ? preset.px : '';
           if (sEl) sEl.value = preset.sh || 1000;
+          if (slEl) slEl.value = preset.sleeve || 'dual';
           if (nEl) nEl.value = preset.note || '';
-        } else if (dEl && !dEl.value) {
-          dEl.value = window._v2State.data?.latest_date || new Date().toISOString().slice(0, 10);
+        } else {
+          if (cEl) cEl.value = '';
+          if (pEl) pEl.value = '';
+          if (sEl) sEl.value = 1000;
+          if (slEl) slEl.value = 'dual';
+          if (nEl) nEl.value = '';
+          if (dEl) dEl.value = window._v2State.data?.latest_date || new Date().toISOString().slice(0, 10);
         }
         if (cEl) cEl.dispatchEvent(new Event('input'));
         form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -18544,12 +18558,16 @@
         togAddBtn.addEventListener('click', () => {
           const form = document.getElementById('v2AddPosForm');
           if (!form) return;
-          if (form.style.display === 'flex') form.style.display = 'none';
-          else openAddForm(null);
+          if (form.style.display === 'flex' && !window._v2EditingPosId) {
+            form.style.display = 'none';
+          } else {
+            openAddForm(null);
+          }
         });
       }
       const canAddBtn = document.getElementById('v2CancelAddBtn');
       if (canAddBtn) canAddBtn.addEventListener('click', () => {
+        window._v2EditingPosId = null;
         const form = document.getElementById('v2AddPosForm');
         if (form) form.style.display = 'none';
       });
@@ -18594,19 +18612,39 @@
             showToast('請填寫正確的股票代號、買進均價與股數');
             return;
           }
-          const s = (typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null;
+          const cached = window._v2RealStockCache && window._v2RealStockCache[code];
+          const s = cached || ((typeof stockDB !== 'undefined' && stockDB) ? stockDB[code] : null);
           const pf = loadV2RealPortfolio();
-          pf.open.unshift({
-            id: 'pos_' + Date.now(),
-            code,
-            name: s ? (s.name || code) : code,
-            date: dt || new Date().toISOString().slice(0, 10),
-            price: px,
-            shares: sh,
-            sleeve: sl,
-            locked: false,
-            note
-          });
+          const editId = window._v2EditingPosId;
+          let toastMsg = '';
+          if (editId) {
+            const item = pf.open.find(x => x.id === editId);
+            if (item) {
+              const prevCode = item.code;
+              item.code = code;
+              item.name = s ? (s.name || code) : (prevCode === code ? (item.name || code) : code);
+              item.date = dt || item.date || new Date().toISOString().slice(0, 10);
+              item.price = px;
+              item.shares = sh;
+              item.sleeve = sl;
+              item.note = note;
+              toastMsg = `已更新實盤持倉：${code} (${sh}股 @${px})`;
+            }
+            window._v2EditingPosId = null;
+          } else {
+            pf.open.unshift({
+              id: 'pos_' + Date.now(),
+              code,
+              name: s ? (s.name || code) : code,
+              date: dt || new Date().toISOString().slice(0, 10),
+              price: px,
+              shares: sh,
+              sleeve: sl,
+              locked: false,
+              note
+            });
+            toastMsg = `已新增實盤持倉：${code} (${sh}股 @${px})`;
+          }
           saveV2RealPortfolio(pf);
           const form = document.getElementById('v2AddPosForm');
           if (form) form.style.display = 'none';
@@ -18614,7 +18652,10 @@
           document.getElementById('v2InPrice').value = '';
           document.getElementById('v2InNote').value = '';
           renderV2MyPortfolio();
-          showToast(`已新增實盤持倉：${code} (${sh}股 @${px})`);
+          if (typeof hydrateV2RealStock === 'function' && (!window._v2RealStockCache || !window._v2RealStockCache[code])) {
+            hydrateV2RealStock(code, () => renderV2MyPortfolio());
+          }
+          if (toastMsg) showToast(toastMsg);
         });
       }
 
@@ -18695,6 +18736,23 @@
       const myOpenEl = document.getElementById('v2MyOpenList');
       if (myOpenEl) {
         myOpenEl.addEventListener('click', (ev) => {
+          const editBtn = ev.target.closest('.v2-pos-edit');
+          if (editBtn) {
+            const pf = loadV2RealPortfolio();
+            const item = pf.open.find(x => x.id === editBtn.dataset.id);
+            if (item) {
+              openAddForm({
+                editId: item.id,
+                code: item.code,
+                dt: item.date,
+                px: item.price,
+                sh: item.shares,
+                sleeve: item.sleeve || 'dual',
+                note: item.note || ''
+              });
+            }
+            return;
+          }
           const lockBtn = ev.target.closest('.v2-pos-lock');
           if (lockBtn) {
             const pf = loadV2RealPortfolio();
