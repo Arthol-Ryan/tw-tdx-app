@@ -18012,20 +18012,41 @@
     const V2_REAL_KEY = 'tw_tdx_v2_real_portfolio_v1';
 
     function loadV2RealPortfolio() {
+      let pf = { capital: 1200000, open: [], closed: [] };
       try {
         const raw = localStorage.getItem(V2_REAL_KEY);
         if (raw) {
           const obj = JSON.parse(raw);
           if (obj && typeof obj === 'object') {
-            return {
-              capital: Math.max(10000, Number(obj.capital) || 500000),
+            pf = {
+              capital: Math.max(10000, Number(obj.capital) || 1200000),
               open: Array.isArray(obj.open) ? obj.open : [],
               closed: Array.isArray(obj.closed) ? obj.closed : []
             };
           }
         }
       } catch (_) {}
-      return { capital: 500000, open: [], closed: [] };
+      try {
+        if (!localStorage.getItem('tw_tdx_v2_seed_5410_20270101')) {
+          localStorage.setItem('tw_tdx_v2_seed_5410_20270101', '1');
+          if (!pf.open.some(x => String(x.code) === '5410')) {
+            pf.open.unshift({
+              id: 'pos_seed_5410_20270101',
+              code: '5410',
+              name: '國眾',
+              date: '2026-12-31',
+              price: 36.82,
+              shares: 17000,
+              sleeve: 'B',
+              locked: false,
+              note: 'V2槽位1留倉｜守成本21(約34.3)／硬停損32.4／+15%移保本37.56'
+            });
+            if (pf.capital === 500000) pf.capital = 1200000;
+            saveV2RealPortfolio(pf);
+          }
+        }
+      } catch (_) {}
+      return pf;
     }
 
     function saveV2RealPortfolio(pf) {
