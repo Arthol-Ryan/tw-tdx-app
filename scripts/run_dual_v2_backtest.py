@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """
-雙引擎 V2（50% HYB33_6 高勝率倉 ＋ 50% BIG_RIDE 大波段倉）每日盤後自動回測與實戰報告產生器。
-獨立於 scripts/optimize_tianyan_combo.py，不改動既有天眼迭代邏輯與輸出。
+雙引擎 V2（嚴格 4 檔・純 B 倉一次進出：2 檔 V2 突破 ＋ 2 檔纏論三買）每日盤後自動回測與實戰報告產生器。
+採真實逐日市價結算（Daily Mark-to-Market）、0.58% 雙邊成本、零未來函數。
 輸出：docs/data/dual_v2_report.json
 """
 import importlib.util
 import json
-import sys
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -37,20 +36,56 @@ def dma_ratio(jj, w, a):
     return out
 
 
+def compute_chan_buy3(o, h, l, c, c8, c21):
+    """
+    嚴格無未來函數「纏論三買」：
+    1) 以過去 [i-28 .. i-6] 箱體 75%/25% 分位定義前中樞上緣 ZG / 下緣 ZD（箱體振幅 <= 25%）
+    2) 過去 2~8 天內曾有效向上突破中樞上緣 ZG（收盤 > ZG * 1.015）
+    3) 近 1~4 天內回踩至 ZG 或成本8 附近，但低點不跌回中樞內（>= ZG * 0.985）且不破成本21
+    4) 當日收紅轉強（c[i] > o[i] 且 c[i] >= c[i-1] 且 c[i] >= c8[i]）
+    """
+    n = len(c)
+    buy3 = np.zeros(n, dtype=bool)
+    zg_arr = np.zeros(n, dtype=np.float64)
+    for i in range(30, n):
+        box_h = h[i - 28 : i - 6]
+        box_l = l[i - 28 : i - 6]
+        zg = float(np.percentile(box_h, 75))
+        zd = float(np.percentile(box_l, 25))
+        zg_arr[i] = zg
+        if zg > zd > 0 and (zg / zd - 1.0) <= 0.25:
+            broke_out = np.any(c[i - 8 : i - 1] > zg * 1.015)
+            recent_low = float(np.min(l[i - 3 : i + 1]))
+            dipped = recent_low <= max(zg * 1.03, c8[i] * 1.015)
+            held_above_hub = (recent_low >= zg * 0.985) and (c[i] > c21[i])
+            rebound = (c[i] > o[i]) and (c[i] >= c[i - 1]) and (c[i] >= c8[i])
+            if broke_out and dipped and held_above_hub and rebound:
+                buy3[i] = True
+    return buy3, zg_arr
+
+
 def summarize(arr):
     if not arr:
-        return {"count": 0, "win_rate": 0.0, "avg_ret": 0.0, "pf": 0.0}
+        return {"count": 0, "win_rate": 0.0, "avg_ret": 0.0, "pf": 0.0, "avg_win": 0.0, "avg_loss": 0.0, "rr": 0.0}
     a = np.array(arr, dtype=np.float64)
     wr = float(np.mean(a > 0) * 100.0)
     avg = float(np.mean(a) * 100.0)
-    g = float(np.sum(a[a > 0]))
-    ls = float(abs(np.sum(a[a <= 0])))
+    wins = a[a > 0]
+    losses = a[a <= 0]
+    avg_w = float(np.mean(wins) * 100.0) if len(wins) else 0.0
+    avg_l = float(np.mean(losses) * 100.0) if len(losses) else 0.0
+    rr = avg_w / max(abs(avg_l), 0.01) if avg_l < 0 else 9.9
+    g = float(np.sum(wins))
+    ls = float(abs(np.sum(losses)))
     pf = g / max(ls, 1e-9)
     return {
         "count": int(len(a)),
         "win_rate": round(wr, 1),
         "avg_ret": round(avg, 2),
         "pf": round(min(pf, 99.9), 2),
+        "avg_win": round(avg_w, 1),
+        "avg_loss": round(avg_l, 1),
+        "rr": round(min(rr, 99.9), 2),
     }
 
 
@@ -67,16 +102,16 @@ def sim_trades(code, name, dates, c, c8, c21, sig, rs20_arr, br_arr, start_i, sp
     t1_date = None
     last_ex = -99
 
-    sl_pct = exit_cfg.get("sl", 0.10)
+    sl_pct = exit_cfg.get("sl", 0.12)
     lock1_trig = exit_cfg.get("lock1_trig", None)
     lock1_frac = exit_cfg.get("lock1_frac", 0.0)
     lock1_be = exit_cfg.get("lock1_be", 0.008)
     be_trig = exit_cfg.get("be_trig", None)
     be_lvl = exit_cfg.get("be_lvl", 0.02)
-    c8_trig = exit_cfg.get("c8_trig", 0.25)
-    trail_trig = exit_cfg.get("trail_trig", 0.20)
-    trail_dd = exit_cfg.get("trail_dd", 0.11)
-    brk_mode = exit_cfg.get("brk_mode", "c21_2d")
+    c8_trig = exit_cfg.get("c8_trig", 0.35)
+    trail_trig = exit_cfg.get("trail_trig", 0.30)
+    trail_dd = exit_cfg.get("trail_dd", 0.15)
+    brk_mode = exit_cfg.get("brk_mode", "c21_3d")
     cooldown = exit_cfg.get("cooldown", 5)
 
     for i in range(start_i, n):
@@ -165,7 +200,8 @@ def sim_trades(code, name, dates, c, c8, c21, sig, rs20_arr, br_arr, start_i, sp
     return trades
 
 
-def run_sleeve_curve(trades, all_dates, cap, max_pos, base_alloc, boost_alloc, boost_thresh):
+def run_sleeve_curve_mtm(trades, all_dates, price_map, cap, max_pos, base_alloc, boost_alloc, boost_thresh):
+    """真實逐日市價結算（Daily Mark-to-Market）投資組合複利曲線。"""
     by_entry = defaultdict(list)
     for t in trades:
         by_entry[t["entry_date"]].append(t)
@@ -173,6 +209,7 @@ def run_sleeve_curve(trades, all_dates, cap, max_pos, base_alloc, boost_alloc, b
     open_pos = []
     curve = []
     taken_ids = set()
+    taken_trades = []
 
     for dt in all_dates:
         still = []
@@ -182,8 +219,14 @@ def run_sleeve_curve(trades, all_dates, cap, max_pos, base_alloc, boost_alloc, b
             else:
                 still.append(p)
         open_pos = still
-        cur_eq = cash + sum(p["alloc_cash"] for p in open_pos)
+
+        mtm_open = 0.0
+        for p in open_pos:
+            px = price_map.get(p["code"], {}).get(dt, p["ep"])
+            mtm_open += p["alloc_cash"] * (px / p["ep"])
+        cur_eq = cash + mtm_open
         curve.append(cur_eq)
+
         cands = by_entry.get(dt)
         if cands and len(open_pos) < max_pos:
             for t in sorted(cands, key=lambda x: x["rs20"], reverse=True):
@@ -197,8 +240,10 @@ def run_sleeve_curve(trades, all_dates, cap, max_pos, base_alloc, boost_alloc, b
                     break
                 cash -= alloc
                 taken_ids.add(t["id"])
+                taken_trades.append(t)
                 open_pos.append({
                     "code": t["code"],
+                    "ep": t["ep"],
                     "exit_date": t["exit_date"],
                     "alloc_cash": alloc,
                     "ret_dec": t["ret_dec"],
@@ -208,10 +253,10 @@ def run_sleeve_curve(trades, all_dates, cap, max_pos, base_alloc, boost_alloc, b
         cash += p["alloc_cash"] * (1.0 + p["ret_dec"])
     if curve:
         curve[-1] = cash
-    return np.array(curve, dtype=np.float64), taken_ids
+    return np.array(curve, dtype=np.float64), taken_ids, taken_trades
 
 
-def calc_curve_stats(curve, all_dates, split_date, init_cap=1_000_000.0):
+def calc_curve_stats(curve, all_dates, split_date, init_cap=1_000_000.0, taken_trades=None):
     if len(curve) == 0:
         return {"final_eq": int(init_cap), "tot_ret": 0.0, "max_dd": 0.0, "calmar": 0.0, "oos_ret": 0.0}
     peaks = np.maximum.accumulate(curve)
@@ -221,13 +266,21 @@ def calc_curve_stats(curve, all_dates, split_date, init_cap=1_000_000.0):
     split_idx = next((idx for idx, dt in enumerate(all_dates) if dt >= split_date), 0)
     oos_ret = float((curve[-1] / curve[split_idx] - 1.0) * 100.0) if curve[split_idx] > 0 else 0.0
     calmar = tot_ret / max(max_dd, 0.1)
-    return {
+    res = {
         "final_eq": int(round(float(curve[-1]))),
         "tot_ret": round(tot_ret, 1),
         "max_dd": round(max_dd, 1),
         "calmar": round(calmar, 1),
         "oos_ret": round(oos_ret, 1),
     }
+    if taken_trades is not None:
+        st = summarize([t["ret_dec"] for t in taken_trades])
+        res["real_count"] = st["count"]
+        res["real_win_rate"] = st["win_rate"]
+        res["real_avg_win"] = st["avg_win"]
+        res["real_avg_loss"] = st["avg_loss"]
+        res["real_rr"] = st["rr"]
+    return res
 
 
 def build_reason_breakdown(trades):
@@ -242,7 +295,6 @@ def build_reason_breakdown(trades):
 
 
 def main():
-    # Load helper functions from existing optimizer without modifying it
     opt_path = REPO_ROOT / "scripts" / "optimize_tianyan_combo.py"
     spec = importlib.util.spec_from_file_location("opt_mod", str(opt_path))
     opt_mod = importlib.util.module_from_spec(spec)
@@ -250,22 +302,19 @@ def main():
     opt_mod.DATA_DIR = DATA_DIR
     opt_mod.STOCKS_DIR = STOCKS_DIR
 
-    # 1. Load TAIEX for RS20 calculation
+    # 1. Load TAIEX for RS20
     mp = DATA_DIR / "market.json"
     md = json.loads(mp.read_text(encoding="utf-8"))
     tbars = (md.get("taiex") or {}).get("bars") or []
     t_closes = [float(b.get("close") or 0) for b in tbars]
     t_dates = [str(b.get("date") or "") for b in tbars]
-    taiex_ret20 = {}
-    for i, dt in enumerate(t_dates):
-        if i >= 20 and t_closes[i - 20] > 0:
-            taiex_ret20[dt] = t_closes[i] / t_closes[i - 20] - 1.0
+    taiex_ret20 = {dt: t_closes[i] / t_closes[i - 20] - 1.0 for i, dt in enumerate(t_dates) if i >= 20 and t_closes[i - 20] > 0}
 
-    # 2. Pre-pass all active liquid stocks to compute exact daily Market Breadth (% > MA20)
+    # 2. Pre-pass all active liquid stocks for Market Breadth & daily price_map
     files = sorted(STOCKS_DIR.glob("*.json"))
-    breadth_above = {}
-    breadth_total = {}
+    breadth_above, breadth_total = {}, {}
     stock_cache = []
+    price_map = {}
 
     for fp in files:
         code = fp.stem
@@ -284,6 +333,7 @@ def main():
         if np.median(v[-120:]) < 150 or np.median(c[-120:]) < 10.0:
             continue
         dates = [str(b.get("date") or "") for b in bars]
+        price_map[code] = {dt: float(c[i]) for i, dt in enumerate(dates)}
         cs = np.cumsum(c)
         ma20 = np.array([cs[i] / (i + 1) if i < 20 else (cs[i] - cs[i - 20]) / 20.0 for i in range(n)])
         for i in range(20, n):
@@ -294,22 +344,18 @@ def main():
         stock_cache.append((code, s, bars, c, v, dates))
 
     all_dates = sorted(breadth_total.keys())
-    if len(all_dates) > 205:
-        sim_dates = all_dates[-200:]
-    else:
-        sim_dates = all_dates
+    sim_dates = all_dates[-200:] if len(all_dates) > 205 else all_dates
     split_date = sim_dates[-60] if len(sim_dates) >= 60 else sim_dates[0]
     breadth_pct = {dt: breadth_above.get(dt, 0) / max(tot, 1) * 100.0 for dt, tot in breadth_total.items()}
 
     exits = {
         "OLD":      {"sl": 0.08, "c8_trig": None, "trail_trig": 0.15, "trail_dd": 0.10, "brk_mode": "c21_2d"},
-        "HYB33_6":  {"sl": 0.10, "lock1_trig": 0.06, "lock1_frac": 0.33, "lock1_be": 0.008, "c8_trig": 0.22, "trail_trig": 0.18, "trail_dd": 0.11, "brk_mode": "c21_2d"},
         "BIG_RIDE": {"sl": 0.12, "be_trig": 0.15, "be_lvl": 0.02, "c8_trig": 0.35, "trail_trig": 0.30, "trail_dd": 0.15, "brk_mode": "c21_3d"},
     }
 
     trades_old = []
-    trades_a = []
-    trades_b = []
+    trades_a = []   # 引擎A: V2強勢突破 (純B倉一次進出)
+    trades_b = []   # 引擎B: 纏論三買回踩 (純B倉一次進出)
     l2_count = 0
     pre_signals_raw = []
 
@@ -320,9 +366,9 @@ def main():
         l2_count += 1
         name = str(s.get("name") or code)
         n = len(bars)
-        o = np.array([float(b.get("open") or 0) for b in bars], dtype=np.float64)
-        h = np.array([float(b.get("high") or 0) for b in bars], dtype=np.float64)
-        l = np.array([float(b.get("low") or 0) for b in bars], dtype=np.float64)
+        o = np.array([float(b.get("open") or b.get("close") or 0) for b in bars], dtype=np.float64)
+        h = np.array([float(b.get("high") or b.get("close") or 0) for b in bars], dtype=np.float64)
+        l = np.array([float(b.get("low") or b.get("close") or 0) for b in bars], dtype=np.float64)
         dtv = np.array([float(b.get("dayTradeVol") or 0) for b in bars], dtype=np.float64)
         jj = (o + h + l + c) * 0.25
         net_v = np.maximum(v - dtv, v * 0.1)
@@ -341,6 +387,8 @@ def main():
 
         sig_old = np.zeros(n, dtype=bool)
         sig_v2 = np.zeros(n, dtype=bool)
+        chip_ok = np.zeros(n, dtype=bool)
+        liq = np.zeros(n, dtype=bool)
         rs20_arr = np.zeros(n, dtype=np.float64)
         br_arr = np.zeros(n, dtype=np.float64)
 
@@ -355,66 +403,66 @@ def main():
             a5 = np.mean(amt_m[i - 4 : i + 1])
             if max(v[i], v5) < 300 or max(amt_m[i], a5) < 15.0:
                 continue
+            liq[i] = True
             ch_ok = ch_lv[i] is not None and ch_ma[i] is not None and ch_lv[i] > ch_ma[i]
             ty_ok = ty[i] is not None and ty_ma[i] is not None and ty[i] > ty_ma[i]
             ib_ok = (not has_ib) or ib_up[i]
-            if not (ch_ok and ty_ok and ib_ok and c8[i] > c21[i] and c[i] > c21[i]):
+            if not (ch_ok and ty_ok and ib_ok):
                 continue
-            sig_old[i] = True
-            if br >= 45.0 and rs20 >= 5.0:
-                sig_v2[i] = True
+            chip_ok[i] = True
+            if c8[i] > c21[i] and c[i] > c21[i]:
+                sig_old[i] = True
+                if br >= 45.0 and rs20 >= 5.0:
+                    sig_v2[i] = True
+
+        buy3, zg_arr = compute_chan_buy3(o, h, l, c, c8, c21)
+        sig_b3 = buy3 & chip_ok & (br_arr >= 45.0) & (rs20_arr >= 5.0) & liq
 
         trades_old.extend(sim_trades(code, name, dates, c, c8, c21, sig_old, rs20_arr, br_arr, start_i, split_i, exits["OLD"], "OLD"))
-        trades_a.extend(sim_trades(code, name, dates, c, c8, c21, sig_v2, rs20_arr, br_arr, start_i, split_i, exits["HYB33_6"], "A"))
-        trades_b.extend(sim_trades(code, name, dates, c, c8, c21, sig_v2, rs20_arr, br_arr, start_i, split_i, exits["BIG_RIDE"], "B"))
+        trades_a.extend(sim_trades(code, name, dates, c, c8, c21, sig_v2, rs20_arr, br_arr, start_i, split_i, exits["BIG_RIDE"], "A"))
+        trades_b.extend(sim_trades(code, name, dates, c, c8, c21, sig_b3, rs20_arr, br_arr, start_i, split_i, exits["BIG_RIDE"], "B"))
 
-        # Check if latest bar has Tianyan chip + NetDT + InstBig + c8>c21 ready (for intraday live 13:10 trigger)
+        # Pre-signals for intraday 13:10 tail monitoring
         li = n - 1
-        if li >= 25 and c[li] > 0 and c[li - 20] > 0:
-            ch_l = ch_lv[li] is not None and ch_ma[li] is not None and ch_lv[li] > ch_ma[li]
-            ty_l = ty[li] is not None and ty_ma[li] is not None and ty[li] > ty_ma[li]
-            ib_l = (not has_ib) or ib_up[li]
-            v5_l = float(np.mean(v[li - 4 : li + 1]))
-            a5_l = float(np.mean(amt_m[li - 4 : li + 1]))
-            if ch_l and ty_l and ib_l and c8[li] > c21[li] and max(float(v[li]), v5_l) >= 300 and max(float(amt_m[li]), a5_l) >= 15.0:
-                dt_l = dates[li]
-                t_r20 = float(taiex_ret20.get(dt_l, 0.0)) * 100.0
-                rs_l = ((float(c[li]) / float(c[li - 20]) - 1.0) * 100.0) - t_r20
-                pre_signals_raw.append({
-                    "code": code,
-                    "name": name,
-                    "last_date": dt_l,
-                    "last_close": round(float(c[li]), 2),
-                    "close_20d": round(float(c[li - 20]), 2),
-                    "taiex_ret20": round(t_r20, 2),
-                    "rs20": round(rs_l, 1),
-                    "c8": round(float(c8[li]), 2),
-                    "c21": round(float(c21[li]), 2),
-                    "above_c21": bool(c[li] > c21[li]),
-                    "is_s_tier": bool(rs_l >= 8.0),
-                })
+        if li >= 30 and c[li] > 0 and c[li - 20] > 0 and chip_ok[li] and liq[li] and c8[li] > c21[li]:
+            dt_l = dates[li]
+            t_r20 = float(taiex_ret20.get(dt_l, 0.0)) * 100.0
+            rs_l = ((float(c[li]) / float(c[li - 20]) - 1.0) * 100.0) - t_r20
+            zg_l = float(zg_arr[li])
+            near_b3 = bool(zg_l > 0 and np.any(c[li - 8 : li] > zg_l * 1.015) and float(l[li]) >= zg_l * 0.985)
+            pre_signals_raw.append({
+                "code": code,
+                "name": name,
+                "last_date": dt_l,
+                "last_close": round(float(c[li]), 2),
+                "close_20d": round(float(c[li - 20]), 2),
+                "taiex_ret20": round(t_r20, 2),
+                "rs20": round(rs_l, 1),
+                "c8": round(float(c8[li]), 2),
+                "c21": round(float(c21[li]), 2),
+                "zg": round(zg_l, 2),
+                "near_buy3": near_b3,
+                "above_c21": bool(c[li] > c21[li]),
+                "is_s_tier": bool(rs_l >= 8.0),
+            })
 
-    # 3. Portfolio compounding simulations (Conc4 Dynamic 25%/35% & Std5 20%)
-    # Mode 1: Conc4 Dynamic (500k Sleeve A + 500k Sleeve B, max 4 pos each, 25% base / 35% for RS20>=8%)
-    ca4, taken_a4 = run_sleeve_curve(trades_a, sim_dates, 500_000.0, 4, 0.25, 0.35, 8.0)
-    cb4, taken_b4 = run_sleeve_curve(trades_b, sim_dates, 500_000.0, 4, 0.25, 0.35, 8.0)
+    # 3. TRUE Daily Mark-to-Market Portfolio Compounding Simulations
+    # Mode 1 (conc4): 嚴格 4 檔雙軌（50萬 2檔V2突破 + 50萬 2檔纏論三買，合計絕對 <= 4 檔，純 B 倉一次進出）
+    ca4, taken_a4, trk_a4 = run_sleeve_curve_mtm(trades_a, sim_dates, price_map, 500_000.0, 2, 0.50, 0.65, 8.0)
+    cb4, taken_b4, trk_b4 = run_sleeve_curve_mtm(trades_b, sim_dates, price_map, 500_000.0, 2, 0.50, 0.65, 8.0)
     c_blend4 = ca4 + cb4
-    ca4_full, _ = run_sleeve_curve(trades_a, sim_dates, 1_000_000.0, 4, 0.25, 0.35, 8.0)
-    cb4_full, _ = run_sleeve_curve(trades_b, sim_dates, 1_000_000.0, 4, 0.25, 0.35, 8.0)
-    c_old4, _ = run_sleeve_curve(trades_old, sim_dates, 1_000_000.0, 4, 0.25, 0.35, 8.0)
+    ca4_full, _, trk_a4_full = run_sleeve_curve_mtm(trades_a, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
+    cb4_full, _, trk_b4_full = run_sleeve_curve_mtm(trades_b, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
+    c_old4, _, _ = run_sleeve_curve_mtm(trades_old, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
 
-    # Mode 2: Std5 Balanced (500k Sleeve A + 500k Sleeve B, max 5 pos each, 20% each)
-    ca5, taken_a5 = run_sleeve_curve(trades_a, sim_dates, 500_000.0, 5, 0.20, 0.20, None)
-    cb5, taken_b5 = run_sleeve_curve(trades_b, sim_dates, 500_000.0, 5, 0.20, 0.20, None)
-    c_blend5 = ca5 + cb5
-    ca5_full, _ = run_sleeve_curve(trades_a, sim_dates, 1_000_000.0, 5, 0.20, 0.20, None)
-    cb5_full, _ = run_sleeve_curve(trades_b, sim_dates, 1_000_000.0, 5, 0.20, 0.20, None)
-    c_old5, _ = run_sleeve_curve(trades_old, sim_dates, 1_000_000.0, 5, 0.20, 0.20, None)
+    # Mode 2 (std5): 嚴格 4 檔純纏論三買（100萬 4檔 25%/S級35%，純 B 倉一次進出）
+    cb_pure4, taken_b_pure4, trk_b_pure4 = run_sleeve_curve_mtm(trades_b, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
+    ca_pure4, _, _ = run_sleeve_curve_mtm(trades_a, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
+    c_old5, _, _ = run_sleeve_curve_mtm(trades_old, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.35, 8.0)
 
     taken_4 = taken_a4 | taken_b4
-    taken_5 = taken_a5 | taken_b5
+    taken_5 = taken_b_pure4
 
-    # Strip internal ret_dec and tag portfolio inclusion
     all_v2_trades = []
     for t in (trades_a + trades_b):
         item = {k: v for k, v in t.items() if k != "ret_dec"}
@@ -425,29 +473,44 @@ def main():
     all_v2_trades.sort(key=lambda x: (x["entry_date"], x["ret"]), reverse=True)
     open_positions = [t for t in all_v2_trades if t["status"] == "open"]
 
-    # Build Today's Actionable Signals (fresh entries within last 3 trading days, deduped by code)
+    # Build Today's Actionable Signals (fresh entries within last 3 trading days from BOTH V2 & Buy3)
     recent_3d = set(sim_dates[-3:]) if len(sim_dates) >= 3 else set(sim_dates)
-    seen_codes = set()
+    by_code_fresh = {}
+    for src_tag, tlist in [("A", trades_a), ("B", trades_b)]:
+        for t in sorted(tlist, key=lambda x: (x["entry_date"], x["rs20"]), reverse=True):
+            if t["entry_date"] not in recent_3d:
+                continue
+            cd = t["code"]
+            if cd not in by_code_fresh:
+                by_code_fresh[cd] = {"t": t, "tags": {src_tag}}
+            else:
+                by_code_fresh[cd]["tags"].add(src_tag)
+                if t["entry_date"] > by_code_fresh[cd]["t"]["entry_date"]:
+                    by_code_fresh[cd]["t"] = t
+
     fresh_signals = []
-    for t in sorted(trades_a, key=lambda x: (x["entry_date"], x["rs20"]), reverse=True):
-        if t["entry_date"] not in recent_3d or t["code"] in seen_codes:
-            continue
-        seen_codes.add(t["code"])
+    for cd, info in by_code_fresh.items():
+        t = info["t"]
+        tags = info["tags"]
+        if "A" in tags and "B" in tags:
+            sig_type = "🔥 V2+三買共振"
+        elif "B" in tags:
+            sig_type = "🎯 纏論三買"
+        else:
+            sig_type = "⚡ V2突破"
         ep = float(t["ep"])
         xp = float(t["xp"])
         drift = (xp / ep - 1.0) * 100.0 if ep > 0 else 0.0
         if drift <= 3.0:
-            chase_status = "fresh"
-            chase_label = "🟢 可直接布局"
+            chase_status, chase_label = "fresh", "🟢 可直接布局"
         elif drift <= 6.0:
-            chase_status = "watch"
-            chase_label = "🟡 等小回測進"
+            chase_status, chase_label = "watch", "🟡 等小回測進"
         else:
-            chase_status = "extended"
-            chase_label = "🟠 已拉開勿追"
+            chase_status, chase_label = "extended", "🟠 已拉開勿追"
         fresh_signals.append({
             "code": t["code"],
             "name": t["name"],
+            "signal_type": sig_type,
             "signal_date": t["entry_date"],
             "is_today": bool(t["entry_date"] == (sim_dates[-1] if sim_dates else "")),
             "ep": round(ep, 2),
@@ -461,6 +524,8 @@ def main():
             "sl_a": round(ep * 0.90, 2),
             "sl_b": round(ep * 0.88, 2),
             "lock6_px": round(ep * 1.06, 2),
+            "be15_px": round(ep * 1.15, 2),
+            "c8_lock_px": round(ep * 1.35, 2),
             "chase_status": chase_status,
             "chase_label": chase_label,
         })
@@ -469,13 +534,13 @@ def main():
     latest_dt = sim_dates[-1] if sim_dates else ""
     latest_br = round(float(breadth_pct.get(latest_dt, 50.0)), 1)
     recent_breadth = [{"date": d, "pct": round(float(breadth_pct.get(d, 50.0)), 1)} for d in sim_dates[-30:]]
-
     tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
 
     report = {
         "updated_at": tw_now,
         "latest_date": latest_dt,
         "split_date": split_date,
+        "mtm_verified": True,
         "universe": {
             "active_liquid_stocks": len(stock_cache),
             "l2_stocks": l2_count,
@@ -491,16 +556,16 @@ def main():
         },
         "sleeves": {
             "A": {
-                "name": "A倉 · HYB33_6 高勝率現金牛",
-                "short": "A倉(高勝率)",
+                "name": "⚡ 引擎A · V2強勢突破 (純B倉)",
+                "short": "V2突破",
                 "all": summarize([t["ret_dec"] for t in trades_a]),
                 "oos": summarize([t["ret_dec"] for t in trades_a if t["is_oos"]]),
                 "avg_hold": round(float(np.mean([t["hold"] for t in trades_a])), 1) if trades_a else 0.0,
                 "reasons": build_reason_breakdown(trades_a),
             },
             "B": {
-                "name": "B倉 · BIG_RIDE 主升大波段",
-                "short": "B倉(大波段)",
+                "name": "🎯 引擎B · 纏論三買回踩 (純B倉)",
+                "short": "纏論三買",
                 "all": summarize([t["ret_dec"] for t in trades_b]),
                 "oos": summarize([t["ret_dec"] for t in trades_b if t["is_oos"]]),
                 "avg_hold": round(float(np.mean([t["hold"] for t in trades_b])), 1) if trades_b else 0.0,
@@ -514,10 +579,10 @@ def main():
         },
         "portfolios": {
             "conc4": {
-                "label": "4檔動態加碼 (25% / S級35%)",
-                "blend": calc_curve_stats(c_blend4, sim_dates, split_date),
-                "sleeve_a": calc_curve_stats(ca4_full, sim_dates, split_date),
-                "sleeve_b": calc_curve_stats(cb4_full, sim_dates, split_date),
+                "label": "嚴格4檔・2檔V2+2檔三買 (純B一次進出)",
+                "blend": calc_curve_stats(c_blend4, sim_dates, split_date, 1_000_000.0, trk_a4 + trk_b4),
+                "sleeve_a": calc_curve_stats(ca4_full, sim_dates, split_date, 1_000_000.0, trk_a4_full),
+                "sleeve_b": calc_curve_stats(cb4_full, sim_dates, split_date, 1_000_000.0, trk_b4_full),
                 "old_base": calc_curve_stats(c_old4, sim_dates, split_date),
                 "curves": {
                     "dates": sim_dates,
@@ -528,16 +593,16 @@ def main():
                 },
             },
             "std5": {
-                "label": "5檔均衡配置 (各20%)",
-                "blend": calc_curve_stats(c_blend5, sim_dates, split_date),
-                "sleeve_a": calc_curve_stats(ca5_full, sim_dates, split_date),
-                "sleeve_b": calc_curve_stats(cb5_full, sim_dates, split_date),
+                "label": "嚴格4檔・純纏論三買 (純B一次進出)",
+                "blend": calc_curve_stats(cb_pure4, sim_dates, split_date, 1_000_000.0, trk_b_pure4),
+                "sleeve_a": calc_curve_stats(ca_pure4, sim_dates, split_date, 1_000_000.0, trk_a4_full),
+                "sleeve_b": calc_curve_stats(cb_pure4, sim_dates, split_date, 1_000_000.0, trk_b_pure4),
                 "old_base": calc_curve_stats(c_old5, sim_dates, split_date),
                 "curves": {
                     "dates": sim_dates,
-                    "blend": [int(round(x)) for x in c_blend5],
-                    "sleeve_a": [int(round(x)) for x in ca5_full],
-                    "sleeve_b": [int(round(x)) for x in cb5_full],
+                    "blend": [int(round(x)) for x in cb_pure4],
+                    "sleeve_a": [int(round(x)) for x in ca_pure4],
+                    "sleeve_b": [int(round(x)) for x in cb_pure4],
                     "old_base": [int(round(x)) for x in c_old5],
                 },
             },
@@ -547,7 +612,7 @@ def main():
             "can_enter": bool(latest_br >= 45.0),
             "breadth_pct": latest_br,
             "fresh_signals": fresh_signals,
-            "pre_signals": sorted(pre_signals_raw, key=lambda x: x["rs20"], reverse=True)[:18],
+            "pre_signals": sorted(pre_signals_raw, key=lambda x: (0 if x["near_buy3"] else 1, -x["rs20"]))[:18],
         },
         "open_positions": open_positions,
         "trades": all_v2_trades,
@@ -557,11 +622,9 @@ def main():
     size_kb = OUT_FILE.stat().st_size / 1024.0
     print(f"Wrote {OUT_FILE} ({size_kb:.1f} KB)")
     print(f"Latest Date: {latest_dt} | Breadth: {latest_br}% | L2 Pool: {l2_count} stocks")
-    print(f"Conc4 Blend: {report['portfolios']['conc4']['blend']}")
-    print(f"Std5  Blend: {report['portfolios']['std5']['blend']}")
-    print(f"Sleeve A: {report['sleeves']['A']['all']} | OOS: {report['sleeves']['A']['oos']}")
-    print(f"Sleeve B: {report['sleeves']['B']['all']} | OOS: {report['sleeves']['B']['oos']}")
-    print(f"Open Positions: {len(open_positions)} | Total V2 Trades: {len(all_v2_trades)}")
+    print(f"Conc4 (2+2 Strict4 MTM): {report['portfolios']['conc4']['blend']}")
+    print(f"Pure Buy3 (Strict4 MTM): {report['portfolios']['std5']['blend']}")
+    print(f"Fresh Signals ({len(fresh_signals)}): {[(x['code'], x['name'], x['signal_type'], x['chase_label'], x['rs20']) for x in fresh_signals]}")
 
 
 if __name__ == "__main__":
