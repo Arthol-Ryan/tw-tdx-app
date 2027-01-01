@@ -12,15 +12,15 @@ on:
         required: false
         default: '2026-11-22'
       auto_batch:
-        description: '每批處理交易日數（預設 110；設 0 表示一次跑完指定起迄日）'
+        description: '每批處理交易日數（預設 90；設 0 表示一次跑完指定起迄日）'
         required: false
-        default: '110'
+        default: '90'
       sleep_sec:
         description: '每組 API 間隔秒數（預設 0.65）'
         required: false
         default: '0.65'
   schedule:
-    # 與集保排程（:10）錯開，每 2 小時 :40 跑 1 批（110 個交易日 ≈ 12 分鐘，7 批內全市場補完）
+    # 與集保排程（:10）錯開，每 2 小時 :40 跑 1 批（90 個交易日 ≈ 20~25 分鐘，9 批內全市場補完）
     - cron: '40 */2 * * *'
 
 concurrency:
@@ -33,11 +33,11 @@ permissions:
 jobs:
   backfill-inst:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -47,7 +47,7 @@ jobs:
         env:
           START_DATE: ${{ github.event.inputs.start_date || '2023-09-01' }}
           END_DATE: ${{ github.event.inputs.end_date || '2026-11-22' }}
-          AUTO_BATCH: ${{ github.event.inputs.auto_batch || '110' }}
+          AUTO_BATCH: ${{ github.event.inputs.auto_batch || '90' }}
           SLEEP_SEC: ${{ github.event.inputs.sleep_sec || '0.65' }}
         run: |
           python3 scripts/backfill_all_daily_bulk.py \
@@ -59,10 +59,11 @@ jobs:
             --skip-daytrade
       - name: Commit & push updated stock JSONs
         run: |
-          if [ -n "$(git status --porcelain docs/data/stocks docs/data/inst_bulk_state.json)" ]; then
+          if [ -n "$(git status --porcelain docs/data/stocks docs/data/inst_bulk_state.json 2>/dev/null || true)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/data/stocks docs/data/inst_bulk_state.json
+            git add docs/data/stocks
+            [ -f docs/data/inst_bulk_state.json ] && git add docs/data/inst_bulk_state.json || true
             git commit -m "data: backfill historical institutional, foreignPct & margin (full market)"
             git pull --rebase --autostash origin main
             git push origin main
