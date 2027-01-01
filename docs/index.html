@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>台股通達信 Mobile｜獨立主副圖指標・三類公式編譯・資訊中心</title>
-  <link rel="stylesheet" href="assets/app.min.css?v=20270101b">
+  <link rel="stylesheet" href="assets/app.min.css?v=20270101c">
 </head>
 <body>
   <div class="app-shell">
@@ -689,6 +689,7 @@
               </div>
 
               <!-- 實盤持倉清單 -->
+              <div id="v2RiskGuardBar" style="display:flex;flex-direction:column;gap:4px;"></div>
               <div id="v2MyOpenList" style="display:flex;flex-direction:column;gap:6px;"></div>
 
               <!-- 已平倉實戰紀錄（有紀錄時顯示） -->
@@ -1219,7 +1220,7 @@
       <div class="search-modal-list" id="searchModalList"></div>
     </div>
   </div>
-<script src="assets/app-core.min.js?v=20270101b"></script>
+<script src="assets/app-core.min.js?v=20270101c"></script>
   <div class="bz-modal-bg" id="snapLimitModal">
     <div class="bz-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1352,7 +1353,7 @@
     </div>
   </div>
 
-  <script src="assets/home-boards.min.js?v=20270101b" defer></script>
+  <script src="assets/home-boards.min.js?v=20270101c" defer></script>
 
 
   
@@ -1382,7 +1383,7 @@
   
 
 
-  <script src="assets/txf-night.min.js?v=20270101b" defer></script>
+  <script src="assets/txf-night.min.js?v=20270101c" defer></script>
 
 
   <!-- 詳情彈窗 7：全市場重大訊息詳情 -->
@@ -1411,7 +1412,7 @@
 
   <script>
     (function() {
-      const V = '20270101b';
+      const V = '20270101c';
       const loaded = {};
       function loadScriptOnce(key, url) {
         if (loaded[key]) return loaded[key];
@@ -1424,8 +1425,6 @@
         });
         return loaded[key];
       }
-
-      // Lazy-load 指標選股 (ind-screener.min.js)
       window.ensureIndScreenerLoaded = function() {
         loadScriptOnce('ind', 'assets/ind-screener.min.js').then(() => {
           if (typeof window.ensureIndScreenerLoaded === 'function' && !window.ensureIndScreenerLoaded._isStub) {
@@ -1434,11 +1433,7 @@
         }).catch(() => {});
       };
       window.ensureIndScreenerLoaded._isStub = true;
-
-      // Lazy-load AI週報 & 個股分析彈窗 (ai-weekly.min.js)
-      function ensureAiWeekly() {
-        return loadScriptOnce('weekly', 'assets/ai-weekly.min.js');
-      }
+      function ensureAiWeekly() { return loadScriptOnce('weekly', 'assets/ai-weekly.min.js'); }
       window.openStockAnalysisModal = function(code) {
         ensureAiWeekly().then(() => {
           if (typeof window.openStockAnalysisModal === 'function' && !window.openStockAnalysisModal._isStub) {
@@ -1447,28 +1442,21 @@
         }).catch(() => {});
       };
       window.openStockAnalysisModal._isStub = true;
-
       window.refreshAiPicksLive = function() {
         if (loaded['weekly'] && typeof window.refreshAiPicksLive === 'function' && !window.refreshAiPicksLive._isStub) {
           window.refreshAiPicksLive();
         }
       };
       window.refreshAiPicksLive._isStub = true;
-
-      // Hook early clicks on 自選/AI週報 subtabs & top 分析 button before ai-weekly.min.js loads
       document.addEventListener('click', (e) => {
         const wlBtn = e.target && e.target.closest && e.target.closest('#wlSubTabs [data-wlview="weekly"]');
-        if (wlBtn && !loaded['weekly']) {
-          ensureAiWeekly().then(() => { wlBtn.click(); });
-        }
+        if (wlBtn && !loaded['weekly']) { ensureAiWeekly().then(() => { wlBtn.click(); }); }
         const anBtn = e.target && e.target.closest && e.target.closest('#topAnalyzeBtn');
         if (anBtn && !loaded['weekly']) {
           const c = anBtn.dataset.code || (typeof currentCode !== 'undefined' ? currentCode : '');
           if (c) window.openStockAnalysisModal(c);
         }
       }, true);
-
-      // Register PWA Service Worker (cache static shell/assets, always live for data/*.json)
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js?v=' + V).catch(() => {});

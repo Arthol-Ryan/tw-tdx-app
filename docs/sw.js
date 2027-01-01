@@ -1,11 +1,11 @@
-const CACHE_NAME = 'tw-tdx-shell-20270101b';
+const CACHE_NAME = 'tw-tdx-shell-20270101c';
 const SHELL_URLS = [
   './',
   './index.html',
-  './assets/app.min.css?v=20270101b',
-  './assets/app-core.min.js?v=20270101b',
-  './assets/home-boards.min.js?v=20270101b',
-  './assets/txf-night.min.js?v=20270101b'
+  './assets/app.min.css?v=20270101c',
+  './assets/app-core.min.js?v=20270101c',
+  './assets/home-boards.min.js?v=20270101c',
+  './assets/txf-night.min.js?v=20270101c'
 ];
 
 self.addEventListener('install', (event) => {
