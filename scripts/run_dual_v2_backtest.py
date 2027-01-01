@@ -21,6 +21,18 @@ A2 = 1.0 / 21.0 + 1.0 / 500.0
 A3 = 1.0 / 60.0 + 1.0 / 500.0
 COST_RT = 0.0058
 
+# 修正上游 Big5 罕見字（碁/恒/資訊等）轉碼亂碼
+NAME_FIX_MAP = {
+    "2353": "宏碁",
+    "3046": "建碁",
+    "6174": "安碁",
+    "6690": "安碁資訊",
+    "6811": "宏碁資訊",
+    "8077": "洛碁",
+    "8111": "立碁",
+    "8349": "恒耀",
+}
+
 
 def dma_ratio(jj, w, a):
     n = len(jj)
@@ -364,7 +376,7 @@ def main():
         if valid_l2 < 25:
             continue
         l2_count += 1
-        name = str(s.get("name") or code)
+        name = NAME_FIX_MAP.get(code, str(s.get("name") or code))
         n = len(bars)
         o = np.array([float(b.get("open") or b.get("close") or 0) for b in bars], dtype=np.float64)
         h = np.array([float(b.get("high") or b.get("close") or 0) for b in bars], dtype=np.float64)
@@ -501,8 +513,10 @@ def main():
         ep = float(t["ep"])
         xp = float(t["xp"])
         drift = (xp / ep - 1.0) * 100.0 if ep > 0 else 0.0
-        if drift <= 3.0:
+        if -2.5 <= drift <= 3.0:
             chase_status, chase_label = "fresh", "🟢 可直接布局"
+        elif drift < -2.5:
+            chase_status, chase_label = "watch", "🟡 轉弱觀望"
         elif drift <= 6.0:
             chase_status, chase_label = "watch", "🟡 等小回測進"
         else:
