@@ -1056,7 +1056,7 @@
     #ohlcHud { padding: 2px 6px !important; font-size: 0.63rem !important; line-height: 1.18 !important; gap: 1px 6px !important; }
     #chartLegend { font-size: 0.61rem !important; line-height: 1.18 !important; gap: 1px 6px !important; margin-bottom: 2px !important; }
 
-    /* Polished dark-mode 選股公式 / 維加斯通道 & 公式編譯 */
+    /* Polished dark-mode 選股公式 / 維佳斯通道 & 公式編譯 */
     .sf-subtabs {
       display: grid !important; grid-template-columns: repeat(3, 1fr) !important;
       gap: 8px !important; margin-bottom: 8px !important;
@@ -1791,7 +1791,7 @@
     }
 
   
-/* 選股頁三欄並排（左：維加斯 / 中：天眼 / 右：自定義） */
+/* 選股頁三欄並排（左：維佳斯 / 中：天眼 / 右：自定義） */
 #panelScreener .sf-three-col-row {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -3773,7 +3773,7 @@
         <button class="tf-btn" id="subPresetTrigger" type="button" title="一鍵切換副圖群組">副圖▾</button>
         <div class="tf-dd-menu" id="subPresetMenu" style="min-width:225px;left:auto;right:0;"></div>
       </div>
-      <select id="vegasCompactSelect" title="維加斯買賣點顯示" style="">
+      <select id="vegasCompactSelect" title="維佳斯買賣點顯示" style="">
         <option value="off">關</option>
         <option value="v21">V2.1</option>
         <option value="v4l">V4左</option>
@@ -4253,10 +4253,10 @@
           <button class="sf-sub-btn" data-sf="panelFormula" type="button">公式編譯</button>
         </div>
         <div class="sf-three-col-row">
-          <!-- 左：維加斯（黃橘色） -->
+          <!-- 左：維佳斯（黃橘色） -->
           <div class="scheme-box sf-card sf-card-vegas">
             <div class="sf-card-hdr">
-              <span class="sf-card-sub" style="color:#facc15;">⚡ 維加斯</span>
+              <span class="sf-card-sub" style="color:#facc15;">⚡ 維佳斯</span>
             </div>
             <div class="vs-filter-row">
               <select id="vegasScrScheme">
@@ -4439,9 +4439,9 @@
                   <button type="button" class="home-mini-btn" id="v2LivePollBtn" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">⚡ 即時報價</button>
                 </div>
               </div>
-              <div id="v2LiveStatusBar" style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;">
-                <span>目前顯示：盤後收盤價（點「⚡ 即時報價」抓取盤中最新價）</span>
-                <span>尾盤 13:10 決策最準</span>
+              <div id="v2LiveStatusBar" style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span style="white-space:nowrap;">盤後收盤價（點 ⚡ 抓即時）</span>
+                <span style="white-space:nowrap;color:#cbd5e1;">尾盤 13:10 決策最準</span>
               </div>
               <div id="v2ActionList" style="display:flex;flex-direction:column;gap:6px;">
                 <div style="font-size:0.72rem;color:var(--muted);text-align:center;padding:8px 0;">載入最新訊號中…</div>
@@ -4854,7 +4854,7 @@
           </button>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #243246;background:linear-gradient(180deg,#111a28,#0b111c);color:#f1f5f9;">
             <div>
-              <div style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 維加斯買賣點顯示</div>
+              <div style="font-size:0.84rem;font-weight:800;color:#facc15;">⚡ 維佳斯買賣點顯示</div>
               <div style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">在日K圖上疊加買進／賣出訊號標記</div>
             </div>
             <select id="pVegasScheme" style="background:#070d18;color:#facc15;border:1px solid #334155;border-radius:7px;padding:5px 8px;font-size:0.76rem;font-weight:700;flex-shrink:0;">
@@ -5318,7 +5318,7 @@
       screen: [
         {
           id: 's_vegas_kdj',
-          name: '維加斯多頭＋KDJ轉強選股',
+          name: '維佳斯多頭＋KDJ轉強選股',
           code: '// 選股方案：最後必須有 FILTER（或 BUY）輸出布林條件\nE12 := EMA(C, 12);\nE144 := EMA(C, 144);\nE576 := EMA(C, 576);\nFILTER: C > E144 AND E12 > E144 AND C > E576 AND MACD_HIST(C) > 0;'
         },
         {
@@ -5444,7 +5444,7 @@
             id: `${m.code}_n4`, time: '2026-12-03 11:05', source: '鉅亨網', senti: 'neg', sentiLabel: '提醒',
             title: `國際總經變數猶存，分析師提醒留意${m.sector}短線漲多震盪風險`,
             summary: `外資期現貨操作偏短線，建議搭配停損與技術指標控管部位。`,
-            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或維加斯通道（EMA144/169）作為波段防守參考，避免追高。`
+            body: `隨著年底作帳與國際利率政策動向受矚目，分析師提醒短線乖離過大或 KDJ 進入 80 以上超買區之個股容易出現獲利了結賣壓。\n\n操作上建議以月線或維佳斯通道（EMA144/169）作為波段防守參考，避免追高。`
           }
         ];
 
@@ -5880,7 +5880,7 @@
     }
 
     // =====================================================
-    // 2C. 維加斯通道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
+    // 2C. 維佳斯通道三大策略引擎（V2.1 經典回踩 / V4 偏左側 / V4 偏右側）
     //     使用日還原線 + EMA12/36/42.5/144/169/576 + 纏論分型/背馳
     //     + MACD(10,20,7) + KDJ(9,3,3) + BOLL(20,2) + VolRatio(1.2)
     // =====================================================
@@ -6450,7 +6450,7 @@
       const ch = computeTianyanChipSeries(stock, allBars, true);
       const ty = computeTianyanSeries(allBars, true);
 
-      // 維加斯 EMA12 & EMA36（短中線多頭排列與多空防線）
+      // 維佳斯 EMA12 & EMA36（短中線多頭排列與多空防線）
       const ema12 = new Array(n).fill(null);
       const ema36 = new Array(n).fill(null);
       const k12 = 2 / 13, k36 = 2 / 37;
@@ -6817,7 +6817,7 @@
             <span style="color:#cbd5e1;">${h.sig.reason}</span>
           </div>
         </div>`;
-      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發維加斯訊號的個股</div>';
+      }).join('') : '<div style="text-align:center;color:var(--muted);padding:26px;background:var(--surface);border-radius:10px;border:1px solid var(--border);">目前篩選條件下無觸發維佳斯訊號的個股</div>';
 
       listEl.querySelectorAll('.screen-card').forEach(c => {
         c.addEventListener('click', () => {
@@ -7528,8 +7528,8 @@
       const isFsSub = target.startsWith('fs');
       const items = isMain
         ? [
-            { id: 'builtin_vegas', name: '維佳斯通道 8EMA' },
-            { id: 'builtin_cost_ma', name: '資金成本線 (扣當沖·對數防爆量)' },
+            { id: 'builtin_vegas', name: '維佳斯通道' },
+            { id: 'builtin_cost_ma', name: '資金成本線' },
             { id: 'builtin_boll', name: 'BOLL 布林通道' },
             { id: 'builtin_ma', name: '經典均線 MA' },
             { id: 'builtin_sar', name: 'SAR 拋物線' },
@@ -7537,32 +7537,32 @@
           ]
         : (isFsSub
           ? [
-              { id: 'VOL', name: 'VOL 成交量' },
+              { id: 'VOL', name: '總成交量' },
               { id: 'FS_FLOW', name: '分時資金流 (紫全+藍大戶)' },
               { id: 'MACD', name: 'MACD' },
               { id: 'KDJ', name: 'KDJ' },
-              { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+              { id: 'SKDJ', name: 'SKDJ' },
               { id: 'RSI', name: 'RSI' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]
           : [
-              { id: 'VOL', name: 'VOL 成交量' },
-              { id: 'VOL_STACK', name: '成交量（淨量+當沖）' },
-              { id: 'NET_VOL', name: '成交額（淨額+當沖）' },
+              { id: 'VOL', name: '總成交量' },
+              { id: 'VOL_STACK', name: '淨成交量' },
+              { id: 'NET_VOL', name: '淨成交額' },
               { id: 'MACD', name: 'MACD' },
               { id: 'KDJ', name: 'KDJ' },
-              { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+              { id: 'SKDJ', name: 'SKDJ' },
               { id: 'RSI', name: 'RSI' },
-              { id: 'BIG', name: '大戶持股%' },
-              { id: 'SMALL', name: '散戶持股%' },
+              { id: 'BIG', name: '大戶持股' },
+              { id: 'SMALL', name: '散戶持股' },
               { id: 'INST', name: '三大法人' },
-              { id: 'INST_BIG', name: '法人大戶合流 (集保+三大法人)' },
-              { id: 'MARGIN', name: '融資 (增減+餘額)' },
-              { id: 'SHORT', name: '融券 (增減+餘額)' },
-              { id: 'SM_RATIO', name: '資券比 (%)' },
-              { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (V2突破+纏論三買 · 純B倉)' },
-              { id: 'TIANYAN_NETDT', name: '天眼扣沖 (留倉加權L2+均20)' },
-              { id: 'TIANYAN_CHIP', name: '天眼籌碼 (自由流通淨換手DMA)' },
+              { id: 'INST_BIG', name: '法人大戶' },
+              { id: 'MARGIN', name: '融資' },
+              { id: 'SHORT', name: '融券' },
+              { id: 'SM_RATIO', name: '資券比' },
+              { id: 'DUAL_V2', name: '⚡ 雙引擎V2' },
+              { id: 'TIANYAN_NETDT', name: '天眼扣沖' },
+              { id: 'TIANYAN_CHIP', name: '天眼籌碼' },
               ...formulaLib.sub.map(f => ({ id: f.id, name: '★ ' + f.name }))
             ]);
       const curVal = isMain ? mainIndId : (isFsSub ? fsSubSlots[Number(target.replace('fs', ''))] : subSlots[Number(target.replace('sub', ''))]);
@@ -10061,7 +10061,7 @@
         ctx.textAlign = 'left';
       }
 
-      // 維加斯通道方案疊加線與買賣訊號標記（日K）
+      // 維佳斯通道方案疊加線與買賣訊號標記（日K）
       if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
         const veg = computeVegasSignals(allBars, activeVegasScheme);
         if (veg.emas) {
@@ -10207,7 +10207,7 @@
       const renderSubSlot = (slotType, top, h, slotIdx) => {
         _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
-          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (stock && stock.code === 'TXF') ? '口' : ((stock && (stock.isIndex || stock.code === 'TAIEX' || stock.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
+          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (s && s.code === 'TXF') ? '口' : ((s && (s.isIndex || s.code === 'TAIEX' || s.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '總成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
           bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
@@ -10254,10 +10254,17 @@
           const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
           const _visP = _parts.slice(startIdx, endIdx);
           const _fmtV = isAmtMode ? _fmtTurn : _fmtLots;
+          const _calcMa = (win) => {
+            if (gIdx < 0) return 0;
+            const stI = Math.max(0, gIdx - win + 1);
+            let sm = 0; for (let k = stI; k <= gIdx; k++) sm += (_parts[k] ? _parts[k].net : 0);
+            return sm / Math.max(1, gIdx - stI + 1);
+          };
+          const _m5v = _calcMa(5), _m20v = _calcMa(20);
           drawSubHeader(
             top,
-            isAmtMode ? '成交額' : '成交量',
-            `總:${_fmtV(_cur.tot)}  淨:${_fmtV(_cur.net)}  當沖:${_fmtV(_cur.dt)}(${_cur.pct.toFixed(1)}%)`
+            isAmtMode ? '淨成交額' : '淨成交量',
+            `總:${_fmtV(_cur.tot)} 淨:${_fmtV(_cur.net)} 沖:${_cur.pct.toFixed(0)}% M5:${_fmtV(_m5v)} M20:${_fmtV(_m20v)}`
           );
           const maxA = Math.max(1, ..._visP.map(x => x.tot));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace';
@@ -11377,7 +11384,7 @@
         ctx.textAlign = 'left';
       }
 
-      // 維加斯通道方案疊加線與買賣訊號標記（日K）
+      // 維佳斯通道方案疊加線與買賣訊號標記（日K）
       if (activeVegasScheme !== 'off' && currentTf === '1d' && !s.isSector) {
         const veg = computeVegasSignals(allBars, activeVegasScheme);
         if (veg.emas) {
@@ -11523,7 +11530,7 @@
       const renderSubSlot = (slotType, top, h, slotIdx) => {
         _curSlotIdx = slotIdx;
         if (slotType === 'VOL') {
-          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (stock && (stock.isIndex || stock.code === 'TAIEX' || stock.code === 'TPEX')) ? '億' : '張'; drawSubHeader(top, '成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
+          { const _fNum = n => Math.round(Number(n) || 0).toLocaleString('en-US'); const _gi = (typeof gIdx === 'number') ? gIdx : (startIdx + idx); const _v5 = (bi && bi.volMa5) ? bi.volMa5 : []; const _v10 = (bi && bi.volMa10) ? bi.volMa10 : []; const _v20 = (bi && bi.volMa20) ? bi.volMa20 : []; const _v5c = Number(_v5[_gi] || 0), _v5p = Number(_v5[Math.max(0, _gi - 1)] || 0); const _v10c = Number(_v10[_gi] || 0), _v10p = Number(_v10[Math.max(0, _gi - 1)] || 0); const _v20c = Number(_v20[_gi] || 0), _v20p = Number(_v20[Math.max(0, _gi - 1)] || 0); const _vol = Number((hb && hb.volume) || 0); const _vUnit = (s && s.code === 'TXF') ? '口' : ((s && (s.isIndex || s.code === 'TAIEX' || s.code === 'TPEX')) ? '億' : '張'); drawSubHeader(top, '總成交量', `${_fNum(_vol)}${_vUnit}${_vol >= _v5c ? '↑' : '↓'}  M5:${_fNum(_v5c)}${_v5c >= _v5p ? '↑' : '↓'}  M10:${_fNum(_v10c)}${_v10c >= _v10p ? '↑' : '↓'}  M20:${_fNum(_v20c)}${_v20c >= _v20p ? '↑' : '↓'}`); }
           const maxV = Math.max(1, ...bars.map(b => b.volume || 0));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(Math.round(maxV).toLocaleString('en-US'), W - padR + 4, top + 9);
           bars.forEach((b, i) => { ctx.fillStyle = b.close >= b.open ? '#f23645' : '#00d2d3'; const hb2 = (b.volume / maxV) * (h - 3); ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(1, hb2)); });
@@ -11570,10 +11577,17 @@
           const _cur = _parts[gIdx] || { tot: 0, net: 0, dt: 0, pct: 0 };
           const _visP = _parts.slice(startIdx, endIdx);
           const _fmtV = isAmtMode ? _fmtTurn : _fmtLots;
+          const _calcMa = (win) => {
+            if (gIdx < 0) return 0;
+            const stI = Math.max(0, gIdx - win + 1);
+            let sm = 0; for (let k = stI; k <= gIdx; k++) sm += (_parts[k] ? _parts[k].net : 0);
+            return sm / Math.max(1, gIdx - stI + 1);
+          };
+          const _m5v = _calcMa(5), _m20v = _calcMa(20);
           drawSubHeader(
             top,
-            isAmtMode ? '成交額' : '成交量',
-            `總:${_fmtV(_cur.tot)}  淨:${_fmtV(_cur.net)}  當沖:${_fmtV(_cur.dt)}(${_cur.pct.toFixed(1)}%)`
+            isAmtMode ? '淨成交額' : '淨成交量',
+            `總:${_fmtV(_cur.tot)} 淨:${_fmtV(_cur.net)} 沖:${_cur.pct.toFixed(0)}% M5:${_fmtV(_m5v)} M20:${_fmtV(_m20v)}`
           );
           const maxA = Math.max(1, ..._visP.map(x => x.tot));
           ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace';
@@ -12120,10 +12134,11 @@
             let mn = Math.min(...valid), mx = Math.max(...valid), pad = Math.max(1.2, (mx - mn) * 0.2);
             mn = Math.max(0, mn - pad); mx += pad;
             ctx.fillStyle = '#58a6ff'; ctx.font = '9px monospace'; ctx.fillText(mx.toFixed(1), W - padR + 4, top + 9); ctx.fillText(mn.toFixed(1), W - padR + 4, top + h);
-            let prevV = null;
+            let prevV = null, weekUp = true;
             arr.forEach((v, i) => {
               if (v == null || !Number.isFinite(v)) return;
-              ctx.fillStyle = v >= (prevV != null ? prevV : v) ? '#b91c48' : '#15803d';
+              if (prevV != null && Math.abs(v - prevV) > 1e-6) weekUp = v > prevV;
+              ctx.fillStyle = weekUp ? '#b91c48' : '#15803d';
               const hb2 = ((v - mn) / (mx - mn || 1)) * (h - 3);
               ctx.fillRect(xB(i) - cw / 2, top + h - hb2, cw, Math.max(2, hb2));
               prevV = v;
@@ -15201,21 +15216,21 @@
 
     function getAllSubIndChoices() {
       return [
-        { id: 'VOL', name: 'VOL 成交量' },
-        { id: 'VOL_STACK', name: '成交量（淨量+當沖）' },
-        { id: 'NET_VOL', name: '成交額（淨額+當沖）' },
+        { id: 'VOL', name: '總成交量' },
+        { id: 'VOL_STACK', name: '淨成交量' },
+        { id: 'NET_VOL', name: '淨成交額' },
         { id: 'MACD', name: 'MACD' },
         { id: 'KDJ', name: 'KDJ' },
-        { id: 'SKDJ', name: 'SKDJ 慢速隨機' },
+        { id: 'SKDJ', name: 'SKDJ' },
         { id: 'RSI', name: 'RSI' },
-        { id: 'BIG', name: '大戶持股%' },
-        { id: 'SMALL', name: '散戶持股%' },
+        { id: 'BIG', name: '大戶持股' },
+        { id: 'SMALL', name: '散戶持股' },
         { id: 'INST', name: '三大法人' },
-        { id: 'INST_BIG', name: '法人大戶合流 (集保+三大法人)' },
-        { id: 'MARGIN', name: '融資 (增減+餘額)' },
-        { id: 'SHORT', name: '融券 (增減+餘額)' },
-        { id: 'SM_RATIO', name: '資券比 (%)' },
-        { id: 'DUAL_V2', name: '⚡ 雙引擎V2 (V2突破+纏論三買 · 純B倉)' },
+        { id: 'INST_BIG', name: '法人大戶' },
+        { id: 'MARGIN', name: '融資' },
+        { id: 'SHORT', name: '融券' },
+        { id: 'SM_RATIO', name: '資券比' },
+        { id: 'DUAL_V2', name: '⚡ 雙引擎V2' },
         { id: 'TIANYAN_NETDT', name: '天眼扣沖' },
         { id: 'TIANYAN_CHIP', name: '天眼籌碼' },
         ...((typeof formulaLib !== 'undefined' && formulaLib && Array.isArray(formulaLib.sub))
@@ -15687,12 +15702,12 @@
         btn.addEventListener('click', () => {
           setVegasScheme(btn.dataset.vs);
           if (btn.dataset.vs !== 'off' && currentTf !== '1d') {
-            showToast('維加斯買賣訊號將於日K圖顯示');
+            showToast('維佳斯買賣訊號將於日K圖顯示');
           }
         });
       });
       const execVegasBtn = document.getElementById('execVegasBtn');
-      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('維加斯掃描完成'); });
+      if (execVegasBtn) execVegasBtn.addEventListener('click', () => { executeVegasScreener(); showToast('維佳斯掃描完成'); });
       const execTyBtn = document.getElementById('execTyBtn');
       if (execTyBtn) execTyBtn.addEventListener('click', () => { executeTianyanScreener(); showToast('天眼選股掃描完成'); });
       ['tyScrMode', 'tyScrMinDays'].forEach(id => {
@@ -16756,7 +16771,7 @@
       if (!dd) return;
       const curVal = target === 'main' ? mainIndId : (subSlots[parseInt(target.replace('sub', ''), 10)] || 'VOL');
       const items = target === 'main'
-        ? [['builtin_vegas', '維加斯通道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
+        ? [['builtin_vegas', '維佳斯通道 EMA'], ['builtin_ma', '均線 MA'], ['builtin_boll', '布林軌道 BOLL'], ['builtin_sar', '拋物線 SAR'], ...customFormulas.filter(f => f.scope === 'main').map(f => [f.id, f.name])]
         : [['VOL', '成交量 VOL'], ['MACD', 'MACD'], ['KDJ', 'KDJ'], ['SKDJ', 'SKDJ'], ['RSI', 'RSI'], ...customFormulas.filter(f => f.scope !== 'main').map(f => [f.id, f.name])];
       dd.innerHTML = items.map(([id, nm]) => `<button type="button" data-sind="${id}" class="${curVal === id ? 'active' : ''}">${nm}</button>`).join('');
       dd.style.display = 'flex';
@@ -16954,7 +16969,7 @@
         }
       };
 
-      const mainLbl = mainIndId === 'builtin_vegas' ? '維加斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
+      const mainLbl = mainIndId === 'builtin_vegas' ? '維佳斯▾' : (mainIndId === 'builtin_boll' ? 'BOLL▾' : (mainIndId === 'builtin_sar' ? 'SAR▾' : (mainIndId === 'builtin_ma' ? 'MA▾' : '公式▾')));
       drawBadgeWithLegend('main', mainLbl, 2, mainLegendParts);
 
       const renderSub = (id, yTop, sH, slotIdx) => {
@@ -17669,7 +17684,7 @@
       [
         { v: 0, col: 'rgba(148,163,184,0.35)', dash: [2, 2], lbl: '0%' },
         { v: 5, col: 'rgba(34,197,94,0.55)', dash: [3, 2], lbl: '+5%' },
-        { v: 8, col: 'rgba(250,204,21,0.55)', dash: [3, 2], lbl: '+8%' }
+        { v: 8, col: 'rgba(250,204,21,0.72)', dash: [3, 2], lbl: '+8%S' }
       ].forEach(rf => {
         if (rf.v < rMin || rf.v > rMax) return;
         const yy = yR(rf.v);
@@ -17779,7 +17794,52 @@
           <path d="${pathOf(cv.blend)}" fill="none" stroke="#facc15" stroke-width="2.2"/>
           <text x="${PL}" y="${H - 5}" fill="#64748b" font-size="8">${dates[0].slice(5)}</text>
           <text x="${(W - PR)}" y="${H - 5}" fill="#64748b" font-size="8" text-anchor="end">${dates[n - 1].slice(5)}</text>
-        </svg>`;
+          <g id="v2EqCursor" style="display:none;">
+            <line id="v2EqCursorLine" x1="0" y1="${PT}" x2="0" y2="${H - PB}" stroke="rgba(255,255,255,0.65)" stroke-width="1" stroke-dasharray="2,2"/>
+            <circle id="v2EqDotBlend" cx="0" cy="0" r="3.2" fill="#facc15" stroke="#0f172a" stroke-width="1.2"/>
+            <circle id="v2EqDotA" cx="0" cy="0" r="2.4" fill="#38bdf8"/>
+            <circle id="v2EqDotB" cx="0" cy="0" r="2.4" fill="#c084fc"/>
+          </g>
+        </svg>
+        <div id="v2EqReadout" style="font-size:0.64rem;color:#94a3b8;text-align:center;margin-top:3px;min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">長按或滑動曲線可查看每日淨值</div>`;
+
+      const svgEl = el.querySelector('svg');
+      const curG = el.querySelector('#v2EqCursor');
+      const curL = el.querySelector('#v2EqCursorLine');
+      const dotBl = el.querySelector('#v2EqDotBlend');
+      const dotA = el.querySelector('#v2EqDotA');
+      const dotB = el.querySelector('#v2EqDotB');
+      const roEl = el.querySelector('#v2EqReadout');
+      if (svgEl && curG && roEl) {
+        const updateCursor = (clientX) => {
+          const rect = svgEl.getBoundingClientRect();
+          if (!rect.width) return;
+          const relX = ((clientX - rect.left) / rect.width) * W;
+          const t = Math.max(0, Math.min(1, (relX - PL) / Math.max(pw, 1)));
+          const idx = Math.round(t * (n - 1));
+          const xPos = gx(idx).toFixed(1);
+          curG.style.display = '';
+          curL.setAttribute('x1', xPos); curL.setAttribute('x2', xPos);
+          dotBl.setAttribute('cx', xPos); dotBl.setAttribute('cy', gy(cv.blend[idx]).toFixed(1));
+          dotA.setAttribute('cx', xPos); dotA.setAttribute('cy', gy(cv.sleeve_a[idx]).toFixed(1));
+          dotB.setAttribute('cx', xPos); dotB.setAttribute('cy', gy(cv.sleeve_b[idx]).toFixed(1));
+          const blW = (cv.blend[idx] / 10000).toFixed(1);
+          const blR = ((cv.blend[idx] / 1000000 - 1) * 100).toFixed(1);
+          const aW = (cv.sleeve_a[idx] / 10000).toFixed(1);
+          const bW = (cv.sleeve_b[idx] / 10000).toFixed(1);
+          roEl.innerHTML = `<b style="color:#fff;">${dates[idx]}</b> · <span style="color:#facc15;font-weight:800;">雙軌 ${blW}萬 (${Number(blR)>=0?'+':''}${blR}%)</span> · <span style="color:#38bdf8;">V2 ${aW}萬</span> · <span style="color:#c084fc;">三買 ${bW}萬</span>`;
+        };
+        const hideCursor = () => {
+          curG.style.display = 'none';
+          roEl.textContent = '長按或滑動曲線可查看每日淨值';
+        };
+        svgEl.style.touchAction = 'pan-y';
+        svgEl.addEventListener('pointerdown', (e) => { updateCursor(e.clientX); });
+        svgEl.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') updateCursor(e.clientX); else if (e.pointerType === 'mouse') updateCursor(e.clientX); });
+        svgEl.addEventListener('touchstart', (e) => { if (e.touches[0]) updateCursor(e.touches[0].clientX); }, { passive: true });
+        svgEl.addEventListener('touchmove', (e) => { if (e.touches[0]) { e.preventDefault(); updateCursor(e.touches[0].clientX); } }, { passive: false });
+        svgEl.addEventListener('mouseleave', hideCursor);
+      }
     }
 
     function renderV2BreadthChart(brObj) {
@@ -18402,11 +18462,11 @@
       const kpiEl = document.getElementById('v2MainKpi');
       if (kpiEl) {
         kpiEl.innerHTML = `
-          <div><div class="bz-sb-val" style="color:#fde047;">${v2FmtMoney(b.final_eq)}</div><div class="bz-sb-lbl">100萬期末</div></div>
-          <div><div class="bz-sb-val" style="color:#f87171;">${b.tot_ret >= 0 ? '+' : ''}${b.tot_ret}%</div><div class="bz-sb-lbl">總複利報酬</div></div>
-          <div><div class="bz-sb-val" style="color:#38bdf8;">${b.max_dd}%</div><div class="bz-sb-lbl">最大回撤</div></div>
-          <div><div class="bz-sb-val" style="color:#86efac;">${b.calmar}x</div><div class="bz-sb-lbl">收益/回撤</div></div>
-          <div><div class="bz-sb-val" style="color:${b.oos_ret >= 0 ? '#f87171' : '#4ade80'};">${b.oos_ret >= 0 ? '+' : ''}${b.oos_ret}%</div><div class="bz-sb-lbl">OOS實盤</div></div>
+          <div><div class="bz-sb-val" style="color:#fde047;font-size:0.86rem;white-space:nowrap;">${v2FmtMoney(b.final_eq)}</div><div class="bz-sb-lbl" style="white-space:nowrap;">100萬期末</div></div>
+          <div><div class="bz-sb-val" style="color:#f87171;font-size:0.86rem;white-space:nowrap;">${b.tot_ret >= 0 ? '+' : ''}${b.tot_ret}%</div><div class="bz-sb-lbl" style="white-space:nowrap;">總報酬</div></div>
+          <div><div class="bz-sb-val" style="color:#38bdf8;font-size:0.86rem;white-space:nowrap;">${b.max_dd}%</div><div class="bz-sb-lbl" style="white-space:nowrap;">最大回撤</div></div>
+          <div><div class="bz-sb-val" style="color:#86efac;font-size:0.86rem;white-space:nowrap;">${b.calmar}x</div><div class="bz-sb-lbl" style="white-space:nowrap;">收益/回撤</div></div>
+          <div><div class="bz-sb-val" style="color:${b.oos_ret >= 0 ? '#f87171' : '#4ade80'};font-size:0.86rem;white-space:nowrap;">${b.oos_ret >= 0 ? '+' : ''}${b.oos_ret}%</div><div class="bz-sb-lbl" style="white-space:nowrap;">OOS實盤</div></div>
         `;
       }
 
