@@ -22604,7 +22604,7 @@
             else if (typeof addToWatchlist === 'function') addToWatchlist(data.code);
             if (typeof renderHomeWatchlist === 'function') renderHomeWatchlist();
             if (typeof updateTopFavBtn === 'function') updateTopFavBtn();
-            renderAiPicks();
+            renderAiWeekly();
             renderModalContent(data, getLiveQuoteForCode(data.code, q.px));
           };
         }
@@ -22644,9 +22644,10 @@
         if (!c || c === 'TAIEX' || c === 'TPEX' || c.startsWith('SEC_') || c.startsWith('SEC:') || c.startsWith('SUB:')) return;
         activeModalCode = c;
 
-        // 1) Check curated AI Picks first
-        const curated = picksData && Array.isArray(picksData.picks)
-          ? picksData.picks.find(x => String(x.code) === c)
+        // 1) Check curated AI Weekly (翻倍黑馬＋V2排雷) first
+        if (!weeklyData) { try { await loadAiWeekly(); } catch (_) {} }
+        const curated = weeklyData && Array.isArray(weeklyData.picks)
+          ? weeklyData.picks.find(x => String(x.code) === c)
           : null;
         if (curated) {
           const m = curated.metrics || {};
@@ -22665,16 +22666,16 @@
             bull_case: curated.bull_case,
             bear_case: curated.bear_case,
             valuation_plan: curated.valuation_plan,
-            sourceLabel: `🎯 AI 精選深度研究（基準日 ${picksData.updated_date || ''}）`,
+            sourceLabel: `📅 AI週報三重視角深度研究（基準日 ${weeklyData.updated_date || ''}）`,
             kpis: [
-              { k: '本益比 PE', v: m.pe != null ? m.pe.toFixed(1) + 'x' : '-' },
-              { k: '淨值比 PB', v: m.pb != null ? m.pb.toFixed(2) + 'x' : '-' },
-              { k: '現金殖利率', v: m.dy != null ? m.dy.toFixed(1) + '%' : '-', col: '#fbbf24' },
+              { k: '本益比 PE', v: m.pe != null ? Number(m.pe).toFixed(1) + 'x' : '-' },
+              { k: '淨值比 PB', v: m.pb != null ? Number(m.pb).toFixed(2) + 'x' : '-' },
+              { k: '現金殖利率', v: m.dy != null ? Number(m.dy).toFixed(1) + '%' : '-', col: '#fbbf24' },
               { k: '營收 YoY', v: fmtSignPct(m.rev_yoy, 1), col: m.rev_yoy > 0 ? 'var(--up)' : (m.rev_yoy < 0 ? 'var(--down)' : '') },
               { k: 'EPS YoY', v: fmtSignPct(m.eps_yoy, 1), col: m.eps_yoy > 0 ? 'var(--up)' : (m.eps_yoy < 0 ? 'var(--down)' : '') },
-              { k: '毛利率', v: m.gm != null ? m.gm.toFixed(1) + '%' : '-' },
+              { k: '毛利率', v: m.gm != null ? Number(m.gm).toFixed(1) + '%' : '-' },
               { k: '投信／大戶', v: `連${m.trust_streak || 0}買/${m.tdcc_streak || 0}週`, col: '#7dd3fc' },
-              { k: '當沖比 / 距60低', v: `${m.dt_ratio != null ? m.dt_ratio.toFixed(0) + '%' : '-'} / ${m.dist_60low != null ? m.dist_60low.toFixed(0) + '%' : '-'}` },
+              { k: '當沖比 / 距60高', v: `${m.dt_ratio != null ? Number(m.dt_ratio).toFixed(0) + '%' : '-'} / ${m.dist_60high != null ? Number(m.dist_60high).toFixed(1) + '%' : (m.dist_60low != null ? '+' + Number(m.dist_60low).toFixed(0) + '%' : '-')}` },
             ]
           }, q);
           return;
