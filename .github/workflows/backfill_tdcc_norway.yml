@@ -1,0 +1,63 @@
+name: Backfill TDCC History (Norway Low-Rate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      priority:
+        description: '模式：watchlist（先抓自選13檔）或 auto（接續進度分批抓全市場）'
+        required: false
+        default: 'auto'
+      batch_size:
+        description: '每批處理檔數（預設 180，約 14 分鐘）'
+        required: false
+        default: '180'
+      delay_sec:
+        description: '每檔間隔秒數（預設 4.0）'
+        required: false
+        default: '4.0'
+      codes:
+        description: '指定股號（選填，逗號分隔）'
+        required: false
+        default: ''
+  schedule:
+    # 每日台灣時間 06:30 與 15:30 低頻分批自動補齊（每批約 180 檔）
+    - cron: '30 22 * * *'
+    - cron: '30 7 * * *'
+
+concurrency:
+  group: stocks-data-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run polite low-rate TDCC history backfill
+        env:
+          PRIORITY: ${{ github.event.inputs.priority || 'auto' }}
+          BATCH_SIZE: ${{ github.event.inputs.batch_size || '180' }}
+          DELAY_SEC: ${{ github.event.inputs.delay_sec || '4.0' }}
+          CODES: ${{ github.event.inputs.codes || '' }}
+        run: python3 scripts/backfill_tdcc_norway.py
+      - name: Commit & push updated stock JSONs
+        run: |
+          if [ -n "$(git status --porcelain docs/data/stocks docs/data/tdcc_norway_state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/data/stocks docs/data/tdcc_norway_state.json
+            git commit -m "data: backfill historical TDCC big-holder dispersion (norway low-rate)"
+            git pull --rebase --autostash origin main
+            git push origin main
+          else
+            echo "No new historical TDCC rows added."
+          fi
