@@ -4495,16 +4495,9 @@
                     <input id="v2InShares" type="number" step="100" value="1000" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.74rem;" />
                   </label>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                  <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">套用出場規則
-                    <select id="v2InSleeve" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;">
-                      <option value="B">純 B倉 · 一次進出大波段（推薦）</option>
-                      <option value="dual">雙倉 50/50 (A+B混搭)</option>
-                      <option value="A">純 A倉 · 高勝率 (+6%鎖1/3)</option>
-                    </select>
-                  </label>
+                <div>
                   <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">備註 (選填)
-                    <input id="v2InNote" type="text" placeholder="如 S級35%進場" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;" />
+                    <input id="v2InNote" type="text" placeholder="如 S級35%進場、V2突破或纏論三買" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;" />
                   </label>
                 </div>
                 <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px;">
@@ -4533,7 +4526,7 @@
             <div class="sim-card" style="gap:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                 <div style="display:flex;flex-direction:column;gap:1px;">
-                  <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V2 · 嚴格4檔純B倉實驗室</span>
+                  <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V2 · 嚴格4檔回測實驗室</span>
                   <span id="v2UpdatedAt" style="font-size:0.63rem;color:var(--muted);">載入中…</span>
                 </div>
                 <div id="simTopRightV2" style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
@@ -4542,7 +4535,7 @@
                 </div>
               </div>
               <div style="background:rgba(250,204,21,0.1);border:1px solid rgba(250,204,21,0.32);border-radius:8px;padding:6px 9px;font-size:0.69rem;color:#fef08a;line-height:1.45;">
-                <b>🔥 唯一實戰主方案：嚴格 4 檔（2檔 V2突破 ＋ 2檔 纏論三買）· 純 B 倉一次進出</b><br>
+                <b>🔥 唯一實戰主方案：嚴格 4 檔（2檔 V2突破 ＋ 2檔 纏論三買）· 一次進出</b><br>
                 <span style="color:#cbd5e1;font-size:0.64rem;">同天多檔亮燈時依 RS20 挑最強買進，上方為 4 檔實戰 24 筆真實逐日市價結算績效。</span>
               </div>
               <div class="bz-stats-banner" id="v2MainKpi" style="margin:0;">
@@ -4584,7 +4577,7 @@
               <div id="v2OpenList" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
             </div>
 
-            <!-- 4. 策略原理邏輯 + A/B 倉出場歸因（可切換/折疊） -->
+            <!-- 4. 策略原理邏輯 + 出場歸因（可切換/折疊） -->
             <div class="sim-card" style="gap:7px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 <span style="font-size:0.82rem;font-weight:800;color:#fff;">🧠 原理邏輯 & 出場歸因</span>
@@ -4593,7 +4586,7 @@
                   <button type="button" class="home-mini-btn" data-v2info="logic" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;">完整規則</button>
                 </div>
               </div>
-              <div id="v2AttrBody" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;"></div>
+              <div id="v2AttrBody" style="display:grid;grid-template-columns:1fr;gap:6px;"></div>
               <div id="v2LogicBody" style="display:none;flex-direction:column;gap:6px;font-size:0.71rem;line-height:1.5;color:#cbd5e1;">
                 <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:8px;padding:7px 9px;">
                   <div style="color:#fde047;font-weight:800;margin-bottom:3px;">① 進場四道濾網（零未來函數）</div>
@@ -4610,7 +4603,7 @@
                     <div>• 兩軌合計<b>嚴格 ≤ 4 檔</b>，依 RS20 挑最強。</div>
                   </div>
                   <div style="background:rgba(168,85,247,0.09);border:1px solid rgba(192,132,252,0.3);border-radius:8px;padding:7px 8px;">
-                    <div style="color:#d8b4fe;font-weight:800;margin-bottom:2px;">③ 純 B 倉一次進出（不拆單）</div>
+                    <div style="color:#d8b4fe;font-weight:800;margin-bottom:2px;">③ 一次進出（不拆單）</div>
                     <div>• 一次買滿，不減碼抱大波段</div>
                     <div>• 硬停損 <b>-12%</b>，賺 <b>+15%</b> 移保本 <b>+2%</b></div>
                     <div>• 破 <b>+35%</b> 後改守成本8鎖大浪</div>
@@ -4639,8 +4632,8 @@
               <div id="v2FilterBar" style="display:flex;flex-wrap:wrap;gap:4px;">
                 <button type="button" class="home-mini-btn active" data-v2flt="all" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">全部</button>
                 <button type="button" class="home-mini-btn" data-v2flt="port" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🎯 實盤成交</button>
-                <button type="button" class="home-mini-btn" data-v2flt="A" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">A倉(高勝率)</button>
-                <button type="button" class="home-mini-btn" data-v2flt="B" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">B倉(大波段)</button>
+                <button type="button" class="home-mini-btn" data-v2flt="A" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">⚡ V2突破</button>
+                <button type="button" class="home-mini-btn" data-v2flt="B" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🎯 纏論三買</button>
                 <button type="button" class="home-mini-btn" data-v2flt="win" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🏆 獲利</button>
                 <button type="button" class="home-mini-btn" data-v2flt="loss" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🩸 虧損</button>
                 <button type="button" class="home-mini-btn" data-v2flt="stier" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">⭐ S級加碼</button>
@@ -17545,11 +17538,11 @@
       }
       selectStock(code);
       switchTab('panelChart');
-      const slTag = sleeve === 'A' ? 'A倉' : (sleeve === 'B' ? 'B倉' : 'V2');
+      const slTag = sleeve === 'A' ? 'V2突破' : (sleeve === 'B' ? '纏論三買' : 'V2');
       showToast(`[${slTag}] ${code} ${name || ''}：${entryDate} 買 → ${exitDate}（${reason}）`, 4200);
     }
 
-    // ── ⚡ 雙引擎V2 K線專屬副圖引擎（RS20曲線 + 5道濾網 + AB雙倉買賣鎖利標記） ──
+    // ── ⚡ 雙引擎V2 K線專屬副圖引擎（RS20曲線 + 5道濾網 + B/S買賣標記） ──
     function computeDualV2Series(s, allBars, bigMin, smallMax) {
       const n = allBars.length;
       const cb = computeTianyanComboSeries(s, allBars, bigMin, smallMax, true);
@@ -17639,14 +17632,16 @@
         let evBuyTag = null, evBuyBg = '#f87171', evBuyCol = '#0f172a';
         let evExitTag = null;
 
-        // 純 B 倉一次進出（-12%硬停損 / +15%移保本+2% / +35%守成本8 / +30%回落15% / 連3日破成本21）
+        // 統一一次進出（-12%硬停損 / +15%移保本+2% / +35%守成本8 / +30%回落15% / 連3日破成本21）
+        let evDetail = '';
         if (posB === 0) {
           if (sig && (i - lastExB >= 5)) {
             posB = 1; epB = ci; pkB = ci; beB = false;
-            if (isV2Break && isBuy3) { evBuyTag = '共振'; evBuyBg = '#fb923c'; evBuyCol = '#0f172a'; }
-            else if (isBuy3) { evBuyTag = '三買'; evBuyBg = '#c084fc'; evBuyCol = '#0f172a'; }
-            else if (isSTier) { evBuyTag = 'S買'; evBuyBg = '#facc15'; evBuyCol = '#0f172a'; }
-            else { evBuyTag = 'V2買'; evBuyBg = '#f87171'; evBuyCol = '#0f172a'; }
+            evBuyTag = 'B'; evBuyBg = '#ef4444'; evBuyCol = '#ffffff';
+            if (isV2Break && isBuy3) evDetail = '買·共振';
+            else if (isBuy3) evDetail = '買·三買';
+            else if (isSTier) evDetail = '買·S級V2';
+            else evDetail = '買·V2突破';
           }
         } else {
           if (ci > pkB) pkB = ci;
@@ -17654,15 +17649,15 @@
           if (pkG >= 0.15) beB = true;
           const stopB = beB ? epB * 1.02 : epB * 0.88;
           const brk3 = i >= 2 && ci < c21[i] && Number(allBars[i - 1].close || 0) < c21[i - 1] && Number(allBars[i - 2].close || 0) < c21[i - 2];
-          if (ci <= stopB) { posB = 0; lastExB = i; evExitTag = beB ? '保本' : '停損'; }
-          else if (pkG >= 0.35 && ci < c8[i]) { posB = 0; lastExB = i; evExitTag = '破8賣'; }
-          else if (pkG >= 0.30 && dd >= 0.15) { posB = 0; lastExB = i; evExitTag = '停利'; }
-          else if (brk3) { posB = 0; lastExB = i; evExitTag = '破21'; }
+          if (ci <= stopB) { posB = 0; lastExB = i; evExitTag = 'S'; evDetail = beB ? '賣·保本' : '賣·停損'; }
+          else if (pkG >= 0.35 && ci < c8[i]) { posB = 0; lastExB = i; evExitTag = 'S'; evDetail = '賣·破成本8'; }
+          else if (pkG >= 0.30 && dd >= 0.15) { posB = 0; lastExB = i; evExitTag = 'S'; evDetail = '賣·移動停利'; }
+          else if (brk3) { posB = 0; lastExB = i; evExitTag = 'S'; evDetail = '賣·破成本21'; }
         }
 
         if (posB > 0) holdState[i] = beB ? 2 : 1;
-        if (evBuyTag) events[i] = { tag: evBuyTag, color: evBuyCol, bg: evBuyBg };
-        else if (evExitTag) events[i] = { tag: evExitTag, color: '#0f172a', bg: '#4ade80' };
+        if (evBuyTag) events[i] = { tag: evBuyTag, detail: evDetail, color: evBuyCol, bg: evBuyBg };
+        else if (evExitTag) events[i] = { tag: evExitTag, detail: evDetail, color: '#0f172a', bg: '#4ade80' };
       }
 
       return { validDays: cb.validDays, rs20, flags, events, holdState };
@@ -17670,15 +17665,16 @@
 
     function drawDualV2SubChart(ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax) {
       if (currentTf && currentTf.endsWith('m')) {
-        drawSubHeader(top, '⚡ 雙引擎V2', '日線波段專用（V2突破 + 纏論三買 · 純B倉）');
+        drawSubHeader(top, '⚡ 雙引擎V2', '日線波段專用（V2突破 + 纏論三買）');
         ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
-        ctx.fillText('請切至日線檢視 雙引擎V2（V2買/三買/共振、保本/破8賣/破21 與 RS20 強弱線）', padL + 8, top + h / 2 + 3);
+        ctx.fillText('請切至日線檢視 雙引擎V2（B/S 買賣點與 RS20 強弱線）', padL + 8, top + h / 2 + 3);
         return;
       }
       const d2 = computeDualV2Series(s, allBars, bigMin, smallMax);
       const fl = d2.flags[gIdx] || {};
       const rCur = d2.rs20[gIdx];
-      const stTxt = d2.holdState[gIdx] === 2 ? '已保本主升' : (d2.holdState[gIdx] === 1 ? '純B持倉中' : '觀望');
+      const evCur = d2.events[gIdx];
+      const stTxt = evCur && evCur.detail ? evCur.detail : (d2.holdState[gIdx] === 2 ? '已保本' : (d2.holdState[gIdx] === 1 ? '持倉中' : '觀望'));
       const brTxt = fl.brVal !== null && fl.brVal !== undefined ? `寬度${fl.brVal}%${fl.brOk ? '✓' : '✗'}` : `大盤${fl.brOk ? '✓' : '✗'}`;
       const rsTxt = `RS20:${rCur !== null && rCur !== undefined ? (rCur >= 0 ? '+' : '') + rCur.toFixed(1) + '%' : '-'}${fl.isSTier ? '⭐S' : (fl.rsOk ? '✓' : '✗')}`;
       drawSubHeader(
@@ -17917,9 +17913,7 @@
       const oosBadge = t.is_oos
         ? '<span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(99,102,241,0.2);color:#a5b4fc;font-weight:700;">OOS</span>'
         : '';
-      const lockBadge = t.locked
-        ? '<span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(251,146,60,0.18);color:#fdba74;font-weight:700;">已鎖1/3保本</span>'
-        : '';
+      const lockBadge = '';
       const rsText = `RS20 ${t.rs20 >= 0 ? '+' : ''}${t.rs20}% · 寬度 ${t.breadth}%`;
       const rightMid = isOpenCard
         ? `防守價 <b>${t.stop_px}</b> · 持${t.hold}天`
@@ -18256,38 +18250,33 @@
       const mktVal = curPx * shares;
       const pnlNt = Math.round(mktVal - costVal - costVal * 0.0058);
 
-      const slA = p.locked ? ep * 1.008 : ep * 0.90;
-      const slB = pkGain >= 15 ? ep * 1.02 : ep * 0.88;
-      const lock6 = ep * 1.06;
-      const mode = p.sleeve || 'dual';
+      const beArmed = pkGain >= 15;
+      const stopPx = beArmed ? ep * 1.02 : ep * 0.88;
+      const ddPct = peakPx > 0 ? ((peakPx - curPx) / peakPx) * 100 : 0;
 
       let actionText = '🟢 續抱觀察';
       let actionBg = 'rgba(34,197,94,0.15)';
       let actionCol = '#86efac';
 
-      if ((mode !== 'B' && curPx <= ep * 0.90 && !p.locked) || (mode === 'B' && curPx <= ep * 0.88) || (mode === 'dual' && curPx <= ep * 0.88)) {
-        actionText = '🚨 觸發硬停損（建議出場）';
-        actionBg = 'rgba(239,68,68,0.22)';
-        actionCol = '#fca5a5';
-      } else if (p.locked && mode !== 'B' && curPx <= ep * 1.008) {
-        actionText = '🛡️ A倉觸發保本止盈';
-        actionBg = 'rgba(250,204,21,0.2)';
-        actionCol = '#fde047';
-      } else if (!p.locked && mode !== 'B' && grossRet >= 6.0) {
-        actionText = '💰 達 +6%！建議鎖 1/3 並移保本';
-        actionBg = 'rgba(250,204,21,0.22)';
-        actionCol = '#fde047';
-      } else if (lv && ((mode !== 'B' && pkGain >= 22 && curPx < lv.c8) || (mode !== 'A' && pkGain >= 35 && curPx < lv.c8))) {
-        actionText = '🔥 主升段破成本8（建議收割）';
+      if (curPx <= stopPx) {
+        actionText = beArmed ? '🛡️ 觸發保本止盈（建議賣出）' : '🚨 觸發硬停損 -12%（建議賣出）';
+        actionBg = beArmed ? 'rgba(250,204,21,0.2)' : 'rgba(239,68,68,0.22)';
+        actionCol = beArmed ? '#fde047' : '#fca5a5';
+      } else if (lv && pkGain >= 35 && curPx < lv.c8) {
+        actionText = '🔥 主升段破成本8（建議賣出）';
         actionBg = 'rgba(251,146,60,0.22)';
         actionCol = '#fdba74';
-      } else if (lv && ((mode === 'A' && lv.belowC21 >= 2) || (mode === 'B' && lv.belowC21 >= 3) || (mode === 'dual' && lv.belowC21 >= 2))) {
-        actionText = lv.belowC21 >= 3 ? '⚠️ 連3日破成本21（建議全出）' : '⚠️ 連2日破成本21（A倉減碼）';
+      } else if (pkGain >= 30 && ddPct >= 15) {
+        actionText = '🔥 觸發移動停利（建議賣出）';
+        actionBg = 'rgba(251,146,60,0.22)';
+        actionCol = '#fdba74';
+      } else if (lv && lv.belowC21 >= 3) {
+        actionText = '⚠️ 連3日破成本21（建議賣出）';
         actionBg = 'rgba(249,115,22,0.22)';
         actionCol = '#fdba74';
       }
 
-      return { lv, isLive, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt, slA, slB, lock6, actionText, actionBg, actionCol };
+      return { lv, isLive, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt, beArmed, stopPx, actionText, actionBg, actionCol };
     }
 
     function renderV2ActionBoard() {
@@ -18343,7 +18332,7 @@
             </div>
             <div style="font-size:0.65rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
               <span>不追高上限 <b>${s.max_buy_px}</b> · +15%保本 <b>${s.be15_px || (s.ep*1.15).toFixed(1)}</b></span>
-              <span>純B硬停損 <b>${s.sl_b}</b> (-12%)</span>
+              <span>硬停損 <b>${s.sl_b}</b> (-12%)</span>
             </div>
             <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:1px;">
               <button type="button" class="home-mini-btn v2-act-kline" data-code="${s.code}" data-name="${s.name}" data-ed="${s.signal_date}" style="font-size:0.66rem;padding:3px 9px;border-radius:999px;border-color:#475569;color:#e2e8f0;">看K線 ›</button>
@@ -18379,12 +18368,11 @@
 
       if (openEl) {
         if (!evaluated.length) {
-          openEl.innerHTML = '<div style="font-size:0.72rem;color:#94a3b8;text-align:center;padding:12px 6px;background:rgba(15,23,42,0.4);border-radius:8px;">尚未記錄真實持倉。點上方訊號的「➕ 記為實盤買進」或右上角「➕ 記買進」，系統會每天自動追蹤你的停損價、+6% 鎖利與成本8/21線！</div>';
+          openEl.innerHTML = '<div style="font-size:0.72rem;color:#94a3b8;text-align:center;padding:12px 6px;background:rgba(15,23,42,0.4);border-radius:8px;">尚未記錄真實持倉。點上方訊號的「➕ 記為實盤買進」或右上角「➕ 記買進」，系統會每天自動追蹤你的停損價、+15% 移保本與成本8/21線！</div>';
         } else {
           openEl.innerHTML = evaluated.map(({ p, ev }) => {
             const name = (ev.lv && ev.lv.name) ? ev.lv.name : (p.name || p.code);
             const retCol = ev.netRet >= 0 ? '#f87171' : '#4ade80';
-            const modeLbl = p.sleeve === 'A' ? '純A倉' : (p.sleeve === 'B' ? '純B倉' : '雙倉50/50');
             const c8Str = ev.lv ? ev.lv.c8.toFixed(1) : '-';
             const c21Str = ev.lv ? ev.lv.c21.toFixed(1) : '-';
             return `
@@ -18392,8 +18380,8 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                     <span style="font-size:0.84rem;font-weight:900;color:#fff;">${p.code} ${name}</span>
-                    <span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.18);color:#e2e8f0;font-weight:700;">${modeLbl} · ${p.shares}股</span>
-                    ${p.locked ? '<span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(251,146,60,0.2);color:#fdba74;font-weight:700;">已鎖1/3保本</span>' : ''}
+                    <span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.18);color:#e2e8f0;font-weight:700;">${p.shares}股</span>
+                    ${ev.beArmed ? '<span style="font-size:0.61rem;padding:1px 5px;border-radius:4px;background:rgba(250,204,21,0.2);color:#fde047;font-weight:700;">🛡️ 已移保本</span>' : ''}
                   </div>
                   <div style="text-align:right;">
                     <span style="font-size:0.82rem;font-weight:900;color:${retCol};">${ev.netRet >= 0 ? '+' : ''}${ev.netRet.toFixed(2)}%</span>
@@ -18406,14 +18394,13 @@
                   <span style="color:#94a3b8;">最高 +${ev.pkGain.toFixed(1)}% · 成本 ${(ev.costVal/10000).toFixed(1)}萬</span>
                 </div>
                 <div style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                  <span>A防守 <b>${ev.slA.toFixed(1)}</b> · B防守 <b>${ev.slB.toFixed(1)}</b> · +6%鎖 <b>${ev.lock6.toFixed(1)}</b></span>
+                  <span>防守價 <b>${ev.stopPx.toFixed(1)}</b> (${ev.beArmed ? '保本+2%' : '-12%'})</span>
                   <span>成本8:${c8Str} / 成本21:${c21Str}</span>
                 </div>
                 ${p.note ? `<div style="font-size:0.64rem;color:#94a3b8;">備註：${p.note}</div>` : ''}
                 <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;margin-top:2px;">
                   <button type="button" class="home-mini-btn v2-pos-edit" data-id="${p.id}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#a78bfa;color:#c4b5fd;">✏️ 編輯</button>
-                  <button type="button" class="home-mini-btn v2-pos-lock" data-id="${p.id}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#fb923c;color:#fdba74;">${p.locked ? '取消鎖利' : '✓ 標記已鎖1/3'}</button>
-                  <button type="button" class="home-mini-btn v2-pos-close" data-id="${p.id}" data-cur="${ev.curPx}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">📤 平倉</button>
+                  <button type="button" class="home-mini-btn v2-pos-close" data-id="${p.id}" data-cur="${ev.curPx}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">📤 賣出</button>
                   <button type="button" class="home-mini-btn v2-pos-del" data-id="${p.id}" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;border-color:#ef4444;color:#fca5a5;">🗑️</button>
                   <button type="button" class="home-mini-btn v2-pos-kline" data-code="${p.code}" data-name="${name}" data-ed="${p.date}" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#38bdf8;color:#7dd3fc;">看K線 ›</button>
                 </div>
@@ -18452,7 +18439,7 @@
         pf.open.forEach(p => {
           const ev = evaluateRealPosition(p);
           const nm = (ev.lv && ev.lv.name) ? ev.lv.name : (p.name || p.code);
-          lines.push(`• ${p.code} ${nm}｜買 ${p.date} @${p.price} (${p.shares}股, ${p.sleeve})｜現價 ${ev.curPx}｜淨損益 ${ev.netRet >= 0 ? '+' : ''}${ev.netRet.toFixed(2)}% (${ev.pnlNt >= 0 ? '+' : ''}${ev.pnlNt}元)｜已鎖1/3:${p.locked ? '是' : '否'}｜系統燈號：${ev.actionText}`);
+          lines.push(`• ${p.code} ${nm}｜買 ${p.date} @${p.price} (${p.shares}股)｜現價 ${ev.curPx}｜防守價 ${ev.stopPx.toFixed(1)}｜淨損益 ${ev.netRet >= 0 ? '+' : ''}${ev.netRet.toFixed(2)}% (${ev.pnlNt >= 0 ? '+' : ''}${ev.pnlNt}元)｜系統燈號：${ev.actionText}`);
         });
       } else {
         lines.push('目前空手，尚未建立實盤持倉。');
@@ -18498,12 +18485,12 @@
         const sA = d.sleeves.A, sB = d.sleeves.B;
         slEl.innerHTML = `
           <div style="background:rgba(6,182,212,0.08);border:1px solid rgba(34,211,238,0.28);border-radius:8px;padding:7px 8px;font-size:0.68rem;">
-            <div style="color:#67e8f9;font-weight:800;margin-bottom:1px;">${sA.name || "⚡ 引擎A · V2突破 (純B倉)"}</div><div style="color:#94a3b8;font-size:0.6rem;margin-bottom:3px;">全訊號海選基準（未限4檔 · 共${sA.all.count}筆）</div>
+            <div style="color:#67e8f9;font-weight:800;margin-bottom:1px;">⚡ V2 強勢突破</div><div style="color:#94a3b8;font-size:0.6rem;margin-bottom:3px;">全訊號海選基準（未限4檔 · 共${sA.all.count}筆）</div>
             <div style="color:#f8fafc;">勝率 <b>${sA.all.win_rate}%</b> · 均酬 <b>+${sA.all.avg_ret}%</b> · PF <b>${sA.all.pf}</b></div>
             <div style="color:#94a3b8;margin-top:2px;">OOS: ${sA.oos.win_rate}% / +${sA.oos.avg_ret}% (PF ${sA.oos.pf}) · 均抱${sA.avg_hold}天</div>
           </div>
           <div style="background:rgba(168,85,247,0.09);border:1px solid rgba(192,132,252,0.3);border-radius:8px;padding:7px 8px;font-size:0.68rem;">
-            <div style="color:#d8b4fe;font-weight:800;margin-bottom:1px;">${sB.name || "🎯 引擎B · 纏論三買 (純B倉)"}</div><div style="color:#94a3b8;font-size:0.6rem;margin-bottom:3px;">全訊號海選基準（未限4檔 · 共${sB.all.count}筆）</div>
+            <div style="color:#d8b4fe;font-weight:800;margin-bottom:1px;">🎯 纏論三買回踩</div><div style="color:#94a3b8;font-size:0.6rem;margin-bottom:3px;">全訊號海選基準（未限4檔 · 共${sB.all.count}筆）</div>
             <div style="color:#f8fafc;">勝率 <b>${sB.all.win_rate}%</b> · 均酬 <b>+${sB.all.avg_ret}%</b> · PF <b>${sB.all.pf}</b></div>
             <div style="color:#94a3b8;margin-top:2px;">OOS: ${sB.oos.win_rate}% / +${sB.oos.avg_ret}% (PF ${sB.oos.pf}) · 均抱${sB.avg_hold}天</div>
           </div>
@@ -18522,7 +18509,7 @@
               </div>
             `).join('')}
           </div>`;
-        attrEl.innerHTML = mkBox('A倉出場歸因', '#67e8f9', d.sleeves.A.reasons) + mkBox('B倉出場歸因', '#d8b4fe', d.sleeves.B.reasons);
+        attrEl.innerHTML = mkBox('⚡ V2突破 · 出場歸因', '#67e8f9', d.sleeves.A.reasons) + mkBox('🎯 纏論三買 · 出場歸因', '#d8b4fe', d.sleeves.B.reasons);
       }
 
       renderV2EquityChart(pData, d.split_date);
@@ -18696,7 +18683,7 @@
           const dt = (document.getElementById('v2InDate')?.value || '').trim();
           const px = Number(document.getElementById('v2InPrice')?.value || 0);
           const sh = Math.max(1, Math.round(Number(document.getElementById('v2InShares')?.value || 0)));
-          const sl = document.getElementById('v2InSleeve')?.value || 'dual';
+          const sl = 'B';
           const note = (document.getElementById('v2InNote')?.value || '').trim();
           if (!code || px <= 0 || sh <= 0) {
             showToast('請填寫正確的股票代號、買進均價與股數');

@@ -570,7 +570,7 @@ def main():
         },
         "sleeves": {
             "A": {
-                "name": "⚡ 引擎A · V2強勢突破 (純B倉)",
+                "name": "⚡ V2 強勢突破",
                 "short": "V2突破",
                 "all": summarize([t["ret_dec"] for t in trades_a]),
                 "oos": summarize([t["ret_dec"] for t in trades_a if t["is_oos"]]),
@@ -578,7 +578,7 @@ def main():
                 "reasons": build_reason_breakdown(trades_a),
             },
             "B": {
-                "name": "🎯 引擎B · 纏論三買回踩 (純B倉)",
+                "name": "🎯 纏論三買回踩",
                 "short": "纏論三買",
                 "all": summarize([t["ret_dec"] for t in trades_b]),
                 "oos": summarize([t["ret_dec"] for t in trades_b if t["is_oos"]]),
@@ -593,7 +593,7 @@ def main():
         },
         "portfolios": {
             "conc4": {
-                "label": "嚴格4檔・2檔V2+2檔三買 (純B一次進出)",
+                "label": "嚴格4檔・2檔V2+2檔三買",
                 "blend": calc_curve_stats(c_blend4, sim_dates, split_date, 1_000_000.0, trk_a4 + trk_b4),
                 "sleeve_a": calc_curve_stats(ca4_full, sim_dates, split_date, 1_000_000.0, trk_a4_full),
                 "sleeve_b": calc_curve_stats(cb4_full, sim_dates, split_date, 1_000_000.0, trk_b4_full),
@@ -607,7 +607,7 @@ def main():
                 },
             },
             "std5": {
-                "label": "嚴格4檔・純纏論三買 (純B一次進出)",
+                "label": "嚴格4檔・純纏論三買",
                 "blend": calc_curve_stats(cb_pure4, sim_dates, split_date, 1_000_000.0, trk_b_pure4),
                 "sleeve_a": calc_curve_stats(ca_pure4, sim_dates, split_date, 1_000_000.0, trk_a4_full),
                 "sleeve_b": calc_curve_stats(cb_pure4, sim_dates, split_date, 1_000_000.0, trk_b_pure4),
