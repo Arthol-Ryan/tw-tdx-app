@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """
-全市場 (2,339 檔) 60 交易日籌碼・外資/投信/自營商持股%・資券・現股當沖高速批次建庫
-====================================================================================
+全市場 (2,344 檔，含股票與 ETF) 歷史籌碼・三大法人買賣超・外資/投信/自營商持股%・資券高速批次建庫
+====================================================================================================
 Phase 1: 證交所 TWSE + 櫃買中心 TPEx 官方全市場批次 API（1 次請求 = 全市場，0 配額限制）
   - 三大法人買賣超 (T86 / 3itrade_hedge)
   - 外資持股% + 發行股數 (MI_QFIIS / insti/qfii)
   - 融資融券餘額與增減 (MI_MARGN / margin_bal)
-  - 現股當沖張數與金額 (TWTB4U / tpex intraday/stat)
-Phase 2: 嘉實資訊 MoneyDJ（XQ 同源，富邦／國泰／元大三鏡像 6 執行緒）
-  - 抓取每檔最新投信／自營商估計持股張數基準點，搭配 Phase 1 的 60 日買賣超與發行股數反推 60 日 trustPct / dealerPct
+  - 現股當沖張數與金額 (TWTB4U / tpex intraday/stat，可用 --skip-daytrade 略過)
+Phase 2: 嘉實資訊 MoneyDJ（XQ 同源，可用 --skip-moneydj 略過；歷史分段回補時直接由現有 trustPct/dealerPct 基準往回反推）
+支援 --auto-batch N 搭配進度檔（由新往舊分批回補，僅在當日 TWSE 與 TPEx 皆成功取回有效筆數時才標記完成）。
 """
 
 from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import datetime as dt
 import json
 import re
 import time
@@ -47,9 +46,7 @@ MONEYDJ_ZCL_MIRRORS = [
 def to_num(val: Any) -> float:
     if val is None:
         return 0.0
-    s = re.sub(r"[,%\s\xa0<][^>]*>|[,%\s\xa0]", "", str(val))
-    s = str(val).replace(",", "").replace("%", "").strip()
-    s = re.sub(r"<.*?>", "", s).strip()
+    s = re.sub(r"<.*?>", "", str(val)).replace(",", "").replace("%", "").replace("\xa0", "").strip()
     if not s or s in {"--", "-", "N/A", "nan", "null"}:
         return 0.0
     if s.startswith("(") and s.endswith(")"):
@@ -66,21 +63,24 @@ def iso_to_roc(iso_d: str) -> str:
 
 
 def get_json(session: requests.Session, url: str, headers: dict, method: str = "GET", data: dict | None = None) -> dict | None:
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             if method == "POST":
-                r = session.post(url, data=data, headers=headers, timeout=20, verify=False)
+                r = session.post(url, data=data, headers=headers, timeout=25, verify=False)
             else:
-                r = session.get(url, headers=headers, timeout=20, verify=False)
+                r = session.get(url, headers=headers, timeout=25, verify=False)
             if r.status_code == 200:
                 return r.json()
+            if r.status_code in (403, 429, 502, 503):
+                time.sleep(2.5 * (attempt + 1))
+                continue
         except Exception:
             pass
-        time.sleep(1.2 * (attempt + 1))
+        time.sleep(1.5 * (attempt + 1))
     return None
 
 
-def fetch_twse_t86(session: requests.Session, ymd: str) -> dict[str, dict[str, int]]:
+def fetch_twse_t86(session: requests.Session, ymd: str, valid_codes: set[str]) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     js = get_json(session, f"https://www.twse.com.tw/rwd/zh/fund/T86?date={ymd}&selectType=ALLBUT0999&response=json", HEADERS_TWSE)
     if not js:
@@ -95,7 +95,7 @@ def fetch_twse_t86(session: requests.Session, ymd: str) -> dict[str, dict[str, i
         if len(r) < 12:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         f_v = int(round((to_num(r[4]) + to_num(r[7])) / 1000.0))
         t_v = int(round(to_num(r[10]) / 1000.0))
@@ -104,7 +104,7 @@ def fetch_twse_t86(session: requests.Session, ymd: str) -> dict[str, dict[str, i
     return out
 
 
-def fetch_tpex_inst(session: requests.Session, roc_d: str) -> dict[str, dict[str, int]]:
+def fetch_tpex_inst(session: requests.Session, roc_d: str, valid_codes: set[str]) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     js = get_json(session, f"https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&o=json&se=EW&t=D&d={roc_d}", HEADERS_TPEX)
     if not js:
@@ -114,7 +114,7 @@ def fetch_tpex_inst(session: requests.Session, roc_d: str) -> dict[str, dict[str
         if len(r) < 23:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         f_v = int(round(to_num(r[10]) / 1000.0))
         t_v = int(round(to_num(r[13]) / 1000.0))
@@ -123,7 +123,7 @@ def fetch_tpex_inst(session: requests.Session, roc_d: str) -> dict[str, dict[str
     return out
 
 
-def fetch_twse_qfiis(session: requests.Session, ymd: str) -> dict[str, dict[str, float]]:
+def fetch_twse_qfiis(session: requests.Session, ymd: str, valid_codes: set[str]) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = {}
     js = get_json(session, f"https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date={ymd}&selectType=ALLBUT0999&response=json", HEADERS_TWSE)
     if not js:
@@ -141,29 +141,34 @@ def fetch_twse_qfiis(session: requests.Session, ymd: str) -> dict[str, dict[str,
         if len(r) <= max(3, pct_idx):
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         out[code] = {"issued": to_num(r[3]), "foreignPct": round(to_num(r[pct_idx]), 2)}
     return out
 
 
-def fetch_tpex_qfiis(session: requests.Session, roc_d: str) -> dict[str, dict[str, float]]:
+def fetch_tpex_qfiis(session: requests.Session, roc_d: str, iso_d: str, valid_codes: set[str]) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = {}
-    js = get_json(session, "https://www.tpex.org.tw/www/zh-tw/insti/qfii", HEADERS_TPEX, method="POST", data={"date": roc_d, "type": "Daily", "response": "json"})
-    if not js or not js.get("tables"):
-        return out
-    rows = js["tables"][0].get("data") or []
+    # Try new TPEx API with roc_d, then fallback to yyyy/mm/dd
+    rows = []
+    for d_param in (roc_d, iso_d.replace("-", "/")):
+        js = get_json(session, "https://www.tpex.org.tw/www/zh-tw/insti/qfii", HEADERS_TPEX, method="POST", data={"date": d_param, "type": "Daily", "response": "json"})
+        if js and isinstance(js.get("tables"), list) and js["tables"]:
+            cand = js["tables"][0].get("data") or []
+            if len(cand) > 20:
+                rows = cand
+                break
     for r in rows:
         if len(r) < 8:
             continue
         code = str(r[1]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         out[code] = {"issued": to_num(r[3]), "foreignPct": round(to_num(r[7]), 2)}
     return out
 
 
-def fetch_twse_margin(session: requests.Session, ymd: str) -> dict[str, dict[str, int]]:
+def fetch_twse_margin(session: requests.Session, ymd: str, valid_codes: set[str]) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     js = get_json(session, f"https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date={ymd}&selectType=ALL&response=json", HEADERS_TWSE)
     if not js or not isinstance(js.get("tables"), list):
@@ -173,7 +178,7 @@ def fetch_twse_margin(session: requests.Session, ymd: str) -> dict[str, dict[str
         if len(r) < 13:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         m_bal = int(round(to_num(r[6])))
         m_prev = int(round(to_num(r[5])))
@@ -183,7 +188,7 @@ def fetch_twse_margin(session: requests.Session, ymd: str) -> dict[str, dict[str
     return out
 
 
-def fetch_tpex_margin(session: requests.Session, roc_d: str) -> dict[str, dict[str, int]]:
+def fetch_tpex_margin(session: requests.Session, roc_d: str, valid_codes: set[str]) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     js = get_json(session, f"https://www.tpex.org.tw/web/stock/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d={roc_d}&s=0,asc,0", HEADERS_TPEX)
     if not js:
@@ -193,7 +198,7 @@ def fetch_tpex_margin(session: requests.Session, roc_d: str) -> dict[str, dict[s
         if len(r) < 15:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         m_bal = int(round(to_num(r[6])))
         m_net = int(round(to_num(r[3]) - to_num(r[4]) - to_num(r[5])))
@@ -203,7 +208,7 @@ def fetch_tpex_margin(session: requests.Session, roc_d: str) -> dict[str, dict[s
     return out
 
 
-def fetch_twse_daytrade(session: requests.Session, ymd: str) -> dict[str, dict[str, Any]]:
+def fetch_twse_daytrade(session: requests.Session, ymd: str, valid_codes: set[str]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     js = get_json(session, f"https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U?date={ymd}&response=json", HEADERS_TWSE)
     if not js or not isinstance(js.get("tables"), list):
@@ -217,7 +222,7 @@ def fetch_twse_daytrade(session: requests.Session, ymd: str) -> dict[str, dict[s
         if len(r) < 6:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         vol_lots = round(to_num(r[3]) / 1000.0, 2)
         b_amt = to_num(r[4])
@@ -227,7 +232,7 @@ def fetch_twse_daytrade(session: requests.Session, ymd: str) -> dict[str, dict[s
     return out
 
 
-def fetch_tpex_daytrade(session: requests.Session, roc_d: str) -> dict[str, dict[str, Any]]:
+def fetch_tpex_daytrade(session: requests.Session, roc_d: str, valid_codes: set[str]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     js = get_json(session, "https://www.tpex.org.tw/www/zh-tw/intraday/stat", HEADERS_TPEX, method="POST", data={"date": roc_d, "response": "json"})
     rows = []
@@ -244,7 +249,7 @@ def fetch_tpex_daytrade(session: requests.Session, roc_d: str) -> dict[str, dict
         if len(r) < 6:
             continue
         code = str(r[0]).strip()
-        if not re.fullmatch(r"\d{4}", code):
+        if code not in valid_codes:
             continue
         vol_lots = round(to_num(r[3]) / 1000.0, 2)
         b_amt = to_num(r[4])
@@ -283,64 +288,109 @@ def fetch_moneydj_anchor(code: str, mirror_idx: int) -> tuple[str, dict[str, tup
     return code, {}
 
 
+def load_state(path: Path) -> dict[str, Any]:
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"done_dates": [], "updated_at": ""}
+
+
+def save_state(path: Path, state: dict[str, Any]) -> None:
+    state["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="全市場 60 日官方批次籌碼/資券/當沖 + 嘉實投信自營持股% 回補")
+    parser = argparse.ArgumentParser(description="全市場官方批次籌碼/外資持股%/資券/當沖回補")
     parser.add_argument("--days", type=int, default=62, help="回補最近 N 個交易日（預設 62）")
     parser.add_argument("--data-dir", default="docs/data/stocks")
-    parser.add_argument("--start-date", default="", help="指定起日 YYYY-MM-DD（可搭配 --end-date 分段回補）")
-    parser.add_argument("--end-date", default="", help="指定迄日 YYYY-MM-DD（可搭配 --start-date 分段回補）")
+    parser.add_argument("--start-date", default="", help="指定起日 YYYY-MM-DD")
+    parser.add_argument("--end-date", default="", help="指定迄日 YYYY-MM-DD")
+    parser.add_argument("--auto-batch", type=int, default=0, help="由新往舊分批回補 N 個尚未完成的交易日（搭配 --state-file）")
+    parser.add_argument("--state-file", default="docs/data/inst_bulk_state.json")
+    parser.add_argument("--sleep-sec", type=float, default=0.65, help="每組 API 間隔秒數（預設 0.65）")
     parser.add_argument("--skip-moneydj", action="store_true")
     parser.add_argument("--skip-daytrade", action="store_true")
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
     stock_files = sorted(data_dir.glob("*.json"))
-    print(f"=== 全市場批次建庫啟動：共 {len(stock_files)} 檔個股 ===")
+    valid_codes = {p.stem for p in stock_files}
+    print(f"=== 全市場批次建庫啟動：共 {len(stock_files)} 檔（含股票與 ETF） ===", flush=True)
 
-    # 從 2330.json 取得最近 N 個真實台股交易日清單
+    # 從 2330.json 取得真實台股交易日清單
     ref_path = data_dir / "2330.json"
     ref_bars = json.loads(ref_path.read_text(encoding="utf-8")).get("dailyBars") or []
     all_ref_dates = [str(b["date"])[:10] for b in ref_bars]
+
+    state_path = Path(args.state_file)
+    state = load_state(state_path) if args.auto_batch > 0 else {"done_dates": []}
+    done_dates = set(state.get("done_dates") or [])
+
     if args.start_date or args.end_date:
         s_d = (args.start_date or "0000-01-01").strip()
         e_d = (args.end_date or "9999-12-31").strip()
-        target_dates = [d for d in all_ref_dates if s_d <= d <= e_d]
+        pool = [d for d in all_ref_dates if s_d <= d <= e_d]
     else:
-        target_dates = all_ref_dates[-args.days:]
+        pool = all_ref_dates[-args.days:]
+
+    if args.auto_batch > 0:
+        todo = [d for d in pool if d not in done_dates]
+        # Reverse order (newest -> oldest) so trustPct/dealerPct back-propagation chains seamlessly
+        target_dates = list(reversed(todo))[:args.auto_batch]
+    else:
+        target_dates = pool
+
     if not target_dates:
-        print("目標日期區間無交易日，結束。")
+        print("目標日期區間已全部完成，無需回補。", flush=True)
         return
-    print(f"目標交易日：{target_dates[0]} ～ {target_dates[-1]}（共 {len(target_dates)} 日）")
+
+    print(
+        f"本批目標：{len(target_dates)} 個交易日（範圍 {min(target_dates)} ～ {max(target_dates)}）"
+        + (f" | 進度 {len(done_dates)}/{len(pool)}" if args.auto_batch > 0 else ""),
+        flush=True,
+    )
 
     session = requests.Session()
-    # per_stock[code][date] = {fields...}
     per_stock: dict[str, dict[str, dict[str, Any]]] = {}
     issued_by_code: dict[str, float] = {}
+    succeeded_dates: list[str] = []
+    failed_dates: list[str] = []
 
+    t_start = time.time()
     for idx, iso_d in enumerate(target_dates, 1):
         ymd = iso_d.replace("-", "")
         roc_d = iso_to_roc(iso_d)
 
-        inst_m = {}
-        inst_m.update(fetch_twse_t86(session, ymd))
-        inst_m.update(fetch_tpex_inst(session, roc_d))
-        time.sleep(0.35)
+        tw_inst = fetch_twse_t86(session, ymd, valid_codes)
+        tp_inst = fetch_tpex_inst(session, roc_d, valid_codes)
+        inst_m = {**tw_inst, **tp_inst}
+        time.sleep(args.sleep_sec)
 
-        qf_m = {}
-        qf_m.update(fetch_twse_qfiis(session, ymd))
-        qf_m.update(fetch_tpex_qfiis(session, roc_d))
-        time.sleep(0.35)
+        tw_qf = fetch_twse_qfiis(session, ymd, valid_codes)
+        tp_qf = fetch_tpex_qfiis(session, roc_d, iso_d, valid_codes)
+        qf_m = {**tw_qf, **tp_qf}
+        time.sleep(args.sleep_sec)
 
-        mg_m = {}
-        mg_m.update(fetch_twse_margin(session, ymd))
-        mg_m.update(fetch_tpex_margin(session, roc_d))
-        time.sleep(0.35)
+        tw_mg = fetch_twse_margin(session, ymd, valid_codes)
+        tp_mg = fetch_tpex_margin(session, roc_d, valid_codes)
+        mg_m = {**tw_mg, **tp_mg}
+        time.sleep(args.sleep_sec)
 
-        dt_m = {}
+        dt_m: dict[str, dict[str, Any]] = {}
         if not args.skip_daytrade:
-            dt_m.update(fetch_twse_daytrade(session, ymd))
-            dt_m.update(fetch_tpex_daytrade(session, roc_d))
-            time.sleep(0.35)
+            dt_m.update(fetch_twse_daytrade(session, ymd, valid_codes))
+            dt_m.update(fetch_tpex_daytrade(session, roc_d, valid_codes))
+            time.sleep(args.sleep_sec)
+
+        # Only mark date as completed when both TWSE and TPEx institutional data returned healthy counts
+        if len(tw_inst) >= 400 and len(tp_inst) >= 200 and len(tw_qf) >= 400 and len(tw_mg) >= 400:
+            succeeded_dates.append(iso_d)
+        else:
+            failed_dates.append(iso_d)
 
         all_codes_day = set(inst_m) | set(qf_m) | set(mg_m) | set(dt_m)
         for c in all_codes_day:
@@ -356,14 +406,16 @@ def main() -> None:
             if c in dt_m:
                 rec.update(dt_m[c])
 
-        if idx % 10 == 0 or idx == len(target_dates):
+        if idx <= 3 or idx % 10 == 0 or idx == len(target_dates):
             print(
-                f"  [Phase 1] {idx}/{len(target_dates)} {iso_d} | "
-                f"法人={len(inst_m)} 外資%={len(qf_m)} 資券={len(mg_m)} 當沖={len(dt_m)}",
+                f"  [Phase 1] {idx:3d}/{len(target_dates)} {iso_d} | "
+                f"法人(市{len(tw_inst)}/櫃{len(tp_inst)}) "
+                f"外資%(市{len(tw_qf)}/櫃{len(tp_qf)}) "
+                f"資券(市{len(tw_mg)}/櫃{len(tp_mg)})",
                 flush=True,
             )
 
-    # Phase 2: 嘉實 MoneyDJ 三鏡像抓取所有 4 碼股票最新投信/自營商估計持股張數
+    # Phase 2: 嘉實 MoneyDJ（歷史模式通常 --skip-moneydj）
     dj_anchors: dict[str, dict[str, tuple[int, int]]] = {}
     if not args.skip_moneydj:
         codes_4 = [p.stem for p in stock_files if re.fullmatch(r"\d{4}", p.stem) and not p.stem.startswith("00")]
@@ -401,14 +453,18 @@ def main() -> None:
                 if not upd:
                     continue
                 for k, v in upd.items():
-                    b[k] = v
+                    if b.get(k) != v:
+                        b[k] = v
+                        changed = True
                 dt_vol = float(b.get("dayTradeVol") or 0)
                 tot_vol = float(b.get("volume") or 0)
                 if dt_vol > 0 and tot_vol > 0:
-                    b["dayTradeRatio"] = round(min(100.0, (dt_vol / tot_vol) * 100.0), 2)
-                changed = True
+                    ratio = round(min(100.0, (dt_vol / tot_vol) * 100.0), 2)
+                    if b.get("dayTradeRatio") != ratio:
+                        b["dayTradeRatio"] = ratio
+                        changed = True
 
-        # 套用嘉實投信／自營商持股基準並反推近 62 日 trustPct / dealerPct
+        # 套用嘉實基準或沿用既有 trustPct / dealerPct 往回反推
         issued = issued_by_code.get(code, 0.0)
         if c_dj and issued > 0:
             issued_lots = issued / 1000.0
@@ -440,7 +496,6 @@ def main() -> None:
                         b["dealerPct"] = round(d_l / issued_lots * 100.0, 2)
                         changed = True
         elif issued > 0 and c_days:
-            # Back-propagate trustPct/dealerPct backward from existing anchor bar (e.g. 2026-09-16)
             issued_lots = issued / 1000.0
             first_idx = -1
             for i, b in enumerate(bars):
@@ -469,7 +524,20 @@ def main() -> None:
             spath.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             updated += 1
 
-    print(f"\n🎉 全市場日籌碼／當沖／資券／投信自營持股% 回補完成！共更新 {updated} 檔個股。")
+    if args.auto_batch > 0 and succeeded_dates:
+        done_dates.update(succeeded_dates)
+        state["done_dates"] = sorted(done_dates)
+        state["last_batch_ok"] = len(succeeded_dates)
+        state["last_batch_fail"] = len(failed_dates)
+        save_state(state_path, state)
+
+    elapsed = time.time() - t_start
+    print(
+        f"\n[全市場日籌碼回補完成] 更新 {updated} 檔 | 成功 {len(succeeded_dates)}/{len(target_dates)} 日"
+        + (f" (待重試 {len(failed_dates)} 日: {failed_dates[:5]})" if failed_dates else "")
+        + f" | 耗時 {elapsed:.1f}s",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
