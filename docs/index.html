@@ -4434,10 +4434,24 @@
             <div class="sim-card" id="v2ActionCard" style="gap:7px;border-color:rgba(250,204,21,0.34);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:0.86rem;font-weight:800;color:#fde047;">🎯 今日實戰買賣指令</span>
-                <span id="v2ActionGateBadge" style="font-size:0.65rem;padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(34,197,94,0.16);color:#86efac;">載入中…</span>
+                <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <span id="v2ActionGateBadge" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;font-weight:700;background:rgba(34,197,94,0.16);color:#86efac;">載入中…</span>
+                  <button type="button" class="home-mini-btn" id="v2LivePollBtn" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">⚡ 即時報價</button>
+                </div>
+              </div>
+              <div id="v2LiveStatusBar" style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;">
+                <span>目前顯示：盤後收盤價（點「⚡ 即時報價」抓取盤中最新價）</span>
+                <span>尾盤 13:10 決策最準</span>
               </div>
               <div id="v2ActionList" style="display:flex;flex-direction:column;gap:6px;">
                 <div style="font-size:0.72rem;color:var(--muted);text-align:center;padding:8px 0;">載入最新訊號中…</div>
+              </div>
+              <div id="v2PreSignalWrap" style="display:none;border-top:1px dashed rgba(148,163,184,0.22);padding-top:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+                  <span style="font-size:0.72rem;font-weight:800;color:#7dd3fc;">⚡ 籌碼預備池（13:10 尾盤即時準買點）</span>
+                  <button type="button" class="home-mini-btn" id="v2TogglePreBtn" style="font-size:0.62rem;padding:2px 7px;border-radius:999px;">展開預備池</button>
+                </div>
+                <div id="v2PreSignalList" style="display:none;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;"></div>
               </div>
             </div>
 
@@ -17849,12 +17863,105 @@
       };
     }
 
+    window._v2LiveQuotes = window._v2LiveQuotes || {};
+    window._v2LiveLastAt = '';
+
+    async function pollV2LiveQuotes(manual = false) {
+      const barEl = document.getElementById('v2LiveStatusBar');
+      const d = window._v2State.data;
+      const pf = loadV2RealPortfolio();
+      const syms = new Set();
+      pf.open.forEach(p => { if (p.code) syms.add(String(p.code).trim()); });
+      ((d?.action_board?.fresh_signals) || []).forEach(s => { if (s.code) syms.add(String(s.code).trim()); });
+      ((d?.action_board?.pre_signals) || []).forEach(s => { if (s.code) syms.add(String(s.code).trim()); });
+      const list = Array.from(syms).filter(Boolean);
+      if (!list.length) return;
+
+      const hasWorker = (typeof liveWorkerCfg !== 'undefined' && liveWorkerCfg && liveWorkerCfg.enabled && liveWorkerCfg.url);
+      if (!hasWorker) {
+        if (manual) showToast('請先在右上角設定啟用即時報價 Worker，或於盤中自動套用快照');
+        return;
+      }
+      const base = liveWorkerCfg.url.replace(/\/+$/, '');
+      if (barEl && manual) barEl.firstElementChild.textContent = `正在抓取 ${list.length} 檔盤中即時報價…`;
+      try {
+        // Batch in chunks of 20 symbols
+        let updated = 0;
+        for (let i = 0; i < list.length; i += 20) {
+          const chunk = list.slice(i, i + 20).join(',');
+          const qData = await safeFetchJson(`${base}/quote?symbols=${encodeURIComponent(chunk)}`);
+          if (qData && Array.isArray(qData.quotes)) {
+            qData.quotes.forEach(q => {
+              const sym = String(q.symbol || '').trim();
+              const px = Number(q.price || q.close || q.lastPrice || 0);
+              if (sym && px > 0) {
+                window._v2LiveQuotes[sym] = {
+                  price: px,
+                  pct: Number(q.changePercent || q.pct || 0),
+                  time: String(q.time || new Date().toTimeString().slice(0, 5))
+                };
+                updated++;
+              }
+            });
+          }
+        }
+        window._v2LiveLastAt = new Date().toTimeString().slice(0, 8);
+        if (barEl) {
+          barEl.firstElementChild.innerHTML = `<span style="color:#86efac;font-weight:700;">⚡ 已更新 ${updated} 檔即時報價 (${window._v2LiveLastAt})</span>`;
+        }
+        renderV2ActionBoard();
+        renderV2MyPortfolio();
+        if (manual) showToast(`已更新 ${updated} 檔即時報價與出場燈號`);
+      } catch (e) {
+        if (barEl && manual) barEl.firstElementChild.textContent = '即時報價讀取失敗，維持盤後資料';
+      }
+    }
+
+    function renderV2PreSignals() {
+      const wrap = document.getElementById('v2PreSignalWrap');
+      const listEl = document.getElementById('v2PreSignalList');
+      const d = window._v2State.data;
+      const arr = d?.action_board?.pre_signals || [];
+      if (!wrap || !listEl) return;
+      if (!arr.length) { wrap.style.display = 'none'; return; }
+      wrap.style.display = 'block';
+      const pf = loadV2RealPortfolio();
+      const cap = pf.capital || 500000;
+      listEl.innerHTML = arr.map(s => {
+        const lq = window._v2LiveQuotes && window._v2LiveQuotes[s.code];
+        const px = lq ? lq.price : s.last_close;
+        const liveRs = (s.close_20d > 0) ? (((px / s.close_20d - 1) * 100) - s.taiex_ret20) : s.rs20;
+        const trig = (px > s.c21) && (liveRs >= 5.0);
+        const allocPct = liveRs >= 8.0 ? 35 : 25;
+        const suggestShares = px > 0 ? Math.max(100, Math.floor((cap * allocPct / 100) / px / 100) * 100) : 1000;
+        const tag = trig
+          ? '<span style="font-size:0.6rem;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,0.18);color:#86efac;font-weight:800;">⚡ 達標可留意</span>'
+          : '<span style="font-size:0.6rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.18);color:#cbd5e1;">觀察中</span>';
+        return `
+          <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.18);border-radius:7px;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:0.68rem;">
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                <b style="color:#fff;">${s.code} ${s.name}</b> ${tag}
+                ${lq ? '<span style="font-size:0.59rem;color:#86efac;">⚡即時</span>' : ''}
+              </div>
+              <div style="color:#94a3b8;font-size:0.63rem;">價 <b>${px}</b> · 成本21:${s.c21} · RS20 <b style="color:#7dd3fc;">+${liveRs.toFixed(1)}%</b></div>
+            </div>
+            <div style="display:inline-flex;gap:4px;flex-shrink:0;">
+              <button type="button" class="home-mini-btn v2-act-kline" data-code="${s.code}" data-name="${s.name}" data-ed="${s.last_date}" style="font-size:0.62rem;padding:2px 7px;border-radius:999px;">K線</button>
+              <button type="button" class="home-mini-btn v2-act-buy" data-code="${s.code}" data-px="${px}" data-dt="${s.last_date}" data-sh="${suggestShares}" data-note="${liveRs >= 8 ? 'S級35%尾盤進場' : '標準25%尾盤進場'}" style="font-size:0.62rem;padding:2px 7px;border-radius:999px;border-color:#38bdf8;color:#7dd3fc;">➕ 買進</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
     function evaluateRealPosition(p) {
       const ep = Number(p.price || 0);
       const shares = Number(p.shares || 0);
       const lv = computeStockCostLevels(p.code, p.date);
-      const curPx = lv ? lv.curPx : ep;
-      const peakPx = lv ? Math.max(lv.peakSince, ep) : ep;
+      const lq = window._v2LiveQuotes && window._v2LiveQuotes[p.code];
+      const isLive = !!(lq && lq.price > 0);
+      const curPx = isLive ? lq.price : (lv ? lv.curPx : ep);
+      const peakPx = Math.max(lv ? lv.peakSince : ep, curPx, ep);
       const grossRet = ep > 0 ? (curPx / ep - 1) * 100 : 0;
       const netRet = grossRet - 0.58;
       const pkGain = ep > 0 ? (peakPx / ep - 1) * 100 : 0;
@@ -17893,7 +18000,7 @@
         actionCol = '#fdba74';
       }
 
-      return { lv, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt, slA, slB, lock6, actionText, actionBg, actionCol };
+      return { lv, isLive, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt, slA, slB, lock6, actionText, actionBg, actionCol };
     }
 
     function renderV2ActionBoard() {
@@ -17924,6 +18031,7 @@
         return;
       }
 
+      renderV2PreSignals();
       listEl.innerHTML = sigs.map(s => {
         const suggestNt = Math.round(cap * (s.alloc_pct / 100));
         const suggestLots = s.cur_price > 0 ? (suggestNt / (s.cur_price * 1000)).toFixed(1) : '0';
@@ -18005,7 +18113,7 @@
                 </div>
                 <div style="font-size:0.68rem;padding:4px 7px;border-radius:6px;background:${ev.actionBg};color:${ev.actionCol};font-weight:800;">${ev.actionText}</div>
                 <div style="font-size:0.68rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                  <span>買 ${p.date} @<b>${p.price}</b> → 現 <b>${ev.curPx}</b></span>
+                  <span>買 ${p.date} @<b>${p.price}</b> → 現 <b>${ev.curPx}</b>${ev.isLive ? ' <span style="color:#86efac;font-size:0.6rem;">⚡即時</span>' : ''}</span>
                   <span style="color:#94a3b8;">最高 +${ev.pkGain.toFixed(1)}% · 成本 ${(ev.costVal/10000).toFixed(1)}萬</span>
                 </div>
                 <div style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -18132,6 +18240,7 @@
       renderV2ActionBoard();
       renderV2MyPortfolio();
       hydrateAllV2RealStocks();
+      if (typeof isTwTradingHours === 'function' && isTwTradingHours()) pollV2LiveQuotes(false);
       renderV2OpenPositions();
       renderV2Trades();
     }
@@ -18308,6 +18417,45 @@
           renderV2MyPortfolio();
           showToast(`已新增實盤持倉：${code} (${sh}股 @${px})`);
         });
+      }
+
+      const liveBtn = document.getElementById('v2LivePollBtn');
+      if (liveBtn) liveBtn.addEventListener('click', () => pollV2LiveQuotes(true));
+
+      const togPreBtn = document.getElementById('v2TogglePreBtn');
+      if (togPreBtn) {
+        togPreBtn.addEventListener('click', () => {
+          const pl = document.getElementById('v2PreSignalList');
+          if (!pl) return;
+          const open = pl.style.display === 'flex';
+          pl.style.display = open ? 'none' : 'flex';
+          togPreBtn.textContent = open ? '展開預備池' : '收合預備池';
+        });
+      }
+
+      const preListEl = document.getElementById('v2PreSignalList');
+      if (preListEl) {
+        preListEl.addEventListener('click', (ev) => {
+          const buyBtn = ev.target.closest('.v2-act-buy');
+          if (buyBtn) {
+            openAddForm({ code: buyBtn.dataset.code, px: buyBtn.dataset.px, dt: buyBtn.dataset.dt, sh: buyBtn.dataset.sh, note: buyBtn.dataset.note });
+            return;
+          }
+          const kBtn = ev.target.closest('.v2-act-kline');
+          if (kBtn) {
+            jumpToStockFromV2(kBtn.dataset.code, kBtn.dataset.name, kBtn.dataset.ed, '籌碼預備池', '13:10尾盤監控', 'V2');
+          }
+        });
+      }
+
+      // Auto-poll live quotes every 60s during Taiwan trading hours when V2 Real tab is open
+      if (!window._v2LiveTimer) {
+        window._v2LiveTimer = setInterval(() => {
+          const v2v = document.getElementById('simV2View');
+          if (v2v && v2v.style.display !== 'none' && typeof isTwTradingHours === 'function' && isTwTradingHours()) {
+            pollV2LiveQuotes(false);
+          }
+        }, 60000);
       }
 
       const copyAiBtn = document.getElementById('v2CopyAiBtn');

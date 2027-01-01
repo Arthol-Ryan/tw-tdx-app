@@ -311,6 +311,7 @@ def main():
     trades_a = []
     trades_b = []
     l2_count = 0
+    pre_signals_raw = []
 
     for code, s, bars, c, v, dates in stock_cache:
         ch_lv, ch_ma, valid_l2 = opt_mod.compute_tianyan_chip(s, bars)
@@ -366,6 +367,32 @@ def main():
         trades_old.extend(sim_trades(code, name, dates, c, c8, c21, sig_old, rs20_arr, br_arr, start_i, split_i, exits["OLD"], "OLD"))
         trades_a.extend(sim_trades(code, name, dates, c, c8, c21, sig_v2, rs20_arr, br_arr, start_i, split_i, exits["HYB33_6"], "A"))
         trades_b.extend(sim_trades(code, name, dates, c, c8, c21, sig_v2, rs20_arr, br_arr, start_i, split_i, exits["BIG_RIDE"], "B"))
+
+        # Check if latest bar has Tianyan chip + NetDT + InstBig + c8>c21 ready (for intraday live 13:10 trigger)
+        li = n - 1
+        if li >= 25 and c[li] > 0 and c[li - 20] > 0:
+            ch_l = ch_lv[li] is not None and ch_ma[li] is not None and ch_lv[li] > ch_ma[li]
+            ty_l = ty[li] is not None and ty_ma[li] is not None and ty[li] > ty_ma[li]
+            ib_l = (not has_ib) or ib_up[li]
+            v5_l = float(np.mean(v[li - 4 : li + 1]))
+            a5_l = float(np.mean(amt_m[li - 4 : li + 1]))
+            if ch_l and ty_l and ib_l and c8[li] > c21[li] and max(float(v[li]), v5_l) >= 300 and max(float(amt_m[li]), a5_l) >= 15.0:
+                dt_l = dates[li]
+                t_r20 = float(taiex_ret20.get(dt_l, 0.0)) * 100.0
+                rs_l = ((float(c[li]) / float(c[li - 20]) - 1.0) * 100.0) - t_r20
+                pre_signals_raw.append({
+                    "code": code,
+                    "name": name,
+                    "last_date": dt_l,
+                    "last_close": round(float(c[li]), 2),
+                    "close_20d": round(float(c[li - 20]), 2),
+                    "taiex_ret20": round(t_r20, 2),
+                    "rs20": round(rs_l, 1),
+                    "c8": round(float(c8[li]), 2),
+                    "c21": round(float(c21[li]), 2),
+                    "above_c21": bool(c[li] > c21[li]),
+                    "is_s_tier": bool(rs_l >= 8.0),
+                })
 
     # 3. Portfolio compounding simulations (Conc4 Dynamic 25%/35% & Std5 20%)
     # Mode 1: Conc4 Dynamic (500k Sleeve A + 500k Sleeve B, max 4 pos each, 25% base / 35% for RS20>=8%)
@@ -519,6 +546,7 @@ def main():
             "can_enter": bool(latest_br >= 45.0),
             "breadth_pct": latest_br,
             "fresh_signals": fresh_signals,
+            "pre_signals": sorted(pre_signals_raw, key=lambda x: x["rs20"], reverse=True)[:18],
         },
         "open_positions": open_positions,
         "trades": all_v2_trades,
