@@ -78,7 +78,7 @@ def fetch_tdcc_csv() -> tuple[dict[str, dict[str, Any]], str]:
                     tdcc_date = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}"
             for code, grp in df.groupby(df.columns[1]):
                 stk = str(code).strip()
-                if not re.fullmatch(r"\d{4}", stk):
+                if not re.fullmatch(r"\d{4,6}[A-Z]?", stk):
                     continue
                 levels = [0.0] * 15
                 cnts = [0] * 15

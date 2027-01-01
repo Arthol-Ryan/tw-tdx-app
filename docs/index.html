@@ -12496,7 +12496,7 @@
           activeChipLineKey = curLineOpts[0].v;
         }
         const _isEtfChip = (s.market === 'ETF' || s.sector === 'ETF' || /^00\d+/.test(String(s.code || '')));
-        const _etfChipNote = _isEtfChip ? `<div style="font-size:0.7rem;line-height:1.45;color:#93c5fd;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:6px 9px;margin-bottom:6px;">💡 <b>ETF 籌碼說明：</b>指數型 ETF 主要觀察「三大法人買賣超」與「L2 內外盤資金流」；個股專屬欄位（融資融券／集保大戶分級）無公開分級資料屬正常現象。</div>` : '';
+        const _etfChipNote = _isEtfChip ? `<div style="font-size:0.7rem;line-height:1.45;color:#93c5fd;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:6px 9px;margin-bottom:6px;">💡 <b>ETF 籌碼說明：</b>指數型 ETF 主要觀察「三大法人買賣超」與「L2 內外盤資金流」；每週集保受益人分布可點右上「集保」鈕查看；部分 ETF 無個股融資融券屬正常現象。</div>` : '';
         box.innerHTML = `${_etfChipNote}
           <div class="chip-tab-row">
             ${barTabs.map(t => `<button class="bar-pill ${activeChipBarKey === t.k ? 'active' : ''}" data-barkey="${t.k}">${t.label}</button>`).join('')}
@@ -12515,33 +12515,14 @@
           </div>
           <div class="chip-chart-box"><canvas id="chipChartCanvas"></canvas></div>
           <div class="tbl-wrap chip-tbl-scroll"><table>
-            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>融資±</th><th>融資餘</th><th>融券±</th><th>融券餘</th><th>資券比</th><th>外資%</th><th>投信%</th><th>自營%</th><th>大戶%</th><th>散戶%</th><th>大戶人數</th><th>散戶人數</th><th>總人數</th></tr></thead>
-            <tbody>${(() => {
-              const _wkTdcc = (typeof getWeeklyTdccSeries === 'function') ? getWeeklyTdccSeries(s) : [];
-              const _findWkTdcc = dStr => {
-                if (!_wkTdcc.length || !dStr) return null;
-                let pick = null;
-                for (let k = 0; k < _wkTdcc.length; k++) {
-                  if (_wkTdcc[k].date <= dStr) pick = _wkTdcc[k];
-                  else break;
-                }
-                return pick;
-              };
-              return rev.map(b => {
-              const _wRec = _findWkTdcc(String(b.date || '').slice(0, 10));
-              const _useBins = _wRec ? _wRec.bins : b.tdcc;
-              const _useCnts = _wRec ? _wRec.cnts : b.tdccCnt;
-              const td = calcTdccPct(_useBins, bigMin, smallMax);
-              const tc = calcTdccCnt(_useCnts, bigMin, smallMax);
+            <thead><tr><th>日期</th><th>收盤</th><th>三大</th><th>外資</th><th>投信</th><th>自營</th><th>主力</th><th>融資±</th><th>融資餘</th><th>融券±</th><th>融券餘</th><th>資券比</th><th>外資%</th><th>投信%</th><th>自營%</th></tr></thead>
+            <tbody>${rev.map(b => {
               const fmtPct = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(2) + '%' : '-';
               const fmtInt = v => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Math.round(Number(v)).toLocaleString('en-US') : '-';
-              const bigTxt = td.big !== null ? td.big + '%' : '-';
-              const smlTxt = td.small !== null ? td.small + '%' : '-';
               const mnVal = (b.mainNet !== null && b.mainNet !== undefined) ? b.mainNet : b.inst;
               const smR = (Number(b.marginBal || 0) > 0 && b.shortBal !== null && b.shortBal !== undefined) ? (Number(b.shortBal) / Number(b.marginBal) * 100) : null;
-              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmt(b.marginNet)}</td><td>${fmtInt(b.marginBal)}</td><td>${fmt(b.shortNet)}</td><td>${fmtInt(b.shortBal)}</td><td>${fmtPct(smR)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td><td class="up" title="${_wRec ? _wRec.date + ' ' + _wRec.yw : ''}">${bigTxt}</td><td class="down">${smlTxt}</td><td class="up">${fmtInt(tc.big)}</td><td class="down">${fmtInt(tc.small)}</td><td>${fmtInt(tc.total)}</td></tr>`;
-            }).join('');
-            })()}</tbody>
+              return `<tr><td>${b.date.slice(5)}</td><td>${b.close}</td><td>${fmt(b.inst)}</td><td>${fmt(b.foreign)}</td><td>${fmt(b.trust)}</td><td>${fmt(b.dealer)}</td><td>${fmt(mnVal)}</td><td>${fmt(b.marginNet)}</td><td>${fmtInt(b.marginBal)}</td><td>${fmt(b.shortNet)}</td><td>${fmtInt(b.shortBal)}</td><td>${fmtPct(smR)}</td><td>${fmtPct(b.foreignPct)}</td><td>${fmtPct(b.trustPct)}</td><td>${fmtPct(b.dealerPct)}</td></tr>`;
+            }).join('')}</tbody>
           </table></div>`;
 
         const pillToLine = { foreign: 'foreignPct', trust: 'trustPct', dealer: 'dealerPct', mainNet: 'mainCum', inst: 'instCum', marginNet: 'marginBal' };
