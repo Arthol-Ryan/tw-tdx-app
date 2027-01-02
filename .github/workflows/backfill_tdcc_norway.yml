@@ -22,7 +22,7 @@ on:
   # schedule paused (superseded by FinMind Sponsor Pro)
   # schedule:
     # 每 2 小時自動跑 1 批（每日 12 批 × 220 檔 ≈ 2,640 檔，約 1 天內完成全市場）
-    - cron: '10 */2 * * *'
+    # - cron: '10 */2 * * *'
 
 concurrency:
   group: stocks-data-writer

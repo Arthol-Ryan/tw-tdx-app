@@ -760,4 +760,104 @@
       }
     }
   });
+
+  // ================================================================
+  // ⚡ V3.2 實盤持倉帳本出場監控（覆蓋舊版 V2 的 -12%/保本+2%）
+  //    自動區分 A接力(SL-12%) / B主攻(SL-8%) + B14(籌碼反轉/頂分型破C8) + B解鎖換股提醒
+  // ================================================================
+  const _origEvalRealPos = window.evaluateRealPosition;
+  window.evaluateRealPosition = function (p) {
+    const base = typeof _origEvalRealPos === "function" ? _origEvalRealPos(p) : null;
+    const ep = Number((p && p.price) || 0);
+    const shares = Number((p && p.shares) || 0);
+    const lv = base ? base.lv : (typeof computeStockCostLevels === "function" ? computeStockCostLevels(p.code, p.date) : null);
+    const lq = window._v2LiveQuotes && window._v2LiveQuotes[p.code];
+    const isLive = !!(lq && lq.price > 0);
+    const curPx = isLive ? Number(lq.price) : (lv && lv.curPx > 0 ? lv.curPx : ep);
+    const peakPx = Math.max(lv && lv.peakSince ? lv.peakSince : ep, curPx, ep);
+    const grossRet = ep > 0 ? 100 * (curPx / ep - 1) : 0;
+    const netRet = grossRet - 0.585;
+    const pkGain = ep > 0 ? 100 * (peakPx / ep - 1) : 0;
+    const costVal = ep * shares;
+    const mktVal = curPx * shares;
+    const pnlNt = Math.round(mktVal - costVal - 0.00585 * costVal);
+
+    const noteStr = String((p && p.note) || "");
+    const isPlanA = /方案A|A接力|A寬度|-12%|寬度/.test(noteStr) && !/方案B|B14|-8%|共振/.test(noteStr);
+    const slPct = isPlanA ? 0.12 : 0.08;
+    const slLbl = isPlanA ? "-12%" : "-8%";
+    const stopPx = ep * (1 - slPct);
+    const ddPct = peakPx > 0 ? ((peakPx - curPx) / peakPx) * 100 : 0;
+
+    // Check B14 top fractal & chip reversal from loaded stockDB dailyBars
+    let chipRevBreakC8 = false;
+    let topFracBreakC8 = false;
+    let holdDays = 0;
+    try {
+      const sObj = typeof stockDB !== "undefined" && stockDB ? stockDB[String(p.code)] : null;
+      const bars = sObj && Array.isArray(sObj.dailyBars) ? sObj.dailyBars : [];
+      if (bars.length >= 3) {
+        const ei = bars.findIndex((b) => String(b.date || "") >= String(p.date || ""));
+        if (ei >= 0) holdDays = Math.max(0, bars.length - 1 - ei);
+        const b0 = bars[bars.length - 1], b1 = bars[bars.length - 2], b2 = bars[bars.length - 3];
+        const isTopFrac =
+          Number(b1.high || 0) > Number(b2.high || 0) &&
+          Number(b1.high || 0) > Number(b0.high || 0) &&
+          Number(b1.low || 0) > Number(b2.low || 0) &&
+          Number(b1.low || 0) > Number(b0.low || 0) &&
+          curPx < Number(b1.low || 0);
+        if (lv && lv.c8 > 0 && curPx < lv.c8) {
+          if (pkGain >= 15 && isTopFrac) topFracBreakC8 = true;
+          if (holdDays >= 3 && typeof computeDualV2Series === "function") {
+            const ser = computeDualV2Series(sObj, bars);
+            const lastFl = ser && ser.flags && ser.flags[bars.length - 1];
+            if (lastFl && lastFl.tyUp === false) chipRevBreakC8 = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    const ms = window._v2State && window._v2State.data && window._v2State.data.macro_shield;
+    const bNowOpen = !!(ms && ms.plan_b_open);
+    const needRelaySwap = isPlanA && bNowOpen;
+
+    let actionText = isPlanA ? "🟢 A接力續抱（SL-12%）" : "🟢 B主攻續抱（SL-8%）";
+    let actionBg = "rgba(34,197,94,0.15)";
+    let actionCol = "#86efac";
+
+    if (curPx <= stopPx && ep > 0) {
+      actionText = `🚨 觸發硬停損 ${slLbl}（建議賣出）`;
+      actionBg = "rgba(239,68,68,0.22)";
+      actionCol = "#fca5a5";
+    } else if (needRelaySwap) {
+      actionText = "⚡ B已解鎖：依167倍規則全清A換B";
+      actionBg = "rgba(250,204,21,0.22)";
+      actionCol = "#fde047";
+    } else if (chipRevBreakC8) {
+      actionText = "🔥 B14籌碼反轉破成本8（建議賣出）";
+      actionBg = "rgba(249,115,22,0.24)";
+      actionCol = "#fdba74";
+    } else if (topFracBreakC8) {
+      actionText = "🔥 B14頂分型鎖利破成本8（建議賣出）";
+      actionBg = "rgba(251,146,60,0.22)";
+      actionCol = "#fdba74";
+    } else if (lv && pkGain >= 35 && lv.c8 > 0 && curPx < lv.c8) {
+      actionText = "🔥 主升段破成本8（建議賣出）";
+      actionBg = "rgba(251,146,60,0.22)";
+      actionCol = "#fdba74";
+    } else if (pkGain >= 30 && ddPct >= 15) {
+      actionText = "🔥 高點回落15%停利（建議賣出）";
+      actionBg = "rgba(251,146,60,0.22)";
+      actionCol = "#fdba74";
+    } else if (lv && lv.belowC21 >= 3) {
+      actionText = "⚠️ 連3日破成本21（建議賣出）";
+      actionBg = "rgba(249,115,22,0.22)";
+      actionCol = "#fdba74";
+    }
+
+    return {
+      lv, isLive, curPx, peakPx, grossRet, netRet, pkGain, costVal, mktVal, pnlNt,
+      beArmed: false, stopPx, actionText, actionBg, actionCol,
+    };
+  };
 })();
