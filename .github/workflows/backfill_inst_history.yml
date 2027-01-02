@@ -19,7 +19,8 @@ on:
         description: '每組 API 間隔秒數（預設 0.65）'
         required: false
         default: '0.65'
-  schedule:
+  # schedule paused (superseded by FinMind Sponsor Pro)
+  # schedule:
     # 與集保排程（:10）錯開，每 2 小時 :40 跑 1 批（90 個交易日 ≈ 20~25 分鐘，9 批內全市場補完）
     - cron: '40 */2 * * *'
 
