@@ -1,0 +1,47 @@
+name: Backfill 6.3Y L2 & VWAP to Web Stocks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backfill-web-l2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install deps
+        run: pip install -q pandas pyarrow
+
+      - name: Download L2 & Kbar Parquets from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p cold_parquets
+          gh release download finmind-cold-data-v1             -p "finmind_l2_daily_*.parquet"             -p "finmind_kbar_daily_*.parquet"             -D cold_parquets
+
+      - name: Backfill 6.3Y L2 & VWAP into docs/data/stocks
+        run: python3 scripts/backfill_stocks_from_release.py
+
+      - name: Commit and push updated stocks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/stocks/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "data(l2): backfill full 6.3Y FinMind L2 & VWAP into all web stock JSONs"
+            git push origin HEAD:main
+          fi
