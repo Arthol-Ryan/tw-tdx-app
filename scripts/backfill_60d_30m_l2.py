@@ -10,7 +10,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from finmind_pro_pipeline import (
     make_session,
-    fetch_finmind_data,
+    fetch_v4_data,
     fetch_storage_object_df,
     XXL_AMT_TH,
     XL_AMT_TH,
@@ -66,7 +66,7 @@ def process_ticks_30m(df: pd.DataFrame, valid_codes: set) -> dict:
         price=(price_col, "last"),
         vol=(vol_col, "sum"),
     )
-    grp["slot"] = slot_30m_from_hhmm(grp[time_col].astype(str).str.slice(0, 5))
+    grp["slot"] = slot_30m_from_hhmm(grp[time_col].astype(str).str.extract(r"(\d{2}:\d{2})", expand=False).fillna(""))
     grp = grp[grp["slot"] != ""]
     if grp.empty:
         return {}
@@ -113,7 +113,7 @@ def process_kbar_30m(df: pd.DataFrame, date_str: str, valid_codes: set) -> dict:
     if sub.empty:
         return {}
     sub["stock_id"] = sub["stock_id"].astype(str)
-    sub["_hhmm"] = sub[tcol].astype(str).str.slice(0, 5)
+    sub["_hhmm"] = sub[tcol].astype(str).str.extract(r"(\d{2}:\d{2})", expand=False).fillna("")
     sub["slot"] = slot_30m_from_hhmm(sub["_hhmm"])
     sub = sub[sub["slot"] != ""].sort_values(["stock_id", "_hhmm"])
     if sub.empty:
@@ -156,7 +156,7 @@ def main():
     print(f"[60D-30M] Target web stocks: {len(valid_codes)}", flush=True)
 
     # Get last 60 trading dates
-    td_rows = fetch_finmind_data(sess, "TaiwanStockTradingDate", start_date="2026-09-15", end_date="2026-12-31")
+    td_rows = fetch_v4_data(sess, "TaiwanStockTradingDate", start_date="2026-09-15", end_date="2026-12-31")
     all_dates = sorted({str(r["date"])[:10] for r in td_rows if r.get("date")})
     target_dates = all_dates[-KEEP_DAYS:]
     print(f"[60D-30M] Fetching {len(target_dates)} trading days: {target_dates[0]} ~ {target_dates[-1]}", flush=True)
