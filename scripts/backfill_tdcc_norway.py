@@ -2,8 +2,8 @@
 """
 低頻禮貌型集保歷史回補腳本（來源：神秘金字塔 norway.twsthr.info）
 - 使用標準 HTMLParser（支援巢狀 <table>、&nbsp; 與未閉合 <td>/<tr>）精準擷取歷週大戶持股資料列。
-- 不覆蓋集保官網原有的完整 15 級距資料（僅補齊 tdccHistory 中缺漏的更早期週次，通常可回溯至 2023-09）。
-- 支援自選清單優先（WATCHLIST_CODES），再分批回補資料庫其餘個股，並將進度紀錄於 docs/data/tdcc_norway_state.json。
+- 優先順序：自選股 -> 4 碼普通股 (1101~9962) -> ETF (00xxx)。
+- 確認頁面正常回傳但無資料的標的會寫入 state['no_data']，避免反覆重試無資料債券 ETF。
 """
 from __future__ import annotations
 
@@ -87,10 +87,13 @@ class TableRowParser(HTMLParser):
 def load_state() -> dict[str, Any]:
     if STATE_FILE.exists():
         try:
-            return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            st = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            st.setdefault("done", [])
+            st.setdefault("no_data", [])
+            return st
         except Exception:
             pass
-    return {"done": [], "updated_at": "", "last_batch_added": 0}
+    return {"done": [], "no_data": [], "updated_at": "", "last_batch_added": 0}
 
 
 def save_state(state: dict[str, Any]) -> None:
@@ -122,15 +125,12 @@ def parse_norway_html(html: str, code: str = "", debug: bool = False) -> list[di
 
     out: list[dict[str, Any]] = []
     seen_dates: set[str] = set()
-    debug_candidate_rows: list[list[str]] = []
 
     for row in parser.rows:
-        # Only inspect rows with <td> cells (skip pure <th> horizontal header bars)
         td_cells = [txt for tag, txt in row if tag == "td"]
         if len(td_cells) < 10:
             continue
 
-        # Find date cell in first 4 <td> cells
         date_idx = -1
         d_iso = ""
         for idx in range(min(4, len(td_cells))):
@@ -142,29 +142,9 @@ def parse_norway_html(html: str, code: str = "", debug: bool = False) -> list[di
         if date_idx < 0 or d_iso in seen_dates:
             continue
 
-        # Slice from the date cell onward; keep non-empty values for alignment
         vals = [c for c in td_cells[date_idx:] if c != ""]
-        if debug and len(debug_candidate_rows) < 3:
-            debug_candidate_rows.append(vals[:15])
-
-        # Standard StockHolders.aspx #Details row layout from date cell onward:
-        # 0: date (YYYYMMDD)
-        # 1: total lots (集保總張數)
-        # 2: total holders (總股東人數)
-        # 3: avg lots/holder (平均張數/人)
-        # 4: >400 lots (大股東持有張數)
-        # 5: >400% (>400張持股比例)
-        # 6: >400 cnt (>400張人數)
-        # 7: 400-600 cnt
-        # 8: 600-800 cnt
-        # 9: 800-1000 cnt
-        # 10: >1000 cnt
-        # 11: >1000% (>1000張持股比例)
-        # 12: close price (收盤價, optional)
         if len(vals) < 12:
             continue
-
-        # Guard against accidentally reading another date in column 2
         if DATE_RE.match(vals[2]):
             continue
 
@@ -176,7 +156,6 @@ def parse_norway_html(html: str, code: str = "", debug: bool = False) -> list[di
         if not (0.0 <= big400_pct <= 100.5) or not (0.0 <= big1000_pct <= 100.5):
             continue
         if big400_pct == 0.0 and big1000_pct == 0.0 and parse_int(vals[6]) == 0:
-            # Allow genuinely 0 big-holders only if total lots looks numeric
             if parse_int(vals[1]) <= 0:
                 continue
 
@@ -206,35 +185,20 @@ def parse_norway_html(html: str, code: str = "", debug: bool = False) -> list[di
             "src": "norway",
         })
 
-    if debug and len(out) < 5:
-        print(f"    [DEBUG {code}] html_len={len(html)} total_tr={len(parser.rows)} cand_rows={len(debug_candidate_rows)}", flush=True)
-        for cr in debug_candidate_rows:
-            print(f"    [DEBUG {code} CAND] {cr}", flush=True)
-        if not debug_candidate_rows:
-            # Print first 3 rows that mention any 2025/2026 token
-            hits = 0
-            for row in parser.rows:
-                joined = " | ".join(f"{t}:{v}" for t, v in row if v)
-                if "2026" in joined or "2025" in joined:
-                    print(f"    [DEBUG {code} TR] {joined[:300]}", flush=True)
-                    hits += 1
-                    if hits >= 4:
-                        break
-
     out.sort(key=lambda x: x["date"])
     return out
 
 
-def fetch_norway_history(code: str, debug: bool = False) -> list[dict[str, Any]]:
+def fetch_norway_history(code: str, debug: bool = False) -> tuple[list[dict[str, Any]], int]:
     url = f"https://norway.twsthr.info/StockHolders.aspx?STOCK={code}"
     res = subprocess.run(
         ["curl", "-sSL", "--compressed", "--max-time", "25", "-A", UA, url],
         capture_output=True,
     )
     if res.returncode != 0 or not res.stdout:
-        return []
+        return [], 0
     html = res.stdout.decode("utf-8", errors="replace")
-    return parse_norway_html(html, code=code, debug=debug)
+    return parse_norway_html(html, code=code, debug=debug), len(html)
 
 
 def merge_into_stock(code: str, norway_rows: list[dict[str, Any]]) -> int:
@@ -266,8 +230,10 @@ def main() -> None:
     codes_env = os.environ.get("CODES", "").strip()
     reset_state = os.environ.get("RESET_STATE", "0") == "1"
 
-    state = {"done": [], "updated_at": "", "last_batch_added": 0} if reset_state else load_state()
+    state = {"done": [], "no_data": [], "updated_at": "", "last_batch_added": 0} if reset_state else load_state()
     done_set = set(state.get("done") or [])
+    no_data_set = set(state.get("no_data") or [])
+    skip_set = done_set | no_data_set
 
     all_codes = sorted(
         f[:-5] for f in os.listdir(STOCKS_DIR)
@@ -279,15 +245,22 @@ def main() -> None:
     elif priority == "watchlist":
         targets = [c for c in DEFAULT_WATCHLIST if (STOCKS_DIR / f"{c}.json").exists()]
     else:
-        wl_todo = [c for c in DEFAULT_WATCHLIST if c not in done_set and (STOCKS_DIR / f"{c}.json").exists()]
-        rest_todo = [c for c in all_codes if c not in done_set and c not in DEFAULT_WATCHLIST]
-        targets = (wl_todo + rest_todo)[:batch_size]
+        wl_todo = [c for c in DEFAULT_WATCHLIST if c not in skip_set and (STOCKS_DIR / f"{c}.json").exists()]
+        wl_set = set(DEFAULT_WATCHLIST)
+        # Priority: 4-digit ordinary stocks (1101~9962) first, then ETFs (00xxx) last
+        ordinary_todo = [c for c in all_codes if c not in skip_set and c not in wl_set and not c.startswith("00")]
+        etf_todo = [c for c in all_codes if c not in skip_set and c not in wl_set and c.startswith("00")]
+        targets = (wl_todo + ordinary_todo + etf_todo)[:batch_size]
 
     if not targets:
         print("[TDCC Norway] 所有股票皆已完成回補！")
         return
 
-    print(f"[TDCC Norway] 本批目標 {len(targets)} 檔，間隔 {delay_sec:.1f}s，已完成進度 {len(done_set)}/{len(all_codes)}", flush=True)
+    print(
+        f"[TDCC Norway] 本批目標 {len(targets)} 檔（優先普通股），間隔 {delay_sec:.1f}s，"
+        f"已完成 {len(done_set)} / 無資料略過 {len(no_data_set)} / 總計 {len(all_codes)}",
+        flush=True,
+    )
     t_start = time.time()
     total_added_weeks = 0
     updated_files = 0
@@ -295,15 +268,18 @@ def main() -> None:
     for idx, code in enumerate(targets, 1):
         t0 = time.time()
         try:
-            rows = fetch_norway_history(code, debug=(idx <= 2))
+            rows, html_len = fetch_norway_history(code, debug=(idx <= 2))
             added = merge_into_stock(code, rows)
             total_added_weeks += added
             if added > 0:
                 updated_files += 1
             if len(rows) > 0:
                 done_set.add(code)
+            elif html_len >= 5000:
+                # Valid page returned with 0 rows (e.g. bond/new ETF not tracked by site) -> skip next time
+                no_data_set.add(code)
             dt = time.time() - t0
-            rng = f" ({rows[0]['date']}~{rows[-1]['date']})" if rows else ""
+            rng = f" ({rows[0]['date']}~{rows[-1]['date']})" if rows else (" [無資料略過]" if html_len >= 5000 else " [連線異常重試]")
             print(
                 f"  [{idx:3d}/{len(targets)}] {code}: 抓到 {len(rows):3d} 週，新補 {added:3d} 週{rng} ({dt:.2f}s)",
                 flush=True,
@@ -316,11 +292,12 @@ def main() -> None:
 
     elapsed = time.time() - t_start
     state["done"] = sorted(done_set)
+    state["no_data"] = sorted(no_data_set)
     state["last_batch_added"] = total_added_weeks
     state["last_batch_elapsed_sec"] = round(elapsed, 1)
     save_state(state)
 
-    remaining = max(0, len(all_codes) - len(done_set))
+    remaining = max(0, len(all_codes) - len(done_set | no_data_set))
     avg_per = elapsed / max(1, len(targets))
     eta_hr = (remaining * avg_per) / 3600.0
     print(
