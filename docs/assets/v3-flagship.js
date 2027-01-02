@@ -116,14 +116,14 @@
         <span style="font-size:0.78rem;font-weight:900;color:#fde047;">📊 2020–2026 年度報酬對照（全市場 ${vf.universe_stocks || 1342} 檔）</span>
         <span style="font-size:0.6rem;color:#94a3b8;">含 0.58% 交易成本 · 0050 還原基準</span>
       </div>
-      <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.68rem;text-align:right;">
+      <div style="width:100%;">
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:0.62rem;text-align:right;">
           <thead>
             <tr style="border-bottom:1px solid rgba(148,163,184,0.25);color:#94a3b8;">
-              <th style="text-align:left;padding:4px 4px;">年度</th>
-              <th style="padding:4px 4px;color:#67e8f9;">🏆 方案A (SL-12%)</th>
-              <th style="padding:4px 4px;color:#fdba74;">🔥 方案B (SL-8%)</th>
-              <th style="padding:4px 4px;color:#cbd5e1;">0050 基準</th>
+              <th style="text-align:left;padding:4px 2px;width:20%;">年度</th>
+              <th style="padding:4px 2px;width:28%;color:#67e8f9;">🏆方案A(-12%)</th>
+              <th style="padding:4px 2px;width:28%;color:#fdba74;">🔥方案B(-8%)</th>
+              <th style="padding:4px 2px;width:24%;color:#cbd5e1;">0050</th>
             </tr>
           </thead>
           <tbody>
@@ -131,24 +131,24 @@
               .map(
                 (y) => `
               <tr style="border-bottom:1px solid rgba(148,163,184,0.10);">
-                <td style="text-align:left;padding:4px 4px;font-weight:700;color:#e2e8f0;">${y.year}</td>
-                <td style="padding:4px 4px;">${fmtY(y.plan_a)}</td>
-                <td style="padding:4px 4px;">${fmtY(y.plan_b)}</td>
-                <td style="padding:4px 4px;">${fmtY(y.bench_0050)}</td>
+                <td style="text-align:left;padding:3px 2px;font-weight:700;color:#e2e8f0;">${y.year}</td>
+                <td style="padding:3px 2px;">${fmtY(y.plan_a)}</td>
+                <td style="padding:3px 2px;">${fmtY(y.plan_b)}</td>
+                <td style="padding:3px 2px;">${fmtY(y.bench_0050)}</td>
               </tr>`
               )
               .join("")}
             <tr style="border-top:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.55);">
-              <td style="text-align:left;padding:5px 4px;font-weight:900;color:#fff;">6.3年累計</td>
-              <td style="padding:5px 4px;">${fmtY(pa.tot_ret)}</td>
-              <td style="padding:5px 4px;">${fmtY(pb.tot_ret)}</td>
-              <td style="padding:5px 4px;">${fmtY(b0.tot_ret)}</td>
+              <td style="text-align:left;padding:4px 2px;font-weight:900;color:#fff;">6.3年累計</td>
+              <td style="padding:4px 2px;">${fmtY(pa.tot_ret)}</td>
+              <td style="padding:4px 2px;">${fmtY(pb.tot_ret)}</td>
+              <td style="padding:4px 2px;">${fmtY(b0.tot_ret)}</td>
             </tr>
             <tr style="background:rgba(15,23,42,0.35);">
-              <td style="text-align:left;padding:4px 4px;color:#94a3b8;">年化 / 回撤</td>
-              <td style="padding:4px 4px;color:#7dd3fc;">${pa.cagr}% / -${pa.max_dd}%</td>
-              <td style="padding:4px 4px;color:#fdba74;">${pb.cagr}% / -${pb.max_dd}%</td>
-              <td style="padding:4px 4px;color:#94a3b8;">${b0.cagr}% / -${b0.max_dd}%</td>
+              <td style="text-align:left;padding:3px 2px;color:#94a3b8;">年化 / 回撤</td>
+              <td style="padding:3px 2px;color:#7dd3fc;">${pa.cagr}%/-${pa.max_dd}%</td>
+              <td style="padding:3px 2px;color:#fdba74;">${pb.cagr}%/-${pb.max_dd}%</td>
+              <td style="padding:3px 2px;color:#94a3b8;">${b0.cagr}%/-${b0.max_dd}%</td>
             </tr>
           </tbody>
         </table>
@@ -551,7 +551,7 @@
   ) {
     ensureV3ReportLoaded();
     if (typeof currentTf !== "undefined" && currentTf && currentTf.endsWith("m")) {
-      drawSubHeader(top, "⚡ V3雙旗艦", "日線波段專用（方案A穩健 + 方案B進攻）");
+      drawSubHeader(top, "⚡V3旗艦", "日線波段專用（方案A穩健 + 方案B進攻）");
       ctx.fillStyle = "#94a3b8";
       ctx.font = "10px sans-serif";
       ctx.fillText("請切至日線檢視 V3雙旗艦（B/S 買賣點與籌碼微結構檢核）", padL + 8, top + h / 2 + 3);
@@ -568,7 +568,7 @@
     const vwTxt = `VWAP${fl.vwapOk ? "✓" : "✗"}`;
     drawSubHeader(
       top,
-      "⚡ V3雙旗艦",
+      "⚡V3旗艦",
       `【${stTxt}】 ${rsTxt} 籌碼${fl.chUp ? "✓" : "✗"} 扣沖${fl.tyUp ? "✓" : "✗"} ${tdTxt} ${vwTxt}`
     );
 
