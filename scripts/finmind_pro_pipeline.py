@@ -249,26 +249,35 @@ def mode_phase1_static_macro(session: requests.Session, repo_dir: Path, out_dir:
     if bi:
         pd.DataFrame(bi).to_parquet(out_dir / "finmind_business_indicator.parquet", compression="zstd", index=False)
 
-    # 4. Total Return Index (2016-2026)
-    tri = fetch_v4_data(session, "TaiwanStockTotalReturnIndex", start_date="2016-01-01", end_date="2026-12-31")
-    print(f"TaiwanStockTotalReturnIndex: {len(tri)} rows", flush=True)
-    if tri:
-        pd.DataFrame(tri).to_parquet(out_dir / "finmind_total_return_index_2016_2026.parquet", compression="zstd", index=False)
+    # 4. Total Return Index (2016-2026) - requires data_id="TAIEX"
+    try:
+        tri = fetch_v4_data(session, "TaiwanStockTotalReturnIndex", data_id="TAIEX", start_date="2016-01-01", end_date="2026-12-31")
+        print(f"TaiwanStockTotalReturnIndex (TAIEX): {len(tri)} rows", flush=True)
+        if tri:
+            pd.DataFrame(tri).to_parquet(out_dir / "finmind_total_return_index_2016_2026.parquet", compression="zstd", index=False)
+    except Exception as e:
+        print(f"[WARN] TaiwanStockTotalReturnIndex failed: {e}", flush=True)
 
     # 5. Convertible Bond Info
-    cb = fetch_v4_data(session, "TaiwanStockConvertibleBondInfo", start_date="2018-01-01", end_date="2026-12-31")
-    print(f"TaiwanStockConvertibleBondInfo: {len(cb)} rows", flush=True)
-    if cb:
-        pd.DataFrame(cb).to_parquet(out_dir / "finmind_cb_info_2018_2026.parquet", compression="zstd", index=False)
+    try:
+        cb = fetch_v4_data(session, "TaiwanStockConvertibleBondInfo", start_date="2018-01-01", end_date="2026-12-31")
+        print(f"TaiwanStockConvertibleBondInfo: {len(cb)} rows", flush=True)
+        if cb:
+            pd.DataFrame(cb).to_parquet(out_dir / "finmind_cb_info_2018_2026.parquet", compression="zstd", index=False)
+    except Exception as e:
+        print(f"[WARN] TaiwanStockConvertibleBondInfo failed: {e}", flush=True)
 
     # 6. Taiwan Futures Daily (TX / MTX 2016-2026)
-    fut_rows = []
-    for fid in ["TX", "MTX"]:
-        rows = fetch_v4_data(session, "TaiwanFuturesDaily", data_id=fid, start_date="2016-01-01", end_date="2026-12-31")
-        print(f"TaiwanFuturesDaily ({fid}): {len(rows)} rows", flush=True)
-        fut_rows.extend(rows)
-    if fut_rows:
-        pd.DataFrame(fut_rows).to_parquet(out_dir / "finmind_futures_tx_2016_2026.parquet", compression="zstd", index=False)
+    try:
+        fut_rows = []
+        for fid in ["TX", "MTX"]:
+            rows = fetch_v4_data(session, "TaiwanFuturesDaily", data_id=fid, start_date="2016-01-01", end_date="2026-12-31")
+            print(f"TaiwanFuturesDaily ({fid}): {len(rows)} rows", flush=True)
+            fut_rows.extend(rows)
+        if fut_rows:
+            pd.DataFrame(fut_rows).to_parquet(out_dir / "finmind_futures_tx_2016_2026.parquet", compression="zstd", index=False)
+    except Exception as e:
+        print(f"[WARN] TaiwanFuturesDaily failed: {e}", flush=True)
 
 
 def mode_phase1_tdcc(session: requests.Session, repo_dir: Path, out_dir: Path, start_date: str, end_date: str, update_hot: bool) -> None:
@@ -545,7 +554,7 @@ def aggregate_kbar_day(df: pd.DataFrame, date_str: str) -> pd.DataFrame:
     df = df.copy()
     tcol = "minute" if "minute" in df.columns else ("Time" if "Time" in df.columns else "time")
     df["_hhmm"] = df[tcol].astype(str).str.slice(0, 5)
-    for c in ["open", "max", "min", "close", "volume"]:
+    for c in ["open", "high", "low", "max", "min", "close", "volume"]:
         if c in df.columns:
             df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
     rows = []
