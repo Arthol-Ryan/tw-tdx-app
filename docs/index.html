@@ -612,10 +612,10 @@
 
             <!-- V2 子分頁 1：💼 實盤操作（完全獨立，不影響下方實驗室回測） -->
             <div id="v2SubReal" style="display:flex;flex-direction:column;gap:9px;">
-            <!-- 0A. 🎯 今日實戰買賣指令卡 -->
+            <!-- 0A. 🎯 今日實戰買賣指令卡（V3 雙旗艦） -->
             <div class="sim-card" id="v2ActionCard" style="gap:7px;border-color:rgba(250,204,21,0.34);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:0.86rem;font-weight:800;color:#fde047;">🎯 今日實戰買賣指令</span>
+                <span style="font-size:0.86rem;font-weight:800;color:#fde047;">🎯 V3 雙旗艦・今日實戰指令</span>
                 <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
                   <span id="v2ActionGateBadge" style="font-size:0.64rem;padding:2px 7px;border-radius:999px;font-weight:700;background:rgba(34,197,94,0.16);color:#86efac;">載入中…</span>
                   <button type="button" class="home-mini-btn" id="v2LivePollBtn" style="font-size:0.64rem;padding:2px 8px;border-radius:999px;border-color:#22c55e;color:#86efac;">⚡ 即時報價</button>
@@ -625,6 +625,8 @@
                 <span style="white-space:nowrap;">盤後收盤價（點 ⚡ 抓即時）</span>
                 <span style="white-space:nowrap;color:#cbd5e1;">尾盤 13:10 決策最準</span>
               </div>
+              <div id="v3MacroShieldBar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;"></div>
+              <div id="v3SectorFlowBar" style="display:none;flex-direction:column;gap:4px;background:rgba(15,23,42,0.48);border:1px solid rgba(56,189,248,0.22);border-radius:8px;padding:6px 8px;"></div>
               <div id="v2ActionList" style="display:flex;flex-direction:column;gap:6px;">
                 <div style="font-size:0.72rem;color:var(--muted);text-align:center;padding:8px 0;">載入最新訊號中…</div>
               </div>
@@ -709,7 +711,7 @@
             <div class="sim-card" style="gap:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                 <div style="display:flex;flex-direction:column;gap:1px;">
-                  <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V2 · 嚴格4檔回測實驗室</span>
+                  <span style="font-size:0.86rem;font-weight:800;color:#fff;">⚡ 雙引擎 V3 · 雙旗艦回測實驗室</span>
                   <span id="v2UpdatedAt" style="font-size:0.63rem;color:var(--muted);">載入中…</span>
                 </div>
                 <div id="simTopRightV2" style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
@@ -717,9 +719,13 @@
                   <button class="home-mini-btn" id="simV2RefreshBtn" type="button" style="border-radius:999px;padding:4px 8px;font-size:0.66rem;border-color:#475569;color:#e2e8f0;white-space:nowrap;">↻ 更新</button>
                 </div>
               </div>
-              <div style="background:rgba(250,204,21,0.1);border:1px solid rgba(250,204,21,0.32);border-radius:8px;padding:6px 9px;font-size:0.69rem;color:#fef08a;line-height:1.45;">
-                <b>🔥 唯一實戰主方案：嚴格 4 檔（2檔 V2突破 ＋ 2檔 纏論三買）· 一次進出</b><br>
-                <span style="color:#cbd5e1;font-size:0.64rem;">同天多檔亮燈時依 RS20 挑最強買進，上方為 4 檔實戰 24 筆真實逐日市價結算績效。</span>
+              <div style="display:flex;gap:6px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:9px;padding:3px;">
+                <button type="button" class="bz-top-tab active" data-v2mode="conc4" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🏆 方案A・V3穩健 (SL-12%)</button>
+                <button type="button" class="bz-top-tab" data-v2mode="std5" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🔥 方案B・SL8進攻 (SL-8%)</button>
+              </div>
+              <div id="v3LabModeBanner" style="background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.42);border-radius:8px;padding:6px 9px;font-size:0.69rem;color:#fef08a;line-height:1.45;">
+                <b>🏆 方案A・V3穩健旗艦（嚴格4檔共享池 · 25%均權 · SL-12%）</b><br>
+                <span style="color:#cbd5e1;font-size:0.64rem;">L2天眼 + 族群吸金PR≥65% + 集保大戶4週不減 + VWAP/尾盤 + 大盤EMA36&寬度≥50%護盾。</span>
               </div>
               <div class="bz-stats-banner" id="v2MainKpi" style="margin:0;">
                 <div><div class="bz-sb-val">-</div><div class="bz-sb-lbl">100萬期末</div></div>
@@ -730,6 +736,9 @@
               </div>
               <div id="v2SleeveCards" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;"></div>
             </div>
+
+            <!-- 1B. 🏅 6.3 年 FinMind Pro 全市場驗證戰績對照卡 -->
+            <div class="sim-card" id="v3Verified6YrCard" style="display:none;flex-direction:column;gap:7px;border-color:rgba(250,204,21,0.34);"></div>
 
             <!-- 2. 100萬資金複利曲線圖 + 市場寬度健康條 -->
             <div class="sim-card" style="gap:7px;">
@@ -1221,6 +1230,7 @@
     </div>
   </div>
 <script src="assets/app-core.min.js?v=20270101d"></script>
+  <script src="assets/v3-flagship.js?v=20270102a"></script>
   <div class="bz-modal-bg" id="snapLimitModal">
     <div class="bz-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">

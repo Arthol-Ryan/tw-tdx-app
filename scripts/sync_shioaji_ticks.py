@@ -91,6 +91,10 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
     minute_map: dict[str, list] = {}
     flow_buckets: dict[int, list] = {}
     flow_10_5m: dict[int, list] = {}
+    vwap_pv = 0.0
+    vwap_vol = 0
+    px_1300 = 0.0
+    px_last = 0.0
 
     closes = ticks.close
     vols = ticks.volume
@@ -161,6 +165,14 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
         ts_val = int(timestamps[i])
         tt = int(ttypes[i] or 0)
         amt = price * vol * 1000.0
+        vwap_pv += price * vol
+        vwap_vol += vol
+        px_last = price
+        # Check 13:00 cutoff for V3 close30Ret (13:00 -> close)
+        sec_i = ts_val // 1_000_000_000
+        hhmm_i = datetime.fromtimestamp(sec_i, tz=timezone.utc).strftime("%H:%M")
+        if hhmm_i <= "13:00":
+            px_1300 = price
 
         if tt in (1, 2):
             if ts_val == cur_ts and tt == cur_tt:
@@ -217,6 +229,11 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
     l2_amt_arr = [round(x) for x in b_amt] + [round(x) for x in s_amt]
     l2_vol_arr = list(b_vol) + list(s_vol)
 
+    vwap_val = round(vwap_pv / vwap_vol, 2) if vwap_vol > 0 else 0.0
+    ref_close = day_close if day_close > 0 else px_last
+    close_vs_vwap_pct = round((ref_close / vwap_val - 1.0) * 100.0, 2) if (vwap_val > 0 and ref_close > 0) else None
+    close_30_ret = round((ref_close / px_1300 - 1.0) * 100.0, 2) if (px_1300 > 0 and ref_close > 0) else None
+
     res = {
         "outer": outer,
         "inner": inner,
@@ -234,6 +251,9 @@ def classify_ticks(ticks, include_candles: bool = False, include_flow: bool = Fa
         "l2SellOrders": sell_orders,
         "l2AvgAmt": round((buy_amt + sell_amt) / (buy_orders + sell_orders)) if (buy_orders + sell_orders) > 0 else 0,
         "ticks": n,
+        "vwap": vwap_val if vwap_val > 0 else None,
+        "closeVsVwapPct": close_vs_vwap_pct,
+        "close30Ret": close_30_ret,
     }
     if include_flow and flow_buckets:
         c_all = c_300 = c_100 = 0.0
@@ -304,6 +324,12 @@ def write_l2_fields(bar: dict, res: dict):
     bar["l2BuyOrders"] = res.get("l2BuyOrders", 0)
     bar["l2SellOrders"] = res.get("l2SellOrders", 0)
     bar["l2AvgAmt"] = res.get("l2AvgAmt", 0)
+    if res.get("vwap") is not None:
+        bar["vwap"] = res["vwap"]
+    if res.get("closeVsVwapPct") is not None:
+        bar["closeVsVwapPct"] = res["closeVsVwapPct"]
+    if res.get("close30Ret") is not None:
+        bar["close30Ret"] = res["close30Ret"]
 
 
 def _rollup_5m_to_30m(rows_5m: list) -> list:
