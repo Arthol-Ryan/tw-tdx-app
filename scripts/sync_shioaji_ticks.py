@@ -384,6 +384,10 @@ def write_l2_minute_flows(sdata: dict, date_str: str, res: dict, is_recent_20: b
             rolled = _rollup_5m_to_30m(f5.pop(old_d, []))
             if rolled:
                 f30[old_d] = rolled
+    # 30 分 L2 滾動保留最近 60 個交易日（涵蓋 30/60/120 分完整一季波段且控制檔案大小）
+    if len(f30) > 60:
+        for old_30 in sorted(f30.keys())[:-60]:
+            f30.pop(old_30, None)
     if f5:
         sdata["l2Flow5m"] = f5
     if f30:
