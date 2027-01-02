@@ -71,7 +71,11 @@ jobs:
             fi
             python3 scripts/finmind_pro_pipeline.py --mode phase1_tdcc --repo-dir . --out-dir /tmp/finmind_out --start-date 2020-09-01 --end-date 2026-12-31 $HOT_FLAG
           elif [ "$MODE" = "phase1_daily_chips" ]; then
-            python3 scripts/finmind_pro_pipeline.py --mode phase1_daily_chips --repo-dir . --out-dir /tmp/finmind_out --start-date 2020-09-01 --end-date 2026-12-31
+            HOT_FLAG=""
+            if [ "${{ github.event.inputs.update_hot }}" = "true" ]; then
+              HOT_FLAG="--update-hot"
+            fi
+            python3 scripts/finmind_pro_pipeline.py --mode phase1_daily_chips --repo-dir . --out-dir /tmp/finmind_out --start-date 2020-09-01 --end-date 2026-12-31 $HOT_FLAG
           elif [ "$MODE" = "phase1_fundamentals" ]; then
             python3 scripts/finmind_pro_pipeline.py --mode phase1_fundamentals --repo-dir . --out-dir /tmp/finmind_out --start-date 2016-01-01 --end-date 2026-12-31
           elif [ "$MODE" = "phase2_whole_day" ]; then

@@ -9,6 +9,7 @@ import json
 import os
 import urllib.parse
 import urllib.request
+import urllib.error
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -270,62 +271,126 @@ def extract_intraday_micro(s, bars):
     return vwap_pct, c30_ret
 
 
+def _fetch_free_moneydj_broker(code, ua):
+    """免費公開券商分點表備援（MoneyDJ / 券商鏡像，無須付費 Token，僅查最新 1 日前 15 大買賣超分點）。"""
+    import re as _re
+    mirrors = [
+        f"https://5850web.moneydj.com/z/zc/zco/zco_{code}.djhtm",
+        f"https://justdata.yuanta.com.tw/z/zc/zco/zco_{code}.djhtm",
+        f"https://stockchannelnew.sinotrade.com.tw/z/zc/zco/zco_{code}.djhtm",
+    ]
+    row_re = _re.compile(
+        r'<td[^>]*class=["\']?t4t1["\']?[^>]*>(?:<a[^>]*>)?([^<]+)(?:</a>)?</td>'
+        r"\s*<td[^>]*>([0-9,]+)</td>\s*<td[^>]*>([0-9,]+)</td>\s*<td[^>]*>([+-]?[0-9,]+)</td>",
+        _re.I,
+    )
+    for url in mirrors:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": ua})
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
+                if resp.status != 200:
+                    continue
+                html = resp.read().decode("big5", errors="ignore")
+            matches = row_re.findall(html)
+            if len(matches) < 4:
+                continue
+            tot_buy = 0.0
+            dt_buy = 0.0
+            top15_buy = 0.0
+            top15_sell = 0.0
+            for bn, b_s, s_s, n_s in matches:
+                bn = bn.strip()
+                if not bn or "合計" in bn or "平均" in bn:
+                    continue
+                bv = float(b_s.replace(",", "") or 0)
+                sv = float(s_s.replace(",", "") or 0)
+                nv = float(n_s.replace(",", "") or 0)
+                tot_buy += bv
+                if any(kw in bn for kw in DT_BROKER_KEYWORDS):
+                    dt_buy += bv
+                if nv > 0:
+                    top15_buy += nv
+                elif nv < 0:
+                    top15_sell += abs(nv)
+            if tot_buy <= 0:
+                continue
+            dt_pct = round(dt_buy / tot_buy * 100.0, 1)
+            conc_pct = round((top15_buy - top15_sell) / max(tot_buy, 1.0) * 100.0, 1)
+            return {
+                "checked": True,
+                "dt_pct": dt_pct,
+                "top15_conc_pct": conc_pct,
+                "clean": bool(dt_pct <= 22.0 and conc_pct > -1.0),
+                "source": "free_broker_mirror",
+            }
+        except Exception:
+            continue
+    return None
+
+
 def check_candidate_brokers_free(codes, target_date):
     """
-    候選股免費即時分點隔日沖掃描（僅查最新 1 日的 5~12 檔候選股，極速且優雅降級）。
-    若 FinMind 免費配額滿或無網路，靜默回傳空 dict，絕不阻斷每日排程。
+    候選股即時分點隔日沖掃描（僅查最新 1 日的 5~12 檔候選股，極速且優雅降級）。
+    優先使用 FinMind（Sponsor 期間）；若到期回 400/402/403 或無資料，自動切換免費公開分點表備援。
     """
     out = {}
     if not codes or not target_date:
         return out
     token = os.environ.get("FINMIND_TOKEN", "").strip()
     ua = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+    finmind_blocked = False
     for code in list(codes)[:12]:
-        try:
-            params = {
-                "dataset": "TaiwanStockTradingDailyReport",
-                "data_id": str(code),
-                "start_date": target_date,
-                "end_date": target_date,
-            }
-            if token:
-                params["token"] = token
-            url = "https://api.finmindtrade.com/api/v4/data?" + urllib.parse.urlencode(params)
-            req = urllib.request.Request(url, headers={"User-Agent": ua})
-            with urllib.request.urlopen(req, timeout=4.0) as resp:
-                if resp.status != 200:
-                    continue
-                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            rows = payload.get("data") or []
-            if not rows:
-                continue
-            by_b = defaultdict(lambda: [0.0, 0.0])  # [buy_vol, sell_vol]
-            tot_buy = 0.0
-            dt_buy = 0.0
-            for r in rows:
-                bn = str(r.get("securities_trader") or "")
-                bv = float(r.get("buy") or 0)
-                sv = float(r.get("sell") or 0)
-                by_b[bn][0] += bv
-                by_b[bn][1] += sv
-                tot_buy += bv
-                if any(kw in bn for kw in DT_BROKER_KEYWORDS):
-                    dt_buy += bv
-            if tot_buy <= 0:
-                continue
-            dt_pct = round(dt_buy / tot_buy * 100.0, 1)
-            nets = sorted([v[0] - v[1] for v in by_b.values()], reverse=True)
-            top15_buy = sum(x for x in nets[:15] if x > 0)
-            top15_sell = sum(abs(x) for x in nets[-15:] if x < 0)
-            conc_pct = round((top15_buy - top15_sell) / tot_buy * 100.0, 1)
-            out[code] = {
-                "checked": True,
-                "dt_pct": dt_pct,
-                "top15_conc_pct": conc_pct,
-                "clean": bool(dt_pct <= 22.0 and conc_pct > -1.0),
-            }
-        except Exception:
-            continue
+        got = None
+        if not finmind_blocked and token:
+            try:
+                params = {
+                    "dataset": "TaiwanStockTradingDailyReport",
+                    "data_id": str(code),
+                    "start_date": target_date,
+                    "end_date": target_date,
+                    "token": token,
+                }
+                url = "https://api.finmindtrade.com/api/v4/data?" + urllib.parse.urlencode(params)
+                req = urllib.request.Request(url, headers={"User-Agent": ua})
+                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                    if resp.status == 200:
+                        payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                        rows = payload.get("data") or []
+                        if rows:
+                            by_b = defaultdict(lambda: [0.0, 0.0])
+                            tot_buy = 0.0
+                            dt_buy = 0.0
+                            for r in rows:
+                                bn = str(r.get("securities_trader") or "")
+                                bv = float(r.get("buy") or 0)
+                                sv = float(r.get("sell") or 0)
+                                by_b[bn][0] += bv
+                                by_b[bn][1] += sv
+                                tot_buy += bv
+                                if any(kw in bn for kw in DT_BROKER_KEYWORDS):
+                                    dt_buy += bv
+                            if tot_buy > 0:
+                                dt_pct = round(dt_buy / tot_buy * 100.0, 1)
+                                nets = sorted([v[0] - v[1] for v in by_b.values()], reverse=True)
+                                top15_buy = sum(x for x in nets[:15] if x > 0)
+                                top15_sell = sum(abs(x) for x in nets[-15:] if x < 0)
+                                conc_pct = round((top15_buy - top15_sell) / tot_buy * 100.0, 1)
+                                got = {
+                                    "checked": True,
+                                    "dt_pct": dt_pct,
+                                    "top15_conc_pct": conc_pct,
+                                    "clean": bool(dt_pct <= 22.0 and conc_pct > -1.0),
+                                    "source": "finmind",
+                                }
+            except urllib.error.HTTPError as he:
+                if he.code in (400, 402, 403):
+                    finmind_blocked = True
+            except Exception:
+                pass
+        if got is None:
+            got = _fetch_free_moneydj_broker(str(code), ua)
+        if got is not None:
+            out[code] = got
     return out
 
 

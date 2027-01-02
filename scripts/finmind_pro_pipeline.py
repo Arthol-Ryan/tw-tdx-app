@@ -339,8 +339,8 @@ def mode_phase1_tdcc(session: requests.Session, repo_dir: Path, out_dir: Path, s
         print(f"Saved {out_p} ({out_p.stat().st_size / (1024*1024):.2f} MB, {len(df):,} rows)", flush=True)
 
 
-def mode_phase1_daily_chips(session: requests.Session, out_dir: Path, start_date: str, end_date: str) -> None:
-    print(f"=== Phase 1C: Full-Market Daily Chips (Inst/Shareholding/Margin/DayTrade/Lending {start_date}~{end_date}) ===", flush=True)
+def mode_phase1_daily_chips(session: requests.Session, repo_dir: Path, out_dir: Path, start_date: str, end_date: str, update_hot: bool = False) -> None:
+    print(f"=== Phase 1C: Full-Market Daily Chips (Inst/Shareholding/Margin/DayTrade/Lending {start_date}~{end_date}, update_hot={update_hot}) ===", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     td = fetch_v4_data(session, "TaiwanStockTradingDate", start_date=start_date, end_date=end_date)
     dates = sorted({r["date"] for r in td})
@@ -355,6 +355,8 @@ def mode_phase1_daily_chips(session: requests.Session, out_dir: Path, start_date
         ("TaiwanStockSecuritiesLending", "finmind_lending_2020_2026.parquet"),
     ]
 
+    hot_map: dict[str, dict[str, dict[str, Any]]] = {}
+
     for ds, fname in datasets:
         t0 = time.time()
         all_rows: list[dict[str, Any]] = []
@@ -363,7 +365,7 @@ def mode_phase1_daily_chips(session: requests.Session, out_dir: Path, start_date
             s = make_session(token)
             return fetch_v4_data(s, ds, start_date=dt, end_date=dt)
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
             futs = [ex.submit(fetch_day, d) for d in dates]
             for idx, fut in enumerate(concurrent.futures.as_completed(futs), 1):
                 rows = fut.result()
@@ -377,6 +379,106 @@ def mode_phase1_daily_chips(session: requests.Session, out_dir: Path, start_date
             out_p = out_dir / fname
             df.to_parquet(out_p, compression="zstd", index=False)
             print(f"Saved {out_p} ({out_p.stat().st_size / (1024*1024):.2f} MB, {len(df):,} rows)", flush=True)
+
+            if update_hot and ds != "TaiwanStockSecuritiesLending":
+                if ds == "TaiwanStockInstitutionalInvestorsBuySell":
+                    for r in all_rows:
+                        sid = str(r.get("stock_id") or "").strip()
+                        dt = str(r.get("date") or "")[:10]
+                        if not sid or not dt:
+                            continue
+                        nm = str(r.get("name") or "")
+                        net_sh = float(r.get("buy") or 0) - float(r.get("sell") or 0)
+                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {"_f": 0.0, "_t": 0.0, "_d": 0.0})
+                        if nm in ("Foreign_Investor", "Foreign_Dealer_Self"):
+                            rec["_f"] = rec.get("_f", 0.0) + net_sh
+                        elif nm == "Investment_Trust":
+                            rec["_t"] = rec.get("_t", 0.0) + net_sh
+                        elif nm in ("Dealer_self", "Dealer_Hedging"):
+                            rec["_d"] = rec.get("_d", 0.0) + net_sh
+                elif ds == "TaiwanStockShareholding":
+                    for r in all_rows:
+                        sid = str(r.get("stock_id") or "").strip()
+                        dt = str(r.get("date") or "")[:10]
+                        ratio = r.get("ForeignInvestmentSharesRatio")
+                        if sid and dt and ratio is not None:
+                            hot_map.setdefault(sid, {}).setdefault(dt, {})["foreignPct"] = round(float(ratio), 2)
+                elif ds == "TaiwanStockMarginPurchaseShortSale":
+                    for r in all_rows:
+                        sid = str(r.get("stock_id") or "").strip()
+                        dt = str(r.get("date") or "")[:10]
+                        if not sid or not dt:
+                            continue
+                        mb = int(r.get("MarginPurchaseTodayBalance") or 0)
+                        mp = int(r.get("MarginPurchaseYesterdayBalance") or 0)
+                        sb = int(r.get("ShortSaleTodayBalance") or 0)
+                        sp = int(r.get("ShortSaleYesterdayBalance") or 0)
+                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {})
+                        rec["marginBal"] = mb
+                        rec["marginNet"] = mb - mp
+                        rec["shortBal"] = sb
+                        rec["shortNet"] = sb - sp
+                elif ds == "TaiwanStockDayTrading":
+                    for r in all_rows:
+                        sid = str(r.get("stock_id") or "").strip()
+                        dt = str(r.get("date") or "")[:10]
+                        if not sid or not dt:
+                            continue
+                        vol_sh = float(r.get("Volume") or 0)
+                        buy_amt = int(r.get("BuyAmount") or 0)
+                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {})
+                        rec["dayTradeVol"] = round(vol_sh / 1000.0, 1)
+                        if buy_amt > 0:
+                            rec["dayTradeAmt"] = buy_amt
+            del all_rows, df
+
+    if update_hot and hot_map:
+        stocks_dir = repo_dir / "docs" / "data" / "stocks"
+        updated_files = 0
+        for fp in sorted(stocks_dir.glob("*.json")):
+            sid = fp.stem
+            by_dt = hot_map.get(sid)
+            if not by_dt:
+                continue
+            try:
+                payload = json.loads(fp.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            bars = payload.get("dailyBars")
+            if not isinstance(bars, list) or not bars:
+                continue
+            changed = False
+            for b in bars:
+                if not isinstance(b, dict):
+                    continue
+                dt = str(b.get("date") or "")[:10]
+                rec = by_dt.get(dt)
+                if not rec:
+                    continue
+                if "_f" in rec and b.get("foreign") is None:
+                    f_l = int(round(rec["_f"] / 1000.0))
+                    t_l = int(round(rec["_t"] / 1000.0))
+                    d_l = int(round(rec["_d"] / 1000.0))
+                    b["foreign"] = f_l
+                    b["trust"] = t_l
+                    b["dealer"] = d_l
+                    b["inst"] = f_l + t_l + d_l
+                    if b.get("mainNet") is None:
+                        b["mainNet"] = f_l + t_l + d_l
+                    changed = True
+                for k in ("foreignPct", "marginBal", "marginNet", "shortBal", "shortNet", "dayTradeVol", "dayTradeAmt"):
+                    if k in rec and b.get(k) is None:
+                        b[k] = rec[k]
+                        changed = True
+                if b.get("dayTradeRatio") is None and b.get("dayTradeVol") is not None:
+                    v_tot = float(b.get("volume") or 0)
+                    if v_tot > 0:
+                        b["dayTradeRatio"] = round(float(b["dayTradeVol"]) / v_tot * 100.0, 2)
+                        changed = True
+            if changed:
+                fp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                updated_files += 1
+        print(f"Merged FinMind daily chips into {updated_files} web stock JSONs.", flush=True)
 
 
 def mode_phase1_fundamentals(session: requests.Session, repo_dir: Path, out_dir: Path, start_date: str, end_date: str) -> None:
@@ -645,7 +747,7 @@ def main() -> None:
     elif args.mode == "phase1_tdcc":
         mode_phase1_tdcc(session, repo_dir, out_dir, args.start_date, args.end_date, args.update_hot)
     elif args.mode == "phase1_daily_chips":
-        mode_phase1_daily_chips(session, out_dir, args.start_date, args.end_date)
+        mode_phase1_daily_chips(session, repo_dir, out_dir, args.start_date, args.end_date, args.update_hot)
     elif args.mode == "phase1_fundamentals":
         mode_phase1_fundamentals(session, repo_dir, out_dir, args.start_date, args.end_date)
     elif args.mode == "phase2_whole_day":
