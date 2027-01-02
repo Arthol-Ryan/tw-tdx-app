@@ -1,0 +1,107 @@
+name: FinMind Pro Full-Market Backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Execution mode"
+        required: true
+        default: "probe_and_static"
+        type: choice
+        options:
+          - probe_and_static
+          - phase1_tdcc
+          - phase1_daily_chips
+          - phase1_fundamentals
+          - phase2_whole_day
+      kind:
+        description: "Phase 2 dataset kind (l2 / broker / kbar)"
+        required: false
+        default: "l2"
+        type: choice
+        options:
+          - l2
+          - broker
+          - kbar
+      year:
+        description: "Phase 2 target year (2020-2026)"
+        required: false
+        default: "2026"
+        type: string
+      update_hot:
+        description: "Also merge TDCC into docs/data/stocks/*.json (phase1_tdcc only)"
+        required: false
+        default: "true"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  run-finmind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Checkout repo (shallow)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install --quiet requests pandas pyarrow numpy
+
+      - name: Run FinMind Pro pipeline
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          mkdir -p /tmp/finmind_out
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "$MODE" = "probe_and_static" ]; then
+            python3 scripts/finmind_pro_pipeline.py --mode probe --repo-dir . --out-dir /tmp/finmind_out
+            python3 scripts/finmind_pro_pipeline.py --mode phase1_static_macro --repo-dir . --out-dir /tmp/finmind_out
+          elif [ "$MODE" = "phase1_tdcc" ]; then
+            HOT_FLAG=""
+            if [ "${{ github.event.inputs.update_hot }}" = "true" ]; then
+              HOT_FLAG="--update-hot"
+            fi
+            python3 scripts/finmind_pro_pipeline.py --mode phase1_tdcc --repo-dir . --out-dir /tmp/finmind_out --start-date 2020-09-01 --end-date 2026-12-31 $HOT_FLAG
+          elif [ "$MODE" = "phase1_daily_chips" ]; then
+            python3 scripts/finmind_pro_pipeline.py --mode phase1_daily_chips --repo-dir . --out-dir /tmp/finmind_out --start-date 2020-09-01 --end-date 2026-12-31
+          elif [ "$MODE" = "phase1_fundamentals" ]; then
+            python3 scripts/finmind_pro_pipeline.py --mode phase1_fundamentals --repo-dir . --out-dir /tmp/finmind_out --start-date 2016-01-01 --end-date 2026-12-31
+          elif [ "$MODE" = "phase2_whole_day" ]; then
+            python3 scripts/finmind_pro_pipeline.py --mode phase2_whole_day --repo-dir . --out-dir /tmp/finmind_out --kind "${{ github.event.inputs.kind }}" --year "${{ github.event.inputs.year }}"
+          fi
+          ls -lh /tmp/finmind_out
+
+      - name: Upload cold Parquet assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ls /tmp/finmind_out/*.parquet 1> /dev/null 2>&1; then
+            gh release view finmind-cold-data-v1 || gh release create finmind-cold-data-v1 --title "FinMind Cold Parquet Archive v1" --notes "Cold ZSTD Parquet datasets stored outside git history."
+            gh release upload finmind-cold-data-v1 /tmp/finmind_out/*.parquet --clobber
+          else
+            echo "No parquet files to upload."
+          fi
+
+      - name: Commit hot metadata/TDCC updates if modified
+        run: |
+          if [ -n "$(git status --porcelain docs/data/industry_chain.json docs/data/stocks 2>/dev/null)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add docs/data/industry_chain.json 2>/dev/null || true
+            git add docs/data/stocks 2>/dev/null || true
+            git commit -m "chore(finmind-pro): update hot data (${{ github.event.inputs.mode }})"
+            for i in 1 2 3 4; do
+              git pull --rebase origin main && git push origin main && break
+              sleep 5
+            done
+          else
+            echo "No hot repo changes to commit."
+          fi
