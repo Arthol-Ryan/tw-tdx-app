@@ -21,19 +21,19 @@
       const m60 = Number(ms.taiex_ma60 || 0);
       const br = Number(ms.breadth_pct || 0);
       const mkBox = (title, open, cond1, ok1, cond2, ok2, slTxt) => `
-        <div style="background:${open ? "rgba(34,197,94,0.09)" : "rgba(239,68,68,0.10)"};border:1px solid ${open ? "rgba(34,197,94,0.36)" : "rgba(239,68,68,0.36)"};border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:3px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-            <span style="font-size:0.71rem;font-weight:800;color:#fff;">${title}</span>
-            <span style="font-size:0.62rem;font-weight:800;color:${open ? "#86efac" : "#fca5a5"};">${open ? "🟢 開倉綠燈" : "🔴 護盾鎖定"}</span>
+        <div style="background:${open ? "rgba(34,197,94,0.09)" : "rgba(239,68,68,0.10)"};border:1px solid ${open ? "rgba(34,197,94,0.36)" : "rgba(239,68,68,0.36)"};border-radius:8px;padding:6px 7px;display:flex;flex-direction:column;gap:3px;min-width:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:nowrap;">
+            <span style="font-size:0.69rem;font-weight:800;color:#fff;white-space:nowrap;">${title}</span>
+            <span style="font-size:0.6rem;font-weight:800;white-space:nowrap;color:${open ? "#86efac" : "#fca5a5"};">${open ? "🟢 開倉" : "🔴 鎖定"}</span>
           </div>
-          <div style="font-size:0.62rem;color:#cbd5e1;display:flex;flex-direction:column;gap:1px;">
+          <div style="font-size:0.6rem;color:#cbd5e1;display:flex;flex-direction:column;gap:1px;line-height:1.35;">
             <span>${ok1 ? "✅" : "❌"} ${cond1}</span>
-            <span>${ok2 ? "✅" : "❌"} ${cond2} · <b style="color:#fde047;">${slTxt}</b></span>
+            <span>${ok2 ? "✅" : "❌"} ${cond2} · <b style="color:#fde047;white-space:nowrap;">${slTxt}</b></span>
           </div>
         </div>`;
       shieldEl.innerHTML =
         mkBox(
-          "🏆 方案A・V3穩健",
+          "🏆 方案A 穩健",
           aOpen,
           `加權 ${tc.toLocaleString()} ${ms.taiex_above_ema36 ? "≥" : "<"} EMA36(${e36.toLocaleString()})`,
           !!ms.taiex_above_ema36,
@@ -42,7 +42,7 @@
           "硬停損-12%"
         ) +
         mkBox(
-          "🔥 方案B・SL8進攻",
+          "🔥 方案B 進攻",
           bOpen,
           `加權 ${tc.toLocaleString()} ${ms.taiex_above_ma60 ? "≥" : "<"} MA60(${m60.toLocaleString()})`,
           !!ms.taiex_above_ma60,
@@ -96,49 +96,62 @@
   function renderV3Verified6YrCard(d) {
     const box = document.getElementById("v3Verified6YrCard");
     if (!box) return;
+    const yrs = d && Array.isArray(d.yearly) ? d.yearly : [];
     const vf = d && d.v3_flagships;
-    if (!vf || !vf.plan_a || !vf.plan_b) {
+    if (!yrs.length || !vf) {
       box.style.display = "none";
       return;
     }
-    box.style.display = "flex";
-    const pa = vf.plan_a;
-    const pb = vf.plan_b;
-    const bm = vf.bench_0050 || { tot_ret: 315.9, cagr: 25.5, max_dd: 34.0, calmar: 0.75 };
-    const mode = (window._v2State && window._v2State.mode) || "conc4";
-    const isA = mode === "conc4";
-
-    const mkYrStrip = (arr) =>
-      (arr || [])
-        .map((y) => {
-          const pos = Number(y.ret) >= 0;
-          return `<span style="font-size:0.58rem;padding:1px 4px;border-radius:4px;background:${pos ? "rgba(242,54,69,0.16)" : "rgba(34,197,94,0.16)"};color:${pos ? "#fca5a5" : "#86efac"};font-variant-numeric:tabular-nums;">${String(y.y).slice(2)}:${pos ? "+" : ""}${y.ret}%</span>`;
-        })
-        .join("");
-
+    box.style.display = "block";
+    const pa = vf.plan_a || {};
+    const pb = vf.plan_b || {};
+    const b0 = vf.bench_0050 || {};
+    const fmtY = (v) => {
+      const n = Number(v || 0);
+      const col = n >= 0 ? "#f87171" : "#4ade80";
+      return `<span style="color:${col};font-weight:800;">${n >= 0 ? "+" : ""}${n.toFixed(1)}%</span>`;
+    };
     box.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-        <span style="font-size:0.78rem;font-weight:800;color:#fde047;">🏅 6.3 年 FinMind Pro 全市場驗證戰績（${vf.period}）</span>
-        <span style="font-size:0.61rem;color:#94a3b8;">${vf.universe_stocks}檔 · ${vf.trading_days}日 · 含0.58%成本</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+        <span style="font-size:0.78rem;font-weight:900;color:#fde047;">📊 2020–2026 年度報酬對照（全市場 ${vf.universe_stocks || 1342} 檔）</span>
+        <span style="font-size:0.6rem;color:#94a3b8;">含 0.58% 交易成本 · 0050 還原基準</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
-        <div style="background:${isA ? "rgba(56,189,248,0.12)" : "rgba(15,23,42,0.55)"};border:1px solid ${isA ? "rgba(56,189,248,0.52)" : "rgba(148,163,184,0.2)"};border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;gap:4px;">
-          <div style="font-size:0.71rem;font-weight:800;color:#7dd3fc;">${pa.name}</div>
-          <div style="font-size:0.65rem;color:#f8fafc;">年化 <b style="color:#f87171;">${pa.cagr}%</b> · 回撤 <b style="color:#38bdf8;">-${pa.max_dd}%</b> · Calmar <b style="color:#86efac;">${pa.calmar}</b></div>
-          <div style="font-size:0.63rem;color:#cbd5e1;">總報酬 <b>+${pa.tot_ret.toLocaleString()}%</b> · OOS(25-26) <b style="color:#fde047;">+${pa.oos_ret}%</b></div>
-          <div style="font-size:0.6rem;color:#94a3b8;">${pa.trades}筆 · 勝率${pa.win_rate}% · PF ${pa.pf} · 均抱${pa.avg_hold}天</div>
-          <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:1px;">${mkYrStrip(pa.yearly)}</div>
-        </div>
-        <div style="background:${!isA ? "rgba(249,115,22,0.13)" : "rgba(15,23,42,0.55)"};border:1px solid ${!isA ? "rgba(249,115,22,0.55)" : "rgba(148,163,184,0.2)"};border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;gap:4px;">
-          <div style="font-size:0.71rem;font-weight:800;color:#fdba74;">${pb.name}</div>
-          <div style="font-size:0.65rem;color:#f8fafc;">年化 <b style="color:#f87171;">${pb.cagr}%</b> · 回撤 <b style="color:#38bdf8;">-${pb.max_dd}%</b> · Calmar <b style="color:#86efac;">${pb.calmar}</b></div>
-          <div style="font-size:0.63rem;color:#cbd5e1;">總報酬 <b>+${pb.tot_ret.toLocaleString()}%</b> · OOS(25-26) <b style="color:#fde047;">+${pb.oos_ret}%</b></div>
-          <div style="font-size:0.6rem;color:#94a3b8;">${pb.trades}筆 · 勝率${pb.win_rate}% · PF ${pb.pf} · 連7年全正</div>
-          <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:1px;">${mkYrStrip(pb.yearly)}</div>
-        </div>
-      </div>
-      <div style="font-size:0.61rem;color:#94a3b8;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
-        <span>同期 0050 還原基準：總報酬 +${bm.tot_ret}% · 年化 ${bm.cagr}% · 最大回撤 -${bm.max_dd}% (Calmar ${bm.calmar})</span>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.68rem;text-align:right;">
+          <thead>
+            <tr style="border-bottom:1px solid rgba(148,163,184,0.25);color:#94a3b8;">
+              <th style="text-align:left;padding:4px 4px;">年度</th>
+              <th style="padding:4px 4px;color:#67e8f9;">🏆 方案A (SL-12%)</th>
+              <th style="padding:4px 4px;color:#fdba74;">🔥 方案B (SL-8%)</th>
+              <th style="padding:4px 4px;color:#cbd5e1;">0050 基準</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${yrs
+              .map(
+                (y) => `
+              <tr style="border-bottom:1px solid rgba(148,163,184,0.10);">
+                <td style="text-align:left;padding:4px 4px;font-weight:700;color:#e2e8f0;">${y.year}</td>
+                <td style="padding:4px 4px;">${fmtY(y.plan_a)}</td>
+                <td style="padding:4px 4px;">${fmtY(y.plan_b)}</td>
+                <td style="padding:4px 4px;">${fmtY(y.bench_0050)}</td>
+              </tr>`
+              )
+              .join("")}
+            <tr style="border-top:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.55);">
+              <td style="text-align:left;padding:5px 4px;font-weight:900;color:#fff;">6.3年累計</td>
+              <td style="padding:5px 4px;">${fmtY(pa.tot_ret)}</td>
+              <td style="padding:5px 4px;">${fmtY(pb.tot_ret)}</td>
+              <td style="padding:5px 4px;">${fmtY(b0.tot_ret)}</td>
+            </tr>
+            <tr style="background:rgba(15,23,42,0.35);">
+              <td style="text-align:left;padding:4px 4px;color:#94a3b8;">年化 / 回撤</td>
+              <td style="padding:4px 4px;color:#7dd3fc;">${pa.cagr}% / -${pa.max_dd}%</td>
+              <td style="padding:4px 4px;color:#fdba74;">${pb.cagr}% / -${pb.max_dd}%</td>
+              <td style="padding:4px 4px;color:#94a3b8;">${b0.cagr}% / -${b0.max_dd}%</td>
+            </tr>
+          </tbody>
+        </table>
       </div>`;
   }
 
@@ -350,4 +363,302 @@
       }
     }
   };
+  // ================================================================
+  // ⚡ V3雙旗艦 K線副圖引擎：完整 V3 濾網檢核 + 6.3年 V3 買賣點標記
+  // ================================================================
+  let _v3ReportPromise = null;
+  function ensureV3ReportLoaded() {
+    if (window._v2State && window._v2State.data) return;
+    if (_v3ReportPromise) return;
+    _v3ReportPromise = fetch("data/dual_v2_report.json?t=" + Date.now())
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          window._v2State = window._v2State || { mode: "conc4", filter: "ALL", data: null };
+          window._v2State.data = d;
+          if (typeof drawChart === "function") drawChart();
+        }
+      })
+      .catch(() => {});
+  }
+
+  const _v3SubCache = new WeakMap();
+  function computeV3FlagshipSeries(s, allBars, bigMin, smallMax) {
+    const n = (allBars || []).length;
+    const mode = (window._v2State && window._v2State.mode) || "conc4";
+    const slPct = mode === "std5" ? 0.08 : 0.12;
+    const rpt = window._v2State && window._v2State.data;
+    const cacheKey = `${n}_${mode}_${rpt ? (rpt.trades || []).length : 0}_${bigMin}_${smallMax}`;
+    const cached = _v3SubCache.get(allBars);
+    if (cached && cached.key === cacheKey) return cached.val;
+
+    // Base V2 series (gives RS20, cost lines, tyUp, chUp)
+    const base = typeof computeDualV2Series === "function" ? computeDualV2Series(s, allBars, bigMin, smallMax) : null;
+    const rs20 = base ? base.rs20 : new Array(n).fill(null);
+    const cost = typeof computeCostLines === "function" ? computeCostLines(allBars) : { cost8: [], cost21: [] };
+    const c8 = cost.cost8 || [];
+    const c21 = cost.cost21 || [];
+
+    // TDCC 4-week big400 change from stock.tdccHistory
+    const tdccChg4w = new Array(n).fill(null);
+    const th = Array.isArray(s && s.tdccHistory)
+      ? s.tdccHistory
+          .filter((x) => x && x.date && Array.isArray(x.bins) && x.bins.length >= 15)
+          .slice()
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      : [];
+    if (th.length >= 5) {
+      const big400 = th.map((x) => Number(x.bins[11] || 0) + Number(x.bins[12] || 0) + Number(x.bins[13] || 0) + Number(x.bins[14] || 0));
+      let ti = -1;
+      for (let i = 0; i < n; i++) {
+        const bd = String((allBars[i] || {}).date || "");
+        while (ti + 1 < th.length && String(th[ti + 1].date) <= bd) ti++;
+        if (ti >= 4) tdccChg4w[i] = big400[ti] - big400[ti - 4];
+      }
+    }
+
+    // Build flags & single-stock V3 simulation
+    const flags = new Array(n);
+    const events = new Array(n).fill(null);
+    const holdState = new Array(n).fill(0);
+
+    let pos = 0, ep = 0, pk = 0, beArmed = false, lastEx = -99, below21 = 0;
+    for (let i = 0; i < n; i++) {
+      const b = allBars[i] || {};
+      const bf = (base && base.flags && base.flags[i]) || {};
+      const c = Number(b.close || 0);
+      const r = rs20[i];
+      const costOk = c > 0 && c8[i] != null && c21[i] != null && c8[i] > c21[i] && c > c21[i];
+      const rsOk = r != null && r >= 5.0;
+      const chUp = !!bf.chUp;
+      const tyUp = !!bf.tyUp;
+      const tdccV = tdccChg4w[i];
+      const tdccOk = tdccV === null || tdccV >= -0.3;
+      const vwV = b.closeVsVwapPct != null ? Number(b.closeVsVwapPct) : null;
+      const c30V = b.close30Ret != null ? Number(b.close30Ret) : null;
+      const vwapOk = (vwV === null || vwV >= -0.3) && (c30V === null || c30V >= -1.0);
+      const brOk = bf.brOk !== false;
+      const sigOk = costOk && rsOk && chUp && tyUp && tdccOk && vwapOk && brOk;
+
+      flags[i] = {
+        brVal: bf.brVal,
+        brOk,
+        rsOk,
+        isSTier: r != null && r >= 8.0,
+        chUp,
+        tyUp,
+        costOk,
+        tdccOk,
+        tdccV,
+        vwapOk,
+        vwV,
+        sigOk,
+      };
+
+      if (pos === 0) {
+        if (i < n - 1 && sigOk && i - lastEx >= 5 && c > 0) {
+          pos = 1;
+          ep = c;
+          pk = c;
+          beArmed = false;
+          below21 = 0;
+          holdState[i] = 1;
+          events[i] = {
+            kind: "B",
+            tag: "B",
+            col: "#ef4444",
+            detail: `V3買進 @${c.toFixed(1)} (SL-${Math.round(slPct * 100)}%)`,
+          };
+        }
+      } else {
+        if (c > pk) pk = c;
+        const pkG = ep > 0 ? pk / ep - 1 : 0;
+        const ddPk = pk > 0 ? (pk - c) / pk : 0;
+        if (pkG >= 0.15) beArmed = true;
+        holdState[i] = beArmed ? 2 : 1;
+        const stopPx = beArmed ? ep * 1.02 : ep * (1 - slPct);
+        let exReason = null;
+        if (c <= stopPx) exReason = beArmed ? "保本+2%" : `硬停損-${Math.round(slPct * 100)}%`;
+        else if (pkG >= 0.35 && c8[i] != null && c < c8[i]) exReason = "主升破成本8";
+        else if (pkG >= 0.30 && ddPk >= 0.15) exReason = "高點回落15%";
+        else if (c21[i] != null && c < c21[i]) {
+          below21++;
+          if (below21 >= 3) exReason = "連3日破成本21";
+        } else {
+          below21 = 0;
+        }
+        if (exReason) {
+          const retP = ep > 0 ? (c / ep - 1) * 100 : 0;
+          events[i] = {
+            kind: "S",
+            tag: "S",
+            col: retP >= 0 ? "#22c55e" : "#64748b",
+            detail: `V3賣出(${exReason}) ${retP >= 0 ? "+" : ""}${retP.toFixed(1)}%`,
+          };
+          pos = 0;
+          lastEx = i;
+        }
+      }
+    }
+
+    // Overlay VERIFIED 6.3Y Portfolio Trades from dual_v2_report.json (takes visual priority!)
+    if (rpt && Array.isArray(rpt.trades) && s && s.code) {
+      const codeStr = String(s.code);
+      const dateToIdx = new Map();
+      for (let i = 0; i < n; i++) {
+        if (allBars[i] && allBars[i].date) dateToIdx.set(String(allBars[i].date), i);
+      }
+      const myTrades = rpt.trades.filter((t) => String(t.code) === codeStr);
+      for (const t of myTrades) {
+        const ei = dateToIdx.get(String(t.entry_date));
+        const xi = dateToIdx.get(String(t.exit_date));
+        const isA = !!t.in_plan_a;
+        const isB = !!t.in_plan_b;
+        const tag = isA && isB ? "B·AB" : isA ? "B·A" : "B·B";
+        const col = isA && isB ? "#a855f7" : isA ? "#06b6d4" : "#f97316";
+        if (ei != null) {
+          events[ei] = {
+            kind: "B",
+            tag,
+            col,
+            verified: true,
+            detail: `${isA && isB ? "A+B共振" : isA ? "方案A實戰" : "方案B實戰"}買進 @${t.ep}${t.best_sector ? " [" + t.best_sector + "]" : ""}`,
+          };
+        }
+        if (xi != null && t.status !== "open") {
+          const retP = Number(t.ret || 0);
+          events[xi] = {
+            kind: "S",
+            tag: "S",
+            col: retP >= 0 ? "#16a34a" : "#475569",
+            verified: true,
+            detail: `實戰出場(${t.reason}) ${retP >= 0 ? "+" : ""}${retP.toFixed(1)}%`,
+          };
+        }
+        if (ei != null && xi != null) {
+          for (let k = ei; k <= xi; k++) holdState[k] = t.be_armed ? 2 : 1;
+        }
+      }
+    }
+
+    const val = { rs20, flags, events, holdState, slPct };
+    _v3SubCache.set(allBars, { key: cacheKey, val });
+    return val;
+  }
+
+  window.drawV3FlagshipSubChart = function (
+    ctx, top, h, W, padL, padR, bars, startIdx, endIdx, gIdx, xB, drawSubHeader, s, allBars, bigMin, smallMax
+  ) {
+    ensureV3ReportLoaded();
+    if (typeof currentTf !== "undefined" && currentTf && currentTf.endsWith("m")) {
+      drawSubHeader(top, "⚡ V3雙旗艦", "日線波段專用（方案A穩健 + 方案B進攻）");
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px sans-serif";
+      ctx.fillText("請切至日線檢視 V3雙旗艦（B/S 買賣點與籌碼微結構檢核）", padL + 8, top + h / 2 + 3);
+      return;
+    }
+
+    const d3 = computeV3FlagshipSeries(s, allBars, bigMin, smallMax);
+    const fl = d3.flags[gIdx] || {};
+    const rCur = d3.rs20[gIdx];
+    const evCur = d3.events[gIdx];
+    const stTxt = evCur && evCur.detail ? evCur.detail : d3.holdState[gIdx] === 2 ? "V3已保本" : d3.holdState[gIdx] === 1 ? "V3持倉中" : "觀望";
+    const rsTxt = `RS20:${rCur != null ? (rCur >= 0 ? "+" : "") + rCur.toFixed(1) + "%" : "-"}${fl.isSTier ? "⭐" : fl.rsOk ? "✓" : "✗"}`;
+    const tdTxt = `大戶${fl.tdccOk ? "✓" : "✗"}`;
+    const vwTxt = `VWAP${fl.vwapOk ? "✓" : "✗"}`;
+    drawSubHeader(
+      top,
+      "⚡ V3雙旗艦",
+      `【${stTxt}】 ${rsTxt} 籌碼${fl.chUp ? "✓" : "✗"} 扣沖${fl.tyUp ? "✓" : "✗"} ${tdTxt} ${vwTxt}`
+    );
+
+    const visRs = d3.rs20.slice(startIdx, endIdx).filter((v) => v !== null);
+    if (!visRs.length) return;
+    const rMax = 1.08 * Math.max(12, ...visRs);
+    const rMin = 1.08 * Math.min(-8, ...visRs);
+    const rSpan = Math.max(rMax - rMin, 10);
+    const yR = (v) => top + 8 + ((rMax - v) / rSpan) * Math.max(12, h - 16);
+    const stepW = bars.length > 1 ? Math.max(1.5, xB(1) - xB(0)) : 4;
+
+    // Holding period shading
+    for (let i = 0; i < bars.length; i++) {
+      const hs = d3.holdState[startIdx + i];
+      if (hs) {
+        ctx.fillStyle = hs === 2 ? "rgba(250,204,21,0.13)" : "rgba(56,189,248,0.11)";
+        ctx.fillRect(xB(i) - 0.5 * stepW, top, stepW + 0.5, h);
+      }
+    }
+
+    // Reference lines
+    [
+      { v: 0, col: "rgba(148,163,184,0.35)", dash: [2, 2], lbl: "0%" },
+      { v: 5, col: "rgba(34,197,94,0.55)", dash: [3, 2], lbl: "+5%" },
+      { v: 8, col: "rgba(250,204,21,0.72)", dash: [3, 2], lbl: "+8%S" },
+    ].forEach((rf) => {
+      if (rf.v < rMin || rf.v > rMax) return;
+      const yy = yR(rf.v);
+      ctx.strokeStyle = rf.col;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(rf.dash);
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(W - padR, yy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = rf.col;
+      ctx.font = "8.5px monospace";
+      ctx.fillText(rf.lbl, W - padR + 3, yy + 3);
+    });
+
+    // RS20 line
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < bars.length; i++) {
+      const v = d3.rs20[startIdx + i];
+      if (v === null) {
+        started = false;
+        continue;
+      }
+      const xx = xB(i);
+      const yy = yR(v);
+      if (started) ctx.lineTo(xx, yy);
+      else {
+        ctx.moveTo(xx, yy);
+        started = true;
+      }
+    }
+    ctx.strokeStyle = "#38bdf8";
+    ctx.stroke();
+
+    // V3 Buy / Sell Markers
+    for (let i = 0; i < bars.length; i++) {
+      const ev = d3.events[startIdx + i];
+      if (!ev) continue;
+      const v = d3.rs20[startIdx + i];
+      const xx = xB(i);
+      const yy = Math.max(top + 14, Math.min(top + h - 8, v != null ? yR(v) : top + h / 2));
+      const lbl = ev.tag || ev.kind;
+      ctx.font = "bold 9px sans-serif";
+      const tw = ctx.measureText(lbl).width;
+      const bw = Math.max(13, tw + 6);
+      const bh = 13;
+      const bx = xx - bw / 2;
+      const by = ev.kind === "B" ? Math.max(top + 3, yy - bh - 3) : Math.min(top + h - bh - 2, yy + 3);
+      ctx.fillStyle = ev.col || (ev.kind === "B" ? "#ef4444" : "#22c55e");
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 3) : ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      if (ev.verified) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.fillText(lbl, xx, by + 9.5);
+      ctx.textAlign = "left";
+    }
+  };
+
 })();

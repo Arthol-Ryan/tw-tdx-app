@@ -681,7 +681,7 @@
                 </div>
                 <div>
                   <label style="font-size:0.66rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px;">備註 (選填)
-                    <input id="v2InNote" type="text" placeholder="如 S級35%進場、V2突破或纏論三買" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;" />
+                    <input id="v2InNote" type="text" placeholder="如 A+B共振、方案A穩健或方案B進攻" style="background:#0b1220;color:#fff;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:5px 7px;font-size:0.72rem;" />
                   </label>
                 </div>
                 <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px;">
@@ -720,8 +720,8 @@
                 </div>
               </div>
               <div style="display:flex;gap:6px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:9px;padding:3px;">
-                <button type="button" class="bz-top-tab active" data-v2mode="conc4" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🏆 方案A・V3穩健 (SL-12%)</button>
-                <button type="button" class="bz-top-tab" data-v2mode="std5" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🔥 方案B・SL8進攻 (SL-8%)</button>
+                <button type="button" class="bz-top-tab active" data-v2mode="conc4" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🏆 方案A 穩健(-12%)</button>
+                <button type="button" class="bz-top-tab" data-v2mode="std5" style="flex:1;height:29px;font-size:0.71rem;font-weight:800;">🔥 方案B 進攻(-8%)</button>
               </div>
               <div id="v3LabModeBanner" style="background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.42);border-radius:8px;padding:6px 9px;font-size:0.69rem;color:#fef08a;line-height:1.45;">
                 <b>🏆 方案A・V3穩健旗艦（嚴格4檔共享池 · 25%均權 · SL-12%）</b><br>
@@ -791,7 +791,7 @@
                   <div style="background:rgba(6,182,212,0.08);border:1px solid rgba(34,211,238,0.28);border-radius:8px;padding:7px 8px;">
                     <div style="color:#67e8f9;font-weight:800;margin-bottom:2px;">② 雙軌訊號（各占最多 2 檔）</div>
                     <div>• <b>⚡ V2突破</b>：四道濾網全過，抓第一波剛點火。</div>
-                    <div>• <b>🎯 纏論三買</b>：突破25日中樞後回踩不破、再度收紅站上成本8，抓二波起漲。</div>
+                    <div>• <b>🔥 方案B・SL8進攻</b>：L2天眼＋盤中微結構＋MA60護盾，嚴格-8%硬停損，高周轉連7年正報酬。</div>
                     <div>• 兩軌合計<b>嚴格 ≤ 4 檔</b>，依 RS20 挑最強。</div>
                   </div>
                   <div style="background:rgba(168,85,247,0.09);border:1px solid rgba(192,132,252,0.3);border-radius:8px;padding:7px 8px;">
@@ -824,8 +824,8 @@
               <div id="v2FilterBar" style="display:flex;flex-wrap:wrap;gap:4px;">
                 <button type="button" class="home-mini-btn active" data-v2flt="all" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">全部</button>
                 <button type="button" class="home-mini-btn" data-v2flt="port" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🎯 實盤成交</button>
-                <button type="button" class="home-mini-btn" data-v2flt="A" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">⚡ V2突破</button>
-                <button type="button" class="home-mini-btn" data-v2flt="B" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🎯 纏論三買</button>
+                <button type="button" class="home-mini-btn" data-v2flt="A" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🏆 方案A</button>
+                <button type="button" class="home-mini-btn" data-v2flt="B" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🔥 方案B</button>
                 <button type="button" class="home-mini-btn" data-v2flt="win" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🏆 獲利</button>
                 <button type="button" class="home-mini-btn" data-v2flt="loss" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">🩸 虧損</button>
                 <button type="button" class="home-mini-btn" data-v2flt="stier" style="font-size:0.66rem;padding:3px 8px;border-radius:999px;">⭐ S級加碼</button>
@@ -855,7 +855,7 @@
         <button class="nav-btn" data-tab="panelChart"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-5"/><path d="M7 7V5"/><rect x="5.5" y="7" width="3" height="6" rx="0.8"/><path d="M12.5 17v-3"/><path d="M12.5 9V6"/><rect x="11" y="9" width="3" height="5" rx="0.8"/><path d="M18 14v-3"/><path d="M18 6V4"/><rect x="16.5" y="6" width="3" height="5" rx="0.8"/></svg></span><span>K線</span></button>
         <button class="nav-btn" data-tab="panelInfo"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5z"/><path d="M18 9h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1"/><path d="M8 9h6"/><path d="M8 13h6"/><path d="M8 17h4"/></svg></span><span>資訊</span></button>
         <button class="nav-btn" data-tab="panelScreener"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span>選股公式<span id="navScreenCnt" style="display:none;">0</span></span></button>
-        <button class="nav-btn" data-tab="panelSim"><span class="ico"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg></span><span>實戰V2</span></button>
+        <button class="nav-btn" data-tab="panelSim"><span class="ico"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg></span><span>實戰V3</span></button>
       </nav>
     </div>
   </div>
@@ -1229,8 +1229,8 @@
       <div class="search-modal-list" id="searchModalList"></div>
     </div>
   </div>
-<script src="assets/app-core.min.js?v=20270101d"></script>
-  <script src="assets/v3-flagship.js?v=20270102a"></script>
+<script src="assets/app-core.min.js?v=20270102b"></script>
+  <script src="assets/v3-flagship.js?v=20270102b"></script>
   <div class="bz-modal-bg" id="snapLimitModal">
     <div class="bz-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
