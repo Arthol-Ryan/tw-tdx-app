@@ -318,7 +318,7 @@
       listEl.innerHTML = `
         <div style="font-size:0.73rem;color:#fca5a5;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.32);border-radius:8px;padding:10px;line-height:1.55;">
           <b>🛡️ 雙旗艦宏觀護盾啟動中（${ab.latest_date || d.latest_date || ""}）</b><br>
-          加權指數 <b>${tc}</b> 目前位於 EMA36(<b>${e36}</b>) 與 MA60(<b>${m60}</b>) 下方（寬度 ${ab.breadth_pct}%）。<br>
+          加權指數 <b>${tc}</b> 目前位於 MA60(<b>${m60}</b>) 下方，且市場寬度 <b>${ab.breadth_pct}%</b> 低於 50%。<br>
           <span style="color:#cbd5e1;font-size:0.68rem;">依 V3 紀律<b>不開任何新倉</b>，僅管理既有持倉停損／停利；下方「籌碼預備池」已列出強勢候選股，待大盤站回均線即可第一時間出擊。</span>
         </div>`;
       return;
@@ -392,7 +392,7 @@
                 <span style="color:#fde047;">25%均權 ${(suggestNt / 10000).toFixed(1)}萬 ≈ <b>${suggestLots}張</b></span>
               </div>
               <div style="font-size:0.64rem;color:#94a3b8;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                <span>不追高上限 <b>${s.max_buy_px}</b> · +15%保本 <b>${s.be15_px || (1.15 * s.ep).toFixed(1)}</b></span>
+                <span>不追高上限 <b>${s.max_buy_px}</b> · B14：籌碼反轉/頂分型破C8</span>
                 <span>停損 A:<b>${s.sl_a}</b>(-12%) / B:<b>${s.sl_b}</b>(-8%)</span>
               </div>
               <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:1px;">
@@ -486,7 +486,7 @@
     const events = new Array(n).fill(null);
     const holdState = new Array(n).fill(0);
 
-    let pos = 0, ep = 0, pk = 0, beArmed = false, lastEx = -99, below21 = 0;
+    let pos = 0, ep = 0, pk = 0, entryIdx = -1, lastEx = -99, below21 = 0;
     for (let i = 0; i < n; i++) {
       const b = allBars[i] || {};
       const bf = (base && base.flags && base.flags[i]) || {};
@@ -503,6 +503,13 @@
       const vwapOk = (vwV === null || vwV >= -0.3) && (c30V === null || c30V >= -1.0);
       const brOk = bf.brOk !== false;
       const sigOk = costOk && rsOk && chUp && tyUp && tdccOk && vwapOk && brOk;
+
+      const topFrac = i >= 2 &&
+        Number((allBars[i - 1] || {}).high || 0) > Number((allBars[i - 2] || {}).high || 0) &&
+        Number((allBars[i - 1] || {}).high || 0) > Number(b.high || 0) &&
+        Number((allBars[i - 1] || {}).low || 0) > Number((allBars[i - 2] || {}).low || 0) &&
+        Number((allBars[i - 1] || {}).low || 0) > Number(b.low || 0) &&
+        c < Number((allBars[i - 1] || {}).low || 0);
 
       flags[i] = {
         brVal: bf.brVal,
@@ -524,7 +531,7 @@
           pos = 1;
           ep = c;
           pk = c;
-          beArmed = false;
+          entryIdx = i;
           below21 = 0;
           holdState[i] = 1;
           events[i] = {
@@ -538,11 +545,12 @@
         if (c > pk) pk = c;
         const pkG = ep > 0 ? pk / ep - 1 : 0;
         const ddPk = pk > 0 ? (pk - c) / pk : 0;
-        if (pkG >= 0.15) beArmed = true;
-        holdState[i] = beArmed ? 2 : 1;
-        const stopPx = beArmed ? ep * 1.02 : ep * (1 - slPct);
+        const hold = i - entryIdx;
+        holdState[i] = pkG >= 0.15 ? 2 : 1;
         let exReason = null;
-        if (c <= stopPx) exReason = beArmed ? "保本+2%" : `硬停損-${Math.round(slPct * 100)}%`;
+        if (c <= ep * (1 - slPct)) exReason = `硬停損-${Math.round(slPct * 100)}%`;
+        else if (hold >= 3 && !tyUp && c8[i] != null && c < c8[i]) exReason = "籌碼反轉破C8";
+        else if (pkG >= 0.15 && topFrac && c8[i] != null && c < c8[i]) exReason = "頂分型鎖利";
         else if (pkG >= 0.35 && c8[i] != null && c < c8[i]) exReason = "主升破成本8";
         else if (pkG >= 0.30 && ddPk >= 0.15) exReason = "高點回落15%";
         else if (c21[i] != null && c < c21[i]) {
@@ -626,7 +634,7 @@
     const fl = d3.flags[gIdx] || {};
     const rCur = d3.rs20[gIdx];
     const evCur = d3.events[gIdx];
-    const stTxt = evCur && evCur.detail ? evCur.detail : d3.holdState[gIdx] === 2 ? "V3已保本" : d3.holdState[gIdx] === 1 ? "V3持倉中" : "觀望";
+    const stTxt = evCur && evCur.detail ? evCur.detail : d3.holdState[gIdx] === 2 ? "V3鎖利監控" : d3.holdState[gIdx] === 1 ? "V3持倉中" : "觀望";
     const rsTxt = `RS20:${rCur != null ? (rCur >= 0 ? "+" : "") + rCur.toFixed(1) + "%" : "-"}${fl.isSTier ? "⭐" : fl.rsOk ? "✓" : "✗"}`;
     const tdTxt = `大戶${fl.tdccOk ? "✓" : "✗"}`;
     const vwTxt = `VWAP${fl.vwapOk ? "✓" : "✗"}`;
@@ -725,4 +733,31 @@
     }
   };
 
+
+  // Wire collapsible Lab cards (default collapsed for cleaner layout)
+  document.addEventListener("click", function (ev) {
+    const tOpen = ev.target && ev.target.closest("#v3ToggleOpenCardBtn");
+    if (tOpen) {
+      const list = document.getElementById("v2OpenList");
+      const flt = document.getElementById("v2OpenFltWrap");
+      if (list) {
+        const show = list.style.display === "none";
+        list.style.display = show ? "flex" : "none";
+        if (flt) flt.style.display = show ? "inline-flex" : "none";
+        tOpen.textContent = show ? "收合 ▲" : "展開 ▼";
+      }
+      return;
+    }
+    const tLogic = ev.target && ev.target.closest("#v3ToggleLogicCardBtn");
+    if (tLogic) {
+      const body = document.getElementById("v3LogicCardBody");
+      const tabs = document.getElementById("v2InfoTabsWrap");
+      if (body) {
+        const show = body.style.display === "none";
+        body.style.display = show ? "flex" : "none";
+        if (tabs) tabs.style.display = show ? "inline-flex" : "none";
+        tLogic.textContent = show ? "收合 ▲" : "展開 ▼";
+      }
+    }
+  });
 })();
