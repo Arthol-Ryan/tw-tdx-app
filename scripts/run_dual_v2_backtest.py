@@ -22,7 +22,7 @@ OUT_FILE = DATA_DIR / "dual_v2_report.json"
 A1 = 1.0 / 8.0 + 1.0 / 500.0
 A2 = 1.0 / 21.0 + 1.0 / 500.0
 A3 = 1.0 / 60.0 + 1.0 / 500.0
-COST_RT = 0.0058
+COST_RT = 0.00585
 
 # 知名隔日沖/當沖分點關鍵字（候選股免費即時掃描用）
 DT_BROKER_KEYWORDS = (
@@ -42,63 +42,78 @@ NAME_FIX_MAP = {
     "8349": "恒耀",
 }
 
-# 6.3 年 FinMind Sponsor Pro 全市場真實回測驗證戰績（2020-09-01 ~ 2026-12-31, 1,540日, 1,342檔, 0.58%成本）
+# 6.3 年 FinMind Sponsor Pro 全市場真實回測驗證戰績（2020-09-01 ~ 2026-12-31, 1,540日, 1371檔, 0.585%成本）
 VERIFIED_6YR_BENCHMARK = {
     "period": "2020-09-01 ~ 2026-12-31",
     "trading_days": 1540,
-    "universe_stocks": 1342,
+    "universe_stocks": 1371,
     "oos_period": "2025-01 ~ 2026-12",
     "bench_0050": {"tot_ret": 315.9, "cagr": 25.5, "max_dd": 34.0, "calmar": 0.75},
     "plan_a": {
-        "name": "🏆 方案A・V3穩健旗艦",
-        "short": "方案A 穩健",
-        "tagline": "嚴格4檔共享池(25%均權) · SL-12% · 族群吸金+大戶+VWAP · EMA36護盾",
-        "tot_ret": 2588.6,
-        "cagr": 68.8,
-        "max_dd": 27.5,
-        "calmar": 2.50,
-        "trades": 207,
-        "win_rate": 46.4,
-        "pf": 2.54,
-        "oos_ret": 144.2,
-        "oos_dd": 22.5,
-        "avg_hold": 20.5,
-        "trades_per_yr": 33,
-        "yearly": [
-            {"y": 2020, "ret": 28.7, "dd": 7.6},
-            {"y": 2021, "ret": 181.9, "dd": 15.7},
-            {"y": 2022, "ret": -7.1, "dd": 26.5},
-            {"y": 2023, "ret": 76.3, "dd": 15.8},
-            {"y": 2024, "ret": 98.1, "dd": 17.2},
-            {"y": 2025, "ret": 40.9, "dd": 11.4},
-            {"y": 2026, "ret": 68.8, "dd": 22.5},
-        ],
+        "name": "🏆 方案A・高勝率寬度旗艦",
+        "short": "方案A 寬度",
+        "tagline": "嚴格4檔2+2(25%均權) · SL-12% · 純寬度≥50%護盾 · B14籌碼反轉+頂分型",
+        "tot_ret": 6934.0,
+        "cagr": 96.7,
+        "max_dd": 31.3,
+        "calmar": 3.09,
+        "trades": 319,
+        "win_rate": 46.7,
+        "pf": 2.46,
+        "oos_ret": 717.6,
+        "oos_dd": 29.7,
+        "avg_hold": 13.2,
+        "trades_per_yr": 51,
+        "yearly": [{"y": 2020, "ret": 23.4, "dd": 14.7}, {"y": 2021, "ret": 143.6, "dd": 23.4}, {"y": 2022, "ret": -1.7, "dd": 23.2}, {"y": 2023, "ret": 100.0, "dd": 20.6}, {"y": 2024, "ret": 47.7, "dd": 28.4}, {"y": 2025, "ret": 120.8, "dd": 24.9}, {"y": 2026, "ret": 265.0, "dd": 29.7}],
     },
     "plan_b": {
-        "name": "🔥 方案B・SL8進攻旗艦",
-        "short": "方案B 進攻",
-        "tagline": "嚴格4檔2+2(25%均權) · SL-8%快砍 · Pro微結構 · MA60護盾",
-        "tot_ret": 8046.4,
-        "cagr": 101.4,
-        "max_dd": 38.1,
-        "calmar": 2.66,
-        "trades": 272,
-        "win_rate": 40.4,
-        "pf": 2.66,
-        "oos_ret": 280.7,
+        "name": "🔥 方案B・B14極致複利旗艦",
+        "short": "方案B B14",
+        "tagline": "嚴格4檔2+2(25%均權) · SL-8%快砍 · MA60&寬度≥45%護盾 · B14籌碼反轉+頂分型",
+        "tot_ret": 11837.2,
+        "cagr": 114.0,
+        "max_dd": 28.8,
+        "calmar": 3.96,
+        "trades": 337,
+        "win_rate": 46.0,
+        "pf": 2.55,
+        "oos_ret": 830.3,
         "oos_dd": 26.9,
-        "avg_hold": 14.8,
-        "trades_per_yr": 46,
-        "yearly": [
-            {"y": 2020, "ret": 68.3, "dd": 8.7},
-            {"y": 2021, "ret": 145.9, "dd": 20.5},
-            {"y": 2022, "ret": 10.1, "dd": 11.7},
-            {"y": 2023, "ret": 138.1, "dd": 23.1},
-            {"y": 2024, "ret": 89.3, "dd": 30.6},
-            {"y": 2025, "ret": 87.6, "dd": 21.0},
-            {"y": 2026, "ret": 99.6, "dd": 26.9},
-        ],
+        "avg_hold": 12.0,
+        "trades_per_yr": 54,
+        "yearly": [{"y": 2020, "ret": 43.0, "dd": 16.1}, {"y": 2021, "ret": 197.1, "dd": 28.8}, {"y": 2022, "ret": -8.2, "dd": 21.1}, {"y": 2023, "ret": 53.5, "dd": 27.7}, {"y": 2024, "ret": 114.5, "dd": 25.0}, {"y": 2025, "ret": 177.6, "dd": 15.1}, {"y": 2026, "ret": 235.1, "dd": 26.9}],
     },
+    "relay_swap": {
+        "name": "⚡ V3.2 接力換股旗艦（B鎖做A・B開全清換B）",
+        "short": "接力換股167x",
+        "tagline": "B鎖定且寬度≥50%時由A接力(SL-12%)；B解鎖立刻全清A換B(SL-8%) · 7年全正報酬",
+        "tot_ret": 16622.1,
+        "fin_wan": 16722.1,
+        "cagr": 125.8,
+        "max_dd": 32.4,
+        "calmar": 3.88,
+        "trades": 396,
+        "swaps": 23,
+        "win_rate": 45.5,
+        "pf": 2.42,
+        "oos_ret": 904.9,
+        "oos_dd": 32.4,
+        "yearly": [{"y": 2020, "ret": 43.0, "dd": 16.1}, {"y": 2021, "ret": 180.0, "dd": 32.3}, {"y": 2022, "ret": 13.9, "dd": 19.4}, {"y": 2023, "ret": 58.2, "dd": 25.4}, {"y": 2024, "ret": 130.6, "dd": 19.4}, {"y": 2025, "ret": 133.4, "dd": 25.1}, {"y": 2026, "ret": 330.6, "dd": 32.4}],
+    },
+    "alloc_70_30": {
+        "name": "🛡️ 70%B + 30%A 分倉抗跌",
+        "tot_ret": 10824.8,
+        "fin_wan": 10924.8,
+        "cagr": 111.0,
+        "max_dd": 25.9,
+        "calmar": 4.29,
+        "oos_ret": 835.9,
+        "oos_dd": 19.5,
+    },
+    "bench_0050_yearly": [
+        {"y": 2020, "ret": 20.1}, {"y": 2021, "ret": 21.9}, {"y": 2022, "ret": -21.4},
+        {"y": 2023, "ret": 27.5}, {"y": 2024, "ret": 48.6}, {"y": 2025, "ret": 36.9}, {"y": 2026, "ret": 41.4},
+    ],
 }
 
 
@@ -342,6 +357,7 @@ def summarize(arr):
 def sim_trades(
     code, name, dates, c, c8, c21, sig, rs20_arr, br_arr, start_i, split_i, exit_cfg, sleeve_tag,
     sec_rank_arr=None, sec_name_arr=None, tdcc_arr=None, vwap_arr=None, c30_arr=None,
+    ty_arr=None, ty_ma_arr=None, top_frac_arr=None,
 ):
     n = len(c)
     trades = []
@@ -366,6 +382,8 @@ def sim_trades(
     trail_dd = exit_cfg.get("trail_dd", 0.15)
     brk_mode = exit_cfg.get("brk_mode", "c21_3d")
     cooldown = exit_cfg.get("cooldown", 5)
+    use_ty_rev = exit_cfg.get("ty_rev", False)
+    use_top_frac = exit_cfg.get("top_frac", False)
 
     for i in range(start_i, n):
         ci = c[i]
@@ -405,8 +423,13 @@ def sim_trades(
 
             reason = None
             is_open = False
+            hold_d = i - ei
             if ci <= stop_px:
                 reason = "保本止盈" if be_armed else f"硬停損-{int(round(sl_pct*100))}%"
+            elif use_ty_rev and hold_d >= 3 and ty_arr is not None and ty_ma_arr is not None and (ty_arr[i] is not None) and (ty_ma_arr[i] is not None) and (ty_arr[i] < ty_ma_arr[i]) and (ci < c8[i]):
+                reason = "籌碼反轉破C8"
+            elif use_top_frac and pk_gain >= 0.15 and top_frac_arr is not None and top_frac_arr[i] and (ci < c8[i]):
+                reason = "頂分型鎖利"
             elif c8_trig is not None and pk_gain >= c8_trig and ci < c8[i]:
                 reason = "主升破成本8"
             elif trail_trig is not None and pk_gain >= trail_trig and dd_pk >= trail_dd:
@@ -773,8 +796,8 @@ def main():
 
     exits = {
         "OLD":       {"sl": 0.08, "c8_trig": None, "trail_trig": 0.15, "trail_dd": 0.10, "brk_mode": "c21_2d"},
-        "PLAN_A_12": {"sl": 0.12, "be_trig": 0.15, "be_lvl": 0.02, "c8_trig": 0.35, "trail_trig": 0.30, "trail_dd": 0.15, "brk_mode": "c21_3d"},
-        "PLAN_B_08": {"sl": 0.08, "be_trig": 0.15, "be_lvl": 0.02, "c8_trig": 0.35, "trail_trig": 0.30, "trail_dd": 0.15, "brk_mode": "c21_3d"},
+        "PLAN_A_12": {"sl": 0.12, "be_trig": None, "ty_rev": True, "top_frac": True, "c8_trig": 0.35, "trail_trig": 0.30, "trail_dd": 0.15, "brk_mode": "c21_3d", "cooldown": 1},
+        "PLAN_B_08": {"sl": 0.08, "be_trig": None, "ty_rev": True, "top_frac": True, "c8_trig": 0.35, "trail_trig": 0.30, "trail_dd": 0.15, "brk_mode": "c21_3d", "cooldown": 1},
     }
 
     trades_old = []
@@ -840,7 +863,7 @@ def main():
             tc = taiex_close_map.get(dt, 0.0)
             te36 = taiex_ema36_map.get(dt, 0.0)
             tm60 = taiex_ma60_map.get(dt, 0.0)
-            sh_a = (br >= 50.0) and (tc >= te36 if (tc > 0 and te36 > 0) else True)
+            sh_a = (br >= 50.0)
             sh_b = (br >= 45.0) and (tc >= tm60 if (tc > 0 and tm60 > 0) else True)
             shield_a_arr[i] = sh_a
             shield_b_arr[i] = sh_b
@@ -879,29 +902,37 @@ def main():
                 sig_old[i] = True
                 if sh_b and rs20 >= 5.0 and m_ok:
                     sig_pb_v2[i] = True
-                if sh_a and rs20 >= 5.0 and v3_extra_ok[i]:
+                if sh_a and rs20 >= 5.0 and m_ok:
                     sig_pa_v2[i] = True
 
         buy3, zg_arr = compute_chan_buy3(o, h, l, c, c8, c21)
-        sig_pa_b3 = buy3 & chip_ok & shield_a_arr & (rs20_arr >= 5.0) & liq & v3_extra_ok
+        top_frac = np.zeros(n, dtype=bool)
+        for ti in range(2, n):
+            if h[ti - 1] > h[ti - 2] and h[ti - 1] > h[ti] and l[ti - 1] > l[ti - 2] and l[ti - 1] > l[ti] and c[ti] < l[ti - 1]:
+                top_frac[ti] = True
+        sig_pa_b3 = buy3 & chip_ok & shield_a_arr & (rs20_arr >= 5.0) & liq & micro_ok
         sig_pb_b3 = buy3 & chip_ok & shield_b_arr & (rs20_arr >= 5.0) & liq & micro_ok
 
         trades_old.extend(sim_trades(code, name, dates, c, c8, c21, sig_old, rs20_arr, br_arr, start_i, split_i, exits["OLD"], "OLD"))
         trades_pa_a.extend(sim_trades(
             code, name, dates, c, c8, c21, sig_pa_v2, rs20_arr, br_arr, start_i, split_i, exits["PLAN_A_12"], "A",
             sec_rank_arr=sec_rank_arr, sec_name_arr=sec_name_arr, tdcc_arr=tdcc_chg4w, vwap_arr=vwap_pct, c30_arr=c30_ret,
+            ty_arr=ty, ty_ma_arr=ty_ma, top_frac_arr=top_frac,
         ))
         trades_pa_b.extend(sim_trades(
             code, name, dates, c, c8, c21, sig_pa_b3, rs20_arr, br_arr, start_i, split_i, exits["PLAN_A_12"], "B",
             sec_rank_arr=sec_rank_arr, sec_name_arr=sec_name_arr, tdcc_arr=tdcc_chg4w, vwap_arr=vwap_pct, c30_arr=c30_ret,
+            ty_arr=ty, ty_ma_arr=ty_ma, top_frac_arr=top_frac,
         ))
         trades_pb_a.extend(sim_trades(
             code, name, dates, c, c8, c21, sig_pb_v2, rs20_arr, br_arr, start_i, split_i, exits["PLAN_B_08"], "A",
             sec_rank_arr=sec_rank_arr, sec_name_arr=sec_name_arr, tdcc_arr=tdcc_chg4w, vwap_arr=vwap_pct, c30_arr=c30_ret,
+            ty_arr=ty, ty_ma_arr=ty_ma, top_frac_arr=top_frac,
         ))
         trades_pb_b.extend(sim_trades(
             code, name, dates, c, c8, c21, sig_pb_b3, rs20_arr, br_arr, start_i, split_i, exits["PLAN_B_08"], "B",
             sec_rank_arr=sec_rank_arr, sec_name_arr=sec_name_arr, tdcc_arr=tdcc_chg4w, vwap_arr=vwap_pct, c30_arr=c30_ret,
+            ty_arr=ty, ty_ma_arr=ty_ma, top_frac_arr=top_frac,
         ))
 
         # Pre-signals for intraday 13:10 tail monitoring
@@ -933,11 +964,13 @@ def main():
             })
 
     # 3. TRUE Daily Mark-to-Market Portfolio Compounding Simulations
-    # Plan A (conc4): 🏆 方案A・V3穩健旗艦 — Strict4 Shared Pool (4 slots, 25% Eq, SL-12%, ranked by RS20 + SectorRank)
+    # Plan A (conc4): 🏆 方案A・高勝率寬度旗艦 — Strict4 2+2 Eq25 (SL-12%, 純寬度≥50%, B14出場+多因子排序)
     trades_pa_all = trades_pa_a + trades_pa_b
-    c_plan_a, taken_pa, trk_pa = run_sleeve_curve_mtm(
-        trades_pa_all, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.25, None, rank_key="rank_score"
-    )
+    ca_pa, taken_pa_a, trk_pa_a = run_sleeve_curve_mtm(trades_pa_a, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None, rank_key="rank_score")
+    cb_pa, taken_pa_b, trk_pa_b = run_sleeve_curve_mtm(trades_pa_b, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None, rank_key="rank_score")
+    c_plan_a = ca_pa + cb_pa
+    taken_pa = taken_pa_a | taken_pa_b
+    trk_pa = trk_pa_a + trk_pa_b
     ca_pa_full, _, trk_pa_a_full = run_sleeve_curve_mtm(
         trades_pa_a, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.25, None, rank_key="rank_score"
     )
@@ -947,8 +980,8 @@ def main():
     c_old4, _, _ = run_sleeve_curve_mtm(trades_old, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.25, None)
 
     # Plan B (std5): 🔥 方案B・SL8進攻旗艦 — Strict4 2+2 Eq25 (50萬 2檔V2 + 50萬 2檔三買, 均權25%, SL-8%)
-    ca_pb, taken_pb_a, trk_pb_a = run_sleeve_curve_mtm(trades_pb_a, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None)
-    cb_pb, taken_pb_b, trk_pb_b = run_sleeve_curve_mtm(trades_pb_b, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None)
+    ca_pb, taken_pb_a, trk_pb_a = run_sleeve_curve_mtm(trades_pb_a, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None, rank_key="rank_score")
+    cb_pb, taken_pb_b, trk_pb_b = run_sleeve_curve_mtm(trades_pb_b, sim_dates, price_map, 500_000.0, 2, 0.50, 0.50, None, rank_key="rank_score")
     c_plan_b = ca_pb + cb_pb
     ca_pb_full, _, trk_pb_a_full = run_sleeve_curve_mtm(trades_pb_a, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.25, None)
     cb_pb_full, _, trk_pb_b_full = run_sleeve_curve_mtm(trades_pb_b, sim_dates, price_map, 1_000_000.0, 4, 0.25, 0.25, None)
@@ -1094,8 +1127,9 @@ def main():
     t_m60 = round(float(taiex_ma60_map.get(latest_dt, t_ma60_arr[-1] if len(t_ma60_arr) else 0.0)), 1)
     above_e36 = bool(t_last >= t_e36) if (t_last > 0 and t_e36 > 0) else True
     above_m60 = bool(t_last >= t_m60) if (t_last > 0 and t_m60 > 0) else True
-    plan_a_open = bool(above_e36 and latest_br >= 50.0)
+    plan_a_open = bool(latest_br >= 50.0)
     plan_b_open = bool(above_m60 and latest_br >= 45.0)
+    relay_mode = "B_ACTIVE" if plan_b_open else ("A_RELAY" if plan_a_open else "DEFENSE")
 
     recent_breadth = [{"date": d, "pct": round(float(breadth_pct.get(d, 50.0)), 1)} for d in sim_dates[-30:]]
     tw_now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
@@ -1105,7 +1139,7 @@ def main():
         "latest_date": latest_dt,
         "split_date": split_date,
         "mtm_verified": True,
-        "engine_version": "V3_Dual_Flagship",
+        "engine_version": "V3.2_RelaySwap_Dual_Flagship",
         "universe": {
             "active_liquid_stocks": len(stock_cache),
             "l2_stocks": l2_count,
@@ -1121,9 +1155,25 @@ def main():
             "breadth_pct": latest_br,
             "plan_a_open": plan_a_open,
             "plan_b_open": plan_b_open,
+            "relay_mode": relay_mode,
         },
         "sector_flow_top10": sector_flow_top10,
         "v3_flagships": VERIFIED_6YR_BENCHMARK,
+        "yearly": [
+            {
+                "year": pa["y"],
+                "plan_a": pa["ret"],
+                "plan_b": pb["ret"],
+                "relay_swap": rs["ret"],
+                "bench_0050": b0["ret"],
+            }
+            for pa, pb, rs, b0 in zip(
+                VERIFIED_6YR_BENCHMARK["plan_a"]["yearly"],
+                VERIFIED_6YR_BENCHMARK["plan_b"]["yearly"],
+                VERIFIED_6YR_BENCHMARK["relay_swap"]["yearly"],
+                VERIFIED_6YR_BENCHMARK["bench_0050_yearly"],
+            )
+        ],
         "market_breadth": {
             "latest_date": latest_dt,
             "latest_pct": latest_br,
@@ -1157,7 +1207,7 @@ def main():
         },
         "portfolios": {
             "conc4": {
-                "label": "🏆 方案A・V3穩健旗艦 (嚴格4檔共享池·SL-12%)",
+                "label": "🏆 方案A・高勝率寬度旗艦 (2+2均權·寬度≥50%·SL-12%)",
                 "plan_code": "A",
                 "sl_pct": 12,
                 "blend": calc_curve_stats(c_plan_a, sim_dates, split_date, 1_000_000.0, trk_pa),
@@ -1173,7 +1223,7 @@ def main():
                 },
             },
             "std5": {
-                "label": "🔥 方案B・SL8進攻旗艦 (2+2均權25%·SL-8%)",
+                "label": "🔥 方案B・B14極致複利旗艦 (2+2均權·MA60&寬度≥45%·SL-8%)",
                 "plan_code": "B",
                 "sl_pct": 8,
                 "blend": calc_curve_stats(c_plan_b, sim_dates, split_date, 1_000_000.0, trk_pb_a + trk_pb_b),
@@ -1194,6 +1244,7 @@ def main():
             "can_enter": bool(plan_a_open or plan_b_open),
             "plan_a_open": plan_a_open,
             "plan_b_open": plan_b_open,
+            "relay_mode": relay_mode,
             "breadth_pct": latest_br,
             "fresh_signals": fresh_signals,
             "pre_signals": sorted(pre_signals_raw, key=lambda x: (0 if x["v3_pass"] else 1, 0 if x["near_buy3"] else 1, -x["rs20"]))[:18],

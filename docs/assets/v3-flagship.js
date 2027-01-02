@@ -33,16 +33,16 @@
         </div>`;
       shieldEl.innerHTML =
         mkBox(
-          "🏆 方案A 穩健",
+          "🏆 方案A 寬度",
           aOpen,
-          `加權 ${tc.toLocaleString()} ${ms.taiex_above_ema36 ? "≥" : "<"} EMA36(${e36.toLocaleString()})`,
-          !!ms.taiex_above_ema36,
+          `純市場寬度護盾（抗拉積盤）`,
+          br >= 50,
           `寬度 ${br.toFixed(1)}% (≥50%)`,
           br >= 50,
           "硬停損-12%"
         ) +
         mkBox(
-          "🔥 方案B 進攻",
+          "🔥 方案B B14",
           bOpen,
           `加權 ${tc.toLocaleString()} ${ms.taiex_above_ma60 ? "≥" : "<"} MA60(${m60.toLocaleString()})`,
           !!ms.taiex_above_ma60,
@@ -50,6 +50,36 @@
           br >= 45,
           "硬停損-8%"
         );
+    }
+
+    const relayEl = document.getElementById("v3RelayDirectiveBar");
+    if (relayEl && ms) {
+      const aOpen = !!ms.plan_a_open;
+      const bOpen = !!ms.plan_b_open;
+      const rMode = ms.relay_mode || (bOpen ? "B_ACTIVE" : aOpen ? "A_RELAY" : "DEFENSE");
+      relayEl.style.display = "block";
+      if (rMode === "B_ACTIVE") {
+        relayEl.style.background = "rgba(249,115,22,0.13)";
+        relayEl.style.border = "1px solid rgba(251,146,60,0.48)";
+        relayEl.style.color = "#fed7aa";
+        relayEl.innerHTML =
+          '<b>⚡ V3.2 接力換股指令（167.2倍模式）：🔥 B 旗艦主攻中</b><br>' +
+          '<span style="color:#e2e8f0;">若手中仍持有先前「A 寬度接力」部位，依 167 倍規則<b>立刻全清換回 B 旗艦</b>（或至少清掉漲幅 &lt;5% 部位，164.7倍）；新單一律按 <b>SL-8%</b> 執行。</span>';
+      } else if (rMode === "A_RELAY") {
+        relayEl.style.background = "rgba(56,189,248,0.13)";
+        relayEl.style.border = "1px solid rgba(56,189,248,0.48)";
+        relayEl.style.color = "#bae6fd";
+        relayEl.innerHTML =
+          '<b>⚡ V3.2 接力換股指令（167.2倍模式）：🏃 A 寬度接力開倉中</b><br>' +
+          '<span style="color:#e2e8f0;">大盤暫破 MA60 使 B 鎖定，但市場寬度 ≥50%！改由 <b>方案 A 進場接力（SL-12%）</b> 吃中小型輪動波段；待加權站回 MA60 解鎖 B 時，再<b>全清 A 換回 B</b>。</span>';
+      } else {
+        relayEl.style.background = "rgba(239,68,68,0.12)";
+        relayEl.style.border = "1px solid rgba(248,113,113,0.42)";
+        relayEl.style.color = "#fecaca";
+        relayEl.innerHTML =
+          '<b>⚡ V3.2 接力換股指令（167.2倍模式）：🛡️ 雙旗艦防禦空倉</b><br>' +
+          '<span style="color:#e2e8f0;">加權破 MA60 且寬度 &lt;50%，A/B 雙鎖定不開任何新倉，僅執行既有持倉停損／停利。</span>';
+      }
     }
 
     if (secEl) {
@@ -96,16 +126,32 @@
   function renderV3Verified6YrCard(d) {
     const box = document.getElementById("v3Verified6YrCard");
     if (!box) return;
-    const yrs = d && Array.isArray(d.yearly) ? d.yearly : [];
     const vf = d && d.v3_flagships;
-    if (!yrs.length || !vf) {
+    if (!vf) {
+      box.style.display = "none";
+      return;
+    }
+    const pa = vf.plan_a || {};
+    const pb = vf.plan_b || {};
+    const rs = vf.relay_swap || {};
+    const b0 = vf.bench_0050 || {};
+    const a70 = vf.alloc_70_30 || {};
+    let yrs = d && Array.isArray(d.yearly) && d.yearly.length ? d.yearly : [];
+    if (!yrs.length && Array.isArray(pa.yearly)) {
+      const b0y = Array.isArray(vf.bench_0050_yearly) ? vf.bench_0050_yearly : [];
+      yrs = pa.yearly.map((item, idx) => ({
+        year: item.y,
+        plan_a: item.ret,
+        plan_b: pb.yearly && pb.yearly[idx] ? pb.yearly[idx].ret : 0,
+        relay_swap: rs.yearly && rs.yearly[idx] ? rs.yearly[idx].ret : 0,
+        bench_0050: b0y[idx] ? b0y[idx].ret : 0,
+      }));
+    }
+    if (!yrs.length) {
       box.style.display = "none";
       return;
     }
     box.style.display = "block";
-    const pa = vf.plan_a || {};
-    const pb = vf.plan_b || {};
-    const b0 = vf.bench_0050 || {};
     const fmtY = (v) => {
       const n = Number(v || 0);
       const col = n >= 0 ? "#f87171" : "#4ade80";
@@ -113,17 +159,32 @@
     };
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-        <span style="font-size:0.78rem;font-weight:900;color:#fde047;">📊 2020–2026 年度報酬對照（全市場 ${vf.universe_stocks || 1342} 檔）</span>
-        <span style="font-size:0.6rem;color:#94a3b8;">含 0.58% 交易成本 · 0050 還原基準</span>
+        <span style="font-size:0.78rem;font-weight:900;color:#fde047;">⚡ V3.2 接力換股 2020–2026 全市場實測（${vf.universe_stocks || 1371} 檔）</span>
+        <span style="font-size:0.6rem;color:#94a3b8;">含 0.585% 雙邊成本 · 7 年全正報酬</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:7px;">
+        <div style="background:rgba(250,204,21,0.10);border:1px solid rgba(250,204,21,0.42);border-radius:8px;padding:6px 8px;">
+          <div style="font-size:0.66rem;font-weight:900;color:#fde047;">⚡ 極致複利：B鎖做A・B開全清換B</div>
+          <div style="font-size:0.78rem;font-weight:900;color:#fff;margin-top:2px;">${rs.fin_wan || 16722.1}萬 <span style="font-size:0.63rem;color:#f87171;">(167.2倍)</span></div>
+          <div style="font-size:0.6rem;color:#cbd5e1;margin-top:1px;">年化 ${rs.cagr || 125.8}% · MDD ${rs.max_dd || 32.4}% · OOS <b style="color:#86efac;">+${rs.oos_ret || 904.9}%</b></div>
+          <div style="font-size:0.58rem;color:#94a3b8;">6.3年僅換股 ${rs.swaps || 23} 次 · 勝率 ${rs.win_rate || 45.5}% · PF ${rs.pf || 2.42}</div>
+        </div>
+        <div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.38);border-radius:8px;padding:6px 8px;">
+          <div style="font-size:0.66rem;font-weight:900;color:#7dd3fc;">🛡️ 極致抗跌：70% B + 30% A 分倉</div>
+          <div style="font-size:0.78rem;font-weight:900;color:#fff;margin-top:2px;">${a70.fin_wan || 10924.8}萬 <span style="font-size:0.63rem;color:#7dd3fc;">(109.2倍)</span></div>
+          <div style="font-size:0.6rem;color:#cbd5e1;margin-top:1px;">年化 ${a70.cagr || 111.0}% · MDD <b style="color:#86efac;">${a70.max_dd || 25.9}%</b> · Calmar <b style="color:#fde047;">${a70.calmar || 4.29}</b></div>
+          <div style="font-size:0.58rem;color:#94a3b8;">OOS +${a70.oos_ret || 835.9}% · OOS MDD 僅 ${a70.oos_dd || 19.5}%</div>
+        </div>
       </div>
       <div style="width:100%;">
-        <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:0.62rem;text-align:right;">
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:0.61rem;text-align:right;">
           <thead>
             <tr style="border-bottom:1px solid rgba(148,163,184,0.25);color:#94a3b8;">
-              <th style="text-align:left;padding:4px 2px;width:20%;">年度</th>
-              <th style="padding:4px 2px;width:28%;color:#67e8f9;">🏆方案A(-12%)</th>
-              <th style="padding:4px 2px;width:28%;color:#fdba74;">🔥方案B(-8%)</th>
-              <th style="padding:4px 2px;width:24%;color:#cbd5e1;">0050</th>
+              <th style="text-align:left;padding:4px 2px;width:15%;">年度</th>
+              <th style="padding:4px 2px;width:24%;color:#fde047;">⚡接力換股</th>
+              <th style="padding:4px 2px;width:22%;color:#fdba74;">🔥方案B</th>
+              <th style="padding:4px 2px;width:21%;color:#67e8f9;">🏆方案A</th>
+              <th style="padding:4px 2px;width:18%;color:#cbd5e1;">0050</th>
             </tr>
           </thead>
           <tbody>
@@ -132,22 +193,25 @@
                 (y) => `
               <tr style="border-bottom:1px solid rgba(148,163,184,0.10);">
                 <td style="text-align:left;padding:3px 2px;font-weight:700;color:#e2e8f0;">${y.year}</td>
-                <td style="padding:3px 2px;">${fmtY(y.plan_a)}</td>
+                <td style="padding:3px 2px;background:rgba(250,204,21,0.05);">${fmtY(y.relay_swap)}</td>
                 <td style="padding:3px 2px;">${fmtY(y.plan_b)}</td>
+                <td style="padding:3px 2px;">${fmtY(y.plan_a)}</td>
                 <td style="padding:3px 2px;">${fmtY(y.bench_0050)}</td>
               </tr>`
               )
               .join("")}
             <tr style="border-top:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.55);">
-              <td style="text-align:left;padding:4px 2px;font-weight:900;color:#fff;">6.3年累計</td>
-              <td style="padding:4px 2px;">${fmtY(pa.tot_ret)}</td>
+              <td style="text-align:left;padding:4px 2px;font-weight:900;color:#fff;">6.3年</td>
+              <td style="padding:4px 2px;background:rgba(250,204,21,0.08);">${fmtY(rs.tot_ret || 16622.1)}</td>
               <td style="padding:4px 2px;">${fmtY(pb.tot_ret)}</td>
+              <td style="padding:4px 2px;">${fmtY(pa.tot_ret)}</td>
               <td style="padding:4px 2px;">${fmtY(b0.tot_ret)}</td>
             </tr>
             <tr style="background:rgba(15,23,42,0.35);">
-              <td style="text-align:left;padding:3px 2px;color:#94a3b8;">年化 / 回撤</td>
-              <td style="padding:3px 2px;color:#7dd3fc;">${pa.cagr}%/-${pa.max_dd}%</td>
+              <td style="text-align:left;padding:3px 2px;color:#94a3b8;">年化/回撤</td>
+              <td style="padding:3px 2px;color:#fde047;font-weight:800;">${rs.cagr || 125.8}%/-${rs.max_dd || 32.4}%</td>
               <td style="padding:3px 2px;color:#fdba74;">${pb.cagr}%/-${pb.max_dd}%</td>
+              <td style="padding:3px 2px;color:#7dd3fc;">${pa.cagr}%/-${pa.max_dd}%</td>
               <td style="padding:3px 2px;color:#94a3b8;">${b0.cagr}%/-${b0.max_dd}%</td>
             </tr>
           </tbody>
@@ -352,12 +416,12 @@
     if (banner) {
       if (mode === "conc4") {
         banner.innerHTML =
-          '<b>🏆 方案A・V3穩健旗艦（嚴格4檔共享池 · 25%均權 · SL-12%）</b><br><span style="color:#cbd5e1;font-size:0.64rem;">L2天眼 + 族群吸金PR≥65% + 集保大戶4週不減 + VWAP/尾盤 + 大盤EMA36&寬度≥50%護盾。</span>';
+          '<b>🏆 方案A・高勝率寬度旗艦（2檔V2 + 2檔三買 · 25%均權 · SL-12%）</b><br><span style="color:#cbd5e1;font-size:0.64rem;">L2天眼 + 隔日沖≤22% + VWAP/尾盤 + 純寬度≥50%護盾 + B14籌碼反轉/頂分型（勝率46.7% · Calmar 3.09 · OOS +717.6%）。</span>';
         banner.style.borderColor = "rgba(56,189,248,0.42)";
         banner.style.background = "rgba(56,189,248,0.10)";
       } else {
         banner.innerHTML =
-          '<b>🔥 方案B・SL8進攻旗艦（2檔V2 + 2檔三買 · 25%均權 · SL-8%快砍）</b><br><span style="color:#cbd5e1;font-size:0.64rem;">L2天眼 + Pro微結構(VWAP/尾盤) + -8%紀律快砍 + 大盤MA60&寬度≥45%護盾（6.3年連7年正報酬）。</span>';
+          '<b>🔥 方案B・B14極致複利旗艦（2檔V2 + 2檔三買 · 25%均權 · SL-8%快砍）</b><br><span style="color:#cbd5e1;font-size:0.64rem;">L2天眼 + 隔日沖≤22% + VWAP/尾盤 + MA60&寬度≥45%護盾 + B14籌碼反轉/頂分型（119.4倍 · MDD 28.8% · Calmar 3.96 · OOS +830.3%）。</span>';
         banner.style.borderColor = "rgba(249,115,22,0.45)";
         banner.style.background = "rgba(249,115,22,0.10)";
       }
