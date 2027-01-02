@@ -340,12 +340,15 @@ def mode_phase1_tdcc(session: requests.Session, repo_dir: Path, out_dir: Path, s
 
 
 def mode_phase1_daily_chips(session: requests.Session, repo_dir: Path, out_dir: Path, start_date: str, end_date: str, update_hot: bool = False) -> None:
-    print(f"=== Phase 1C: Full-Market Daily Chips (Inst/Shareholding/Margin/DayTrade/Lending {start_date}~{end_date}, update_hot={update_hot}) ===", flush=True)
+    import gc
+    print(f"=== Phase 1C: Full-Market Daily Chips (Low-RAM {start_date}~{end_date}, update_hot={update_hot}) ===", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     td = fetch_v4_data(session, "TaiwanStockTradingDate", start_date=start_date, end_date=end_date)
     dates = sorted({r["date"] for r in td})
     print(f"Trading dates: {len(dates)}", flush=True)
     token = get_token()
+
+    valid_ids = {fp.stem for fp in (repo_dir / "docs" / "data" / "stocks").glob("*.json")} if update_hot else set()
 
     datasets = [
         ("TaiwanStockInstitutionalInvestorsBuySell", "finmind_inst_2020_2026.parquet"),
@@ -355,130 +358,156 @@ def mode_phase1_daily_chips(session: requests.Session, repo_dir: Path, out_dir: 
         ("TaiwanStockSecuritiesLending", "finmind_lending_2020_2026.parquet"),
     ]
 
-    hot_map: dict[str, dict[str, dict[str, Any]]] = {}
-
     for ds, fname in datasets:
         t0 = time.time()
-        all_rows: list[dict[str, Any]] = []
+        all_dfs: list[pd.DataFrame] = []
+        ds_hot: dict[str, dict[str, Any]] = {}
+        ok_days = 0
+        fail_days = 0
 
-        def fetch_day(dt: str) -> list[dict[str, Any]]:
+        def fetch_day(dt: str) -> tuple[str, list[dict[str, Any]], str | None]:
             s = make_session(token)
-            return fetch_v4_data(s, ds, start_date=dt, end_date=dt)
+            try:
+                return dt, fetch_v4_data(s, ds, start_date=dt, end_date=dt), None
+            except Exception as exc:
+                return dt, [], str(exc)
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
             futs = [ex.submit(fetch_day, d) for d in dates]
             for idx, fut in enumerate(concurrent.futures.as_completed(futs), 1):
-                rows = fut.result()
+                dt, rows, err = fut.result()
+                if err:
+                    fail_days += 1
+                    if fail_days <= 5:
+                        print(f"  [WARN] {ds} {dt}: {err[:140]}", flush=True)
+                    continue
                 if rows:
-                    all_rows.extend(rows)
-                if idx % 300 == 0 or idx == len(dates):
-                    print(f"  [{ds}] {idx}/{len(dates)} days | rows={len(all_rows):,} | {time.time()-t0:.1f}s", flush=True)
+                    ok_days += 1
+                    all_dfs.append(pd.DataFrame(rows))
+                    if update_hot and ds != "TaiwanStockSecuritiesLending":
+                        if ds == "TaiwanStockInstitutionalInvestorsBuySell":
+                            day_agg: dict[str, list[float]] = {}
+                            for r in rows:
+                                sid = str(r.get("stock_id") or "").strip()
+                                if sid not in valid_ids:
+                                    continue
+                                nm = str(r.get("name") or "")
+                                net_sh = float(r.get("buy") or 0) - float(r.get("sell") or 0)
+                                arr = day_agg.get(sid)
+                                if arr is None:
+                                    arr = [0.0, 0.0, 0.0]
+                                    day_agg[sid] = arr
+                                if nm in ("Foreign_Investor", "Foreign_Dealer_Self"):
+                                    arr[0] += net_sh
+                                elif nm == "Investment_Trust":
+                                    arr[1] += net_sh
+                                elif nm in ("Dealer_self", "Dealer_Hedging"):
+                                    arr[2] += net_sh
+                            for sid, arr in day_agg.items():
+                                ds_hot.setdefault(sid, {})[dt] = (
+                                    int(round(arr[0] / 1000.0)),
+                                    int(round(arr[1] / 1000.0)),
+                                    int(round(arr[2] / 1000.0)),
+                                )
+                        elif ds == "TaiwanStockShareholding":
+                            for r in rows:
+                                sid = str(r.get("stock_id") or "").strip()
+                                if sid not in valid_ids:
+                                    continue
+                                ratio = r.get("ForeignInvestmentSharesRatio")
+                                if ratio is not None:
+                                    ds_hot.setdefault(sid, {})[dt] = round(float(ratio), 2)
+                        elif ds == "TaiwanStockMarginPurchaseShortSale":
+                            for r in rows:
+                                sid = str(r.get("stock_id") or "").strip()
+                                if sid not in valid_ids:
+                                    continue
+                                mb = int(r.get("MarginPurchaseTodayBalance") or 0)
+                                mp = int(r.get("MarginPurchaseYesterdayBalance") or 0)
+                                sb = int(r.get("ShortSaleTodayBalance") or 0)
+                                sp = int(r.get("ShortSaleYesterdayBalance") or 0)
+                                ds_hot.setdefault(sid, {})[dt] = (mb, mb - mp, sb, sb - sp)
+                        elif ds == "TaiwanStockDayTrading":
+                            for r in rows:
+                                sid = str(r.get("stock_id") or "").strip()
+                                if sid not in valid_ids:
+                                    continue
+                                vol_sh = float(r.get("Volume") or 0)
+                                buy_amt = int(r.get("BuyAmount") or 0)
+                                ds_hot.setdefault(sid, {})[dt] = (round(vol_sh / 1000.0, 1), buy_amt)
+                if idx % 200 == 0 or idx == len(dates):
+                    print(f"  [{ds}] {idx}/{len(dates)} days (ok={ok_days}, fail={fail_days}) | {time.time()-t0:.1f}s", flush=True)
 
-        if all_rows:
-            df = pd.DataFrame(all_rows)
+        if all_dfs:
+            df = pd.concat(all_dfs, ignore_index=True)
             out_p = out_dir / fname
             df.to_parquet(out_p, compression="zstd", index=False)
             print(f"Saved {out_p} ({out_p.stat().st_size / (1024*1024):.2f} MB, {len(df):,} rows)", flush=True)
+            del all_dfs, df
+            gc.collect()
 
-            if update_hot and ds != "TaiwanStockSecuritiesLending":
-                if ds == "TaiwanStockInstitutionalInvestorsBuySell":
-                    for r in all_rows:
-                        sid = str(r.get("stock_id") or "").strip()
-                        dt = str(r.get("date") or "")[:10]
-                        if not sid or not dt:
-                            continue
-                        nm = str(r.get("name") or "")
-                        net_sh = float(r.get("buy") or 0) - float(r.get("sell") or 0)
-                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {"_f": 0.0, "_t": 0.0, "_d": 0.0})
-                        if nm in ("Foreign_Investor", "Foreign_Dealer_Self"):
-                            rec["_f"] = rec.get("_f", 0.0) + net_sh
-                        elif nm == "Investment_Trust":
-                            rec["_t"] = rec.get("_t", 0.0) + net_sh
-                        elif nm in ("Dealer_self", "Dealer_Hedging"):
-                            rec["_d"] = rec.get("_d", 0.0) + net_sh
-                elif ds == "TaiwanStockShareholding":
-                    for r in all_rows:
-                        sid = str(r.get("stock_id") or "").strip()
-                        dt = str(r.get("date") or "")[:10]
-                        ratio = r.get("ForeignInvestmentSharesRatio")
-                        if sid and dt and ratio is not None:
-                            hot_map.setdefault(sid, {}).setdefault(dt, {})["foreignPct"] = round(float(ratio), 2)
-                elif ds == "TaiwanStockMarginPurchaseShortSale":
-                    for r in all_rows:
-                        sid = str(r.get("stock_id") or "").strip()
-                        dt = str(r.get("date") or "")[:10]
-                        if not sid or not dt:
-                            continue
-                        mb = int(r.get("MarginPurchaseTodayBalance") or 0)
-                        mp = int(r.get("MarginPurchaseYesterdayBalance") or 0)
-                        sb = int(r.get("ShortSaleTodayBalance") or 0)
-                        sp = int(r.get("ShortSaleYesterdayBalance") or 0)
-                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {})
-                        rec["marginBal"] = mb
-                        rec["marginNet"] = mb - mp
-                        rec["shortBal"] = sb
-                        rec["shortNet"] = sb - sp
-                elif ds == "TaiwanStockDayTrading":
-                    for r in all_rows:
-                        sid = str(r.get("stock_id") or "").strip()
-                        dt = str(r.get("date") or "")[:10]
-                        if not sid or not dt:
-                            continue
-                        vol_sh = float(r.get("Volume") or 0)
-                        buy_amt = int(r.get("BuyAmount") or 0)
-                        rec = hot_map.setdefault(sid, {}).setdefault(dt, {})
-                        rec["dayTradeVol"] = round(vol_sh / 1000.0, 1)
-                        if buy_amt > 0:
-                            rec["dayTradeAmt"] = buy_amt
-            del all_rows, df
+        if update_hot and ds_hot:
+            t_m = time.time()
+            stocks_dir = repo_dir / "docs" / "data" / "stocks"
+            updated_files = 0
+            for sid, by_dt in ds_hot.items():
+                fp = stocks_dir / f"{sid}.json"
+                if not fp.exists():
+                    continue
+                try:
+                    payload = json.loads(fp.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                bars = payload.get("dailyBars")
+                if not isinstance(bars, list) or not bars:
+                    continue
+                changed = False
+                for b in bars:
+                    if not isinstance(b, dict):
+                        continue
+                    dt = str(b.get("date") or "")[:10]
+                    val = by_dt.get(dt)
+                    if val is None:
+                        continue
+                    if ds == "TaiwanStockInstitutionalInvestorsBuySell" and b.get("foreign") is None:
+                        f_l, t_l, d_l = val
+                        b["foreign"] = f_l
+                        b["trust"] = t_l
+                        b["dealer"] = d_l
+                        b["inst"] = f_l + t_l + d_l
+                        if b.get("mainNet") is None:
+                            b["mainNet"] = f_l + t_l + d_l
+                        changed = True
+                    elif ds == "TaiwanStockShareholding" and b.get("foreignPct") is None:
+                        b["foreignPct"] = val
+                        changed = True
+                    elif ds == "TaiwanStockMarginPurchaseShortSale" and b.get("marginBal") is None:
+                        mb, mn, sb, sn = val
+                        b["marginBal"] = mb
+                        b["marginNet"] = mn
+                        b["shortBal"] = sb
+                        b["shortNet"] = sn
+                        changed = True
+                    elif ds == "TaiwanStockDayTrading":
+                        dt_vol, dt_amt = val
+                        if b.get("dayTradeVol") is None:
+                            b["dayTradeVol"] = dt_vol
+                            changed = True
+                        if dt_amt > 0 and b.get("dayTradeAmt") is None:
+                            b["dayTradeAmt"] = dt_amt
+                            changed = True
+                        if b.get("dayTradeRatio") is None:
+                            v_tot = float(b.get("volume") or 0)
+                            if v_tot > 0:
+                                b["dayTradeRatio"] = round(dt_vol / v_tot * 100.0, 2)
+                                changed = True
+                if changed:
+                    fp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                    updated_files += 1
+            print(f"Merged [{ds}] into {updated_files} web JSONs in {time.time()-t_m:.1f}s", flush=True)
+            del ds_hot
+            gc.collect()
 
-    if update_hot and hot_map:
-        stocks_dir = repo_dir / "docs" / "data" / "stocks"
-        updated_files = 0
-        for fp in sorted(stocks_dir.glob("*.json")):
-            sid = fp.stem
-            by_dt = hot_map.get(sid)
-            if not by_dt:
-                continue
-            try:
-                payload = json.loads(fp.read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            bars = payload.get("dailyBars")
-            if not isinstance(bars, list) or not bars:
-                continue
-            changed = False
-            for b in bars:
-                if not isinstance(b, dict):
-                    continue
-                dt = str(b.get("date") or "")[:10]
-                rec = by_dt.get(dt)
-                if not rec:
-                    continue
-                if "_f" in rec and b.get("foreign") is None:
-                    f_l = int(round(rec["_f"] / 1000.0))
-                    t_l = int(round(rec["_t"] / 1000.0))
-                    d_l = int(round(rec["_d"] / 1000.0))
-                    b["foreign"] = f_l
-                    b["trust"] = t_l
-                    b["dealer"] = d_l
-                    b["inst"] = f_l + t_l + d_l
-                    if b.get("mainNet") is None:
-                        b["mainNet"] = f_l + t_l + d_l
-                    changed = True
-                for k in ("foreignPct", "marginBal", "marginNet", "shortBal", "shortNet", "dayTradeVol", "dayTradeAmt"):
-                    if k in rec and b.get(k) is None:
-                        b[k] = rec[k]
-                        changed = True
-                if b.get("dayTradeRatio") is None and b.get("dayTradeVol") is not None:
-                    v_tot = float(b.get("volume") or 0)
-                    if v_tot > 0:
-                        b["dayTradeRatio"] = round(float(b["dayTradeVol"]) / v_tot * 100.0, 2)
-                        changed = True
-            if changed:
-                fp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-                updated_files += 1
-        print(f"Merged FinMind daily chips into {updated_files} web stock JSONs.", flush=True)
 
 
 def mode_phase1_fundamentals(session: requests.Session, repo_dir: Path, out_dir: Path, start_date: str, end_date: str) -> None:
