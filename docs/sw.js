@@ -1,9 +1,10 @@
-const CACHE_NAME = 'tw-tdx-shell-20270101d';
+const CACHE_NAME = 'tw-tdx-shell-20270102v32d';
 const SHELL_URLS = [
   './',
   './index.html',
-  './assets/app.min.css?v=20270101d',
-  './assets/app-core.min.js?v=20270101d',
+  './assets/app.min.css?v=20270102v32c',
+  './assets/app-core.min.js?v=20270102d',
+  './assets/v3-flagship.js?v=20270102v32c',
   './assets/home-boards.min.js?v=20270101d',
   './assets/txf-night.min.js?v=20270101d'
 ];
